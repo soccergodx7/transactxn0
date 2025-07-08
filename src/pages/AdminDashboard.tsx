@@ -122,26 +122,26 @@ const AdminDashboard = () => {
                 <CardDescription>Administrative system configuration</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Button 
                     variant="outline" 
-                    className="h-20 flex-col hover-lift"
+                    className="h-16 sm:h-20 flex-col hover-lift"
                     onClick={() => setShowOtpForm(true)}
                   >
-                    <Lock className="h-6 w-6 mb-2" />
-                    Change Admin OTP
+                    <Lock className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                    <span className="text-sm">Change Admin OTP</span>
                   </Button>
-                  <Button variant="outline" className="h-20 flex-col hover-lift">
-                    <Database className="h-6 w-6 mb-2" />
-                    Database Config
+                  <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                    <Database className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                    <span className="text-sm">Database Config</span>
                   </Button>
-                  <Button variant="outline" className="h-20 flex-col hover-lift">
-                    <Shield className="h-6 w-6 mb-2" />
-                    Security Policies
+                  <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                    <Shield className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                    <span className="text-sm">Security Policies</span>
                   </Button>
-                  <Button variant="outline" className="h-20 flex-col hover-lift">
-                    <Server className="h-6 w-6 mb-2" />
-                    Server Status
+                  <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                    <Server className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                    <span className="text-sm">Server Status</span>
                   </Button>
                 </div>
                 
@@ -168,15 +168,15 @@ const AdminDashboard = () => {
                             maxLength={10}
                             value={newOtp}
                             onChange={setNewOtp}
-                            className="gap-2"
+                            className="gap-1 sm:gap-2"
                           >
-                            <InputOTPGroup className="gap-2">
-                              <InputOTPSlot index={0} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={1} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={2} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={3} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={4} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={5} className="w-10 h-10 border-2" />
+                            <InputOTPGroup className="gap-1 sm:gap-2">
+                              <InputOTPSlot index={0} className="w-8 h-8 sm:w-10 sm:h-10 border-2 text-sm" />
+                              <InputOTPSlot index={1} className="w-8 h-8 sm:w-10 sm:h-10 border-2 text-sm" />
+                              <InputOTPSlot index={2} className="w-8 h-8 sm:w-10 sm:h-10 border-2 text-sm" />
+                              <InputOTPSlot index={3} className="w-8 h-8 sm:w-10 sm:h-10 border-2 text-sm" />
+                              <InputOTPSlot index={4} className="w-8 h-8 sm:w-10 sm:h-10 border-2 text-sm" />
+                              <InputOTPSlot index={5} className="w-8 h-8 sm:w-10 sm:h-10 border-2 text-sm" />
                             </InputOTPGroup>
                           </InputOTP>
                         </div>
@@ -189,21 +189,21 @@ const AdminDashboard = () => {
                             maxLength={10}
                             value={confirmOtp}
                             onChange={setConfirmOtp}
-                            className="gap-2"
+                            className="gap-1 sm:gap-2"
                           >
-                            <InputOTPGroup className="gap-2">
-                              <InputOTPSlot index={0} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={1} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={2} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={3} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={4} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={5} className="w-10 h-10 border-2" />
+                            <InputOTPGroup className="gap-1 sm:gap-2">
+                              <InputOTPSlot index={0} className="w-8 h-8 sm:w-10 sm:h-10 border-2 text-sm" />
+                              <InputOTPSlot index={1} className="w-8 h-8 sm:w-10 sm:h-10 border-2 text-sm" />
+                              <InputOTPSlot index={2} className="w-8 h-8 sm:w-10 sm:h-10 border-2 text-sm" />
+                              <InputOTPSlot index={3} className="w-8 h-8 sm:w-10 sm:h-10 border-2 text-sm" />
+                              <InputOTPSlot index={4} className="w-8 h-8 sm:w-10 sm:h-10 border-2 text-sm" />
+                              <InputOTPSlot index={5} className="w-8 h-8 sm:w-10 sm:h-10 border-2 text-sm" />
                             </InputOTPGroup>
                           </InputOTP>
                         </div>
                       </div>
                       
-                      <div className="flex space-x-2">
+                      <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
                         <Button onClick={handleAdminOtpChange} variant="banking" className="flex-1">
                           Update Admin OTP
                         </Button>
@@ -230,14 +230,14 @@ const AdminDashboard = () => {
             </Alert>
 
             {/* System Statistics */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
               <Card className="shadow-banking hover-lift">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Active Users</CardTitle>
-                  <Users className="h-4 w-4 text-muted-foreground" />
+                  <CardTitle className="text-xs sm:text-sm font-medium">Active Users</CardTitle>
+                  <Users className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-primary">2,847</div>
+                  <div className="text-xl sm:text-2xl font-bold text-primary">2,847</div>
                   <p className="text-xs text-muted-foreground">
                     +12% from yesterday
                   </p>
@@ -246,11 +246,11 @@ const AdminDashboard = () => {
 
               <Card className="shadow-banking hover-lift">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Transactions Today</CardTitle>
-                  <Activity className="h-4 w-4 text-muted-foreground" />
+                  <CardTitle className="text-xs sm:text-sm font-medium">Transactions Today</CardTitle>
+                  <Activity className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-primary">18,642</div>
+                  <div className="text-xl sm:text-2xl font-bold text-primary">18,642</div>
                   <p className="text-xs text-muted-foreground">
                     Processing normally
                   </p>
@@ -259,11 +259,11 @@ const AdminDashboard = () => {
 
               <Card className="shadow-banking hover-lift">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">System Load</CardTitle>
-                  <Server className="h-4 w-4 text-muted-foreground" />
+                  <CardTitle className="text-xs sm:text-sm font-medium">System Load</CardTitle>
+                  <Server className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-primary">34%</div>
+                  <div className="text-xl sm:text-2xl font-bold text-primary">34%</div>
                   <p className="text-xs text-muted-foreground">
                     Optimal performance
                   </p>
@@ -272,11 +272,11 @@ const AdminDashboard = () => {
 
               <Card className="shadow-banking hover-lift">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Security Score</CardTitle>
-                  <Lock className="h-4 w-4 text-muted-foreground" />
+                  <CardTitle className="text-xs sm:text-sm font-medium">Security Score</CardTitle>
+                  <Lock className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-primary">98%</div>
+                  <div className="text-xl sm:text-2xl font-bold text-primary">98%</div>
                   <p className="text-xs text-muted-foreground">
                     Excellent security
                   </p>
@@ -285,7 +285,7 @@ const AdminDashboard = () => {
             </div>
 
             {/* Main Dashboard Content */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
               {/* System Activities */}
               <Card className="shadow-banking">
                 <CardHeader>
@@ -362,22 +362,22 @@ const AdminDashboard = () => {
                   <CardDescription>Quick access to admin functions</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="grid grid-cols-2 gap-4">
-                    <Button variant="outline" className="h-20 flex-col hover-lift">
-                      <Users className="h-6 w-6 mb-2" />
-                      User Management
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                      <Users className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                      <span className="text-sm">User Management</span>
                     </Button>
-                    <Button variant="outline" className="h-20 flex-col hover-lift">
-                      <Database className="h-6 w-6 mb-2" />
-                      Database Admin
+                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                      <Database className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                      <span className="text-sm">Database Admin</span>
                     </Button>
-                    <Button variant="outline" className="h-20 flex-col hover-lift">
-                      <Shield className="h-6 w-6 mb-2" />
-                      Security Center
+                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                      <Shield className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                      <span className="text-sm">Security Center</span>
                     </Button>
-                    <Button variant="outline" className="h-20 flex-col hover-lift">
-                      <FileText className="h-6 w-6 mb-2" />
-                      Reports
+                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                      <FileText className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                      <span className="text-sm">Reports</span>
                     </Button>
                   </div>
                   
@@ -434,32 +434,35 @@ const AdminDashboard = () => {
     <div className="min-h-screen bg-background">
       {/* Secure Admin Header - No Public Navigation */}
       <header className="bg-background shadow-banking border-b border-border sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4">
+        <div className="container mx-auto px-2 sm:px-4 py-3 sm:py-4">
           <div className="flex items-center justify-between">
             {/* Logo */}
-            <div className="flex items-center space-x-2">
-              <div className="w-10 h-10 gradient-primary rounded-lg flex items-center justify-center">
-                <Vault className="h-6 w-6 text-white" />
+            <div className="flex items-center space-x-1 sm:space-x-2 min-w-0">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 gradient-primary rounded-lg flex items-center justify-center flex-shrink-0">
+                <Vault className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
               </div>
-              <div>
-                <span className="text-2xl font-bold text-primary">Star</span>
-                <span className="text-2xl font-light text-gold">Bank</span>
-                <span className="text-sm text-muted-foreground ml-2">| Admin Console</span>
+              <div className="min-w-0">
+                <div className="flex items-center space-x-1">
+                  <span className="text-lg sm:text-xl lg:text-2xl font-bold text-primary">Star</span>
+                  <span className="text-lg sm:text-xl lg:text-2xl font-light text-gold">Bank</span>
+                </div>
+                <span className="text-xs sm:text-sm text-muted-foreground">Admin Console</span>
               </div>
             </div>
 
             {/* Admin Info & Logout */}
-            <div className="flex items-center space-x-4">
-              <Badge variant="secondary" className="bg-destructive/10 text-destructive">
-                Admin Access
+            <div className="flex items-center space-x-1 sm:space-x-2 lg:space-x-4 flex-shrink-0">
+              <Badge variant="secondary" className="bg-destructive/10 text-destructive hidden sm:flex">
+                <span className="hidden md:inline">Admin Access</span>
+                <span className="md:hidden">Admin</span>
               </Badge>
               <Button 
                 variant="outline" 
                 size="sm"
                 onClick={handleLogout}
               >
-                <LogOut className="h-4 w-4" />
-                Logout
+                <LogOut className="h-4 w-4 sm:mr-1" />
+                <span className="hidden sm:inline">Logout</span>
               </Button>
             </div>
           </div>
@@ -467,23 +470,23 @@ const AdminDashboard = () => {
       </header>
       
       {/* Admin Dashboard Content */}
-      <section className="py-8">
-        <div className="container mx-auto px-4">
+      <section className="py-4 sm:py-6 lg:py-8">
+        <div className="container mx-auto px-2 sm:px-4">
           {/* Admin Header */}
-          <div className="mb-8">
+          <div className="mb-6 sm:mb-8">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-              <div className="flex items-center space-x-4">
-                <Avatar className="h-16 w-16 bg-primary">
-                  <AvatarFallback className="text-white text-lg font-semibold">
+              <div className="flex items-center space-x-2 sm:space-x-4 min-w-0">
+                <Avatar className="h-12 w-12 sm:h-16 sm:w-16 bg-primary flex-shrink-0">
+                  <AvatarFallback className="text-white text-sm sm:text-lg font-semibold">
                     {getInitials(admin.name)}
                   </AvatarFallback>
                 </Avatar>
-                <div>
-                  <h1 className="text-3xl font-bold text-primary flex items-center space-x-2">
-                    <Shield className="h-8 w-8" />
-                    <span>Admin Console</span>
+                <div className="min-w-0">
+                  <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-primary flex items-center space-x-1 sm:space-x-2">
+                    <Shield className="h-6 w-6 sm:h-8 sm:w-8 flex-shrink-0" />
+                    <span className="truncate">Admin Console</span>
                   </h1>
-                  <p className="text-muted-foreground">{admin.email}</p>
+                  <p className="text-sm sm:text-base text-muted-foreground truncate">{admin.email}</p>
                   <Badge variant="secondary" className="mt-1">
                     <Shield className="w-3 h-3 mr-1" />
                     {admin.role}
@@ -491,31 +494,31 @@ const AdminDashboard = () => {
                 </div>
               </div>
               
-              <div className="flex items-center space-x-2">
-                <Button variant="outline" size="sm">
-                  <Bell className="h-4 w-4 mr-2" />
-                  Alerts
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center space-y-2 sm:space-y-0 sm:space-x-2 flex-shrink-0">
+                <Button variant="outline" size="sm" className="flex-1 sm:flex-none">
+                  <Bell className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Alerts</span>
                 </Button>
-                <Button variant="outline" size="sm">
-                  <Settings className="h-4 w-4 mr-2" />
-                  System Settings
+                <Button variant="outline" size="sm" className="flex-1 sm:flex-none">
+                  <Settings className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Settings</span>
                 </Button>
                 <Button 
                   variant="destructive" 
                   size="sm" 
                   onClick={handleLogout}
                   disabled={isLoggingOut}
-                  className="hover-lift"
+                  className="hover-lift flex-1 sm:flex-none"
                 >
                   {isLoggingOut ? (
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center space-x-1 sm:space-x-2">
                       <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Logging out...</span>
+                      <span className="hidden sm:inline">Logging out...</span>
                     </div>
                   ) : (
                     <>
-                      <LogOut className="h-4 w-4 mr-2" />
-                      Logout
+                      <LogOut className="h-4 w-4 sm:mr-2" />
+                      <span className="hidden sm:inline">Logout</span>
                     </>
                   )}
                 </Button>
@@ -524,21 +527,21 @@ const AdminDashboard = () => {
           </div>
 
           {/* Navigation Tabs */}
-          <div className="mb-8">
+          <div className="mb-6 sm:mb-8">
             <div className="border-b border-border">
-              <nav className="flex space-x-8 overflow-x-auto">
+              <nav className="flex space-x-4 sm:space-x-8 overflow-x-auto scrollbar-hide">
                 {navigationItems.map((item) => (
                   <button
                     key={item.id}
                     onClick={() => setActiveSection(item.id)}
-                    className={`flex items-center space-x-2 py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap transition-colors ${
+                    className={`flex items-center space-x-1 sm:space-x-2 py-3 sm:py-4 px-1 border-b-2 font-medium text-xs sm:text-sm whitespace-nowrap transition-colors ${
                       activeSection === item.id
                         ? 'border-primary text-primary'
                         : 'border-transparent text-muted-foreground hover:text-foreground hover:border-gray-300'
                     }`}
                   >
-                    <item.icon className="h-4 w-4" />
-                    <span>{item.label}</span>
+                    <item.icon className="h-4 w-4 flex-shrink-0" />
+                    <span className="hidden sm:inline">{item.label}</span>
                   </button>
                 ))}
               </nav>
@@ -549,10 +552,10 @@ const AdminDashboard = () => {
           {renderSectionContent()}
 
           {/* Security Notice */}
-          <div className="mt-12">
+          <div className="mt-8 sm:mt-12">
             <Alert className="border-yellow-200 bg-yellow-50">
-              <AlertTriangle className="h-4 w-4 text-yellow-600" />
-              <AlertDescription className="text-yellow-700">
+              <AlertTriangle className="h-4 w-4 text-yellow-600 flex-shrink-0" />
+              <AlertDescription className="text-yellow-700 text-sm">
                 <strong>Security Reminder:</strong> This administrative console provides access to sensitive 
                 StarBank systems. Always log out when finished and report any suspicious activity immediately.
               </AlertDescription>
@@ -560,8 +563,8 @@ const AdminDashboard = () => {
           </div>
 
           {/* Footer Info */}
-          <div className="mt-8 text-center">
-            <p className="text-sm text-muted-foreground">
+          <div className="mt-6 sm:mt-8 text-center">
+            <p className="text-xs sm:text-sm text-muted-foreground px-2">
               StarBank Administrative Console v2.1.0 - This is a demonstration admin panel for the school project. 
               All data shown is mock/sample data for educational purposes.
             </p>

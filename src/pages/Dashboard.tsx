@@ -121,26 +121,26 @@ const Dashboard = () => {
                 <CardDescription>Manage your account security preferences</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Button 
                     variant="outline" 
-                    className="h-20 flex-col hover-lift"
+                    className="h-16 sm:h-20 flex-col hover-lift"
                     onClick={() => setShowOtpForm(true)}
                   >
-                    <Lock className="h-6 w-6 mb-2" />
-                    Change OTP Pin
+                    <Lock className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                    <span className="text-sm">Change OTP Pin</span>
                   </Button>
-                  <Button variant="outline" className="h-20 flex-col hover-lift">
-                    <Eye className="h-6 w-6 mb-2" />
-                    Login History
+                  <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                    <Eye className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                    <span className="text-sm">Login History</span>
                   </Button>
-                  <Button variant="outline" className="h-20 flex-col hover-lift">
-                    <Shield className="h-6 w-6 mb-2" />
-                    Two-Factor Auth
+                  <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                    <Shield className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                    <span className="text-sm">Two-Factor Auth</span>
                   </Button>
-                  <Button variant="outline" className="h-20 flex-col hover-lift">
-                    <Bell className="h-6 w-6 mb-2" />
-                    Security Alerts
+                  <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                    <Bell className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                    <span className="text-sm">Security Alerts</span>
                   </Button>
                 </div>
                 
@@ -167,15 +167,15 @@ const Dashboard = () => {
                             maxLength={10}
                             value={newOtp}
                             onChange={setNewOtp}
-                            className="gap-2"
+                            className="gap-1 sm:gap-2"
                           >
-                            <InputOTPGroup className="gap-2">
-                              <InputOTPSlot index={0} className="w-10 h-10" />
-                              <InputOTPSlot index={1} className="w-10 h-10" />
-                              <InputOTPSlot index={2} className="w-10 h-10" />
-                              <InputOTPSlot index={3} className="w-10 h-10" />
-                              <InputOTPSlot index={4} className="w-10 h-10" />
-                              <InputOTPSlot index={5} className="w-10 h-10" />
+                            <InputOTPGroup className="gap-1 sm:gap-2">
+                              <InputOTPSlot index={0} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
+                              <InputOTPSlot index={1} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
+                              <InputOTPSlot index={2} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
+                              <InputOTPSlot index={3} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
+                              <InputOTPSlot index={4} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
+                              <InputOTPSlot index={5} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
                             </InputOTPGroup>
                           </InputOTP>
                         </div>
@@ -188,21 +188,21 @@ const Dashboard = () => {
                             maxLength={10}
                             value={confirmOtp}
                             onChange={setConfirmOtp}
-                            className="gap-2"
+                            className="gap-1 sm:gap-2"
                           >
-                            <InputOTPGroup className="gap-2">
-                              <InputOTPSlot index={0} className="w-10 h-10" />
-                              <InputOTPSlot index={1} className="w-10 h-10" />
-                              <InputOTPSlot index={2} className="w-10 h-10" />
-                              <InputOTPSlot index={3} className="w-10 h-10" />
-                              <InputOTPSlot index={4} className="w-10 h-10" />
-                              <InputOTPSlot index={5} className="w-10 h-10" />
+                            <InputOTPGroup className="gap-1 sm:gap-2">
+                              <InputOTPSlot index={0} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
+                              <InputOTPSlot index={1} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
+                              <InputOTPSlot index={2} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
+                              <InputOTPSlot index={3} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
+                              <InputOTPSlot index={4} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
+                              <InputOTPSlot index={5} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
                             </InputOTPGroup>
                           </InputOTP>
                         </div>
                       </div>
                       
-                      <div className="flex space-x-2">
+                      <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
                         <Button onClick={handleOtpChange} variant="banking" className="flex-1">
                           Update OTP
                         </Button>
@@ -319,22 +319,22 @@ const Dashboard = () => {
                   <CardDescription>Manage your banking needs</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="grid grid-cols-2 gap-4">
-                    <Button variant="outline" className="h-20 flex-col hover-lift">
-                      <ArrowLeftRight className="h-6 w-6 mb-2" />
-                      Transfer Money
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                      <ArrowLeftRight className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                      <span className="text-sm">Transfer Money</span>
                     </Button>
-                    <Button variant="outline" className="h-20 flex-col hover-lift">
-                      <CreditCard className="h-6 w-6 mb-2" />
-                      Pay Bills
+                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                      <CreditCard className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                      <span className="text-sm">Pay Bills</span>
                     </Button>
-                    <Button variant="outline" className="h-20 flex-col hover-lift">
-                      <FileText className="h-6 w-6 mb-2" />
-                      View Statements
+                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                      <FileText className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                      <span className="text-sm">View Statements</span>
                     </Button>
-                    <Button variant="outline" className="h-20 flex-col hover-lift">
-                      <Settings className="h-6 w-6 mb-2" />
-                      Account Settings
+                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                      <Settings className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
+                      <span className="text-sm">Account Settings</span>
                     </Button>
                   </div>
                   
@@ -374,19 +374,19 @@ const Dashboard = () => {
   return (
     <div className="min-h-screen bg-background flex">
       {/* Sidebar */}
-      <div className={`${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 fixed lg:static inset-y-0 left-0 z-50 w-64 bg-card border-r transition-transform duration-300 ease-in-out`}>
+      <div className={`${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 fixed lg:static inset-y-0 left-0 z-50 w-full max-w-64 sm:w-64 bg-card border-r transition-transform duration-300 ease-in-out`}>
         <div className="flex flex-col h-full">
           {/* Sidebar Header */}
-          <div className="p-6 border-b">
+          <div className="p-4 sm:p-6 border-b">
             <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <Avatar className="h-10 w-10 bg-primary">
-                  <AvatarFallback className="text-white text-sm font-semibold">
+              <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
+                <Avatar className="h-8 w-8 sm:h-10 sm:w-10 bg-primary flex-shrink-0">
+                  <AvatarFallback className="text-white text-xs sm:text-sm font-semibold">
                     {user ? getInitials(user.name) : "U"}
                   </AvatarFallback>
                 </Avatar>
-                <div>
-                  <p className="font-semibold text-foreground">{user?.name}</p>
+                <div className="min-w-0">
+                  <p className="font-semibold text-foreground text-sm sm:text-base truncate">{user?.name}</p>
                   <p className="text-xs text-muted-foreground">Personal Banking</p>
                 </div>
               </div>
@@ -438,25 +438,28 @@ const Dashboard = () => {
       <div className="flex-1 flex flex-col min-h-screen">
         {/* Secure User Dashboard Header */}
         <header className="bg-white/95 backdrop-blur-md shadow-lg border-b border-white/20 sticky top-0 z-50 transition-all duration-300">
-          <div className="container mx-auto px-4 py-4">
+          <div className="container mx-auto px-2 sm:px-4 py-3 sm:py-4">
             <div className="flex items-center justify-between">
               {/* Logo */}
-              <div className="flex items-center space-x-3">
-                <div className="w-12 h-12 gradient-primary rounded-xl flex items-center justify-center shadow-lg">
-                  <Vault className="h-7 w-7 text-white" />
+              <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
+                <div className="w-8 h-8 sm:w-10 sm:h-10 lg:w-12 lg:h-12 gradient-primary rounded-xl flex items-center justify-center shadow-lg flex-shrink-0">
+                  <Vault className="h-5 w-5 sm:h-6 sm:w-6 lg:h-7 lg:w-7 text-white" />
                 </div>
-                <div>
-                  <span className="text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">Star</span>
-                  <span className="text-3xl font-light bg-gradient-to-r from-gold to-gold-light bg-clip-text text-transparent">Bank</span>
-                  <span className="text-sm text-muted-foreground ml-2">| Personal Banking</span>
+                <div className="min-w-0">
+                  <div className="flex items-center space-x-1">
+                    <span className="text-lg sm:text-xl lg:text-2xl xl:text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">Star</span>
+                    <span className="text-lg sm:text-xl lg:text-2xl xl:text-3xl font-light bg-gradient-to-r from-gold to-gold-light bg-clip-text text-transparent">Bank</span>
+                  </div>
+                  <span className="text-xs sm:text-sm text-muted-foreground hidden sm:block">Personal Banking</span>
                 </div>
               </div>
 
               {/* User Info & Actions */}
-              <div className="flex items-center space-x-4">
-                <Badge variant="secondary" className="bg-primary/10 text-primary">
+              <div className="flex items-center space-x-1 sm:space-x-2 lg:space-x-4 flex-shrink-0">
+                <Badge variant="secondary" className="bg-primary/10 text-primary hidden sm:flex">
                   <Shield className="w-3 h-3 mr-1" />
-                  Secure Session
+                  <span className="hidden md:inline">Secure Session</span>
+                  <span className="md:hidden">Secure</span>
                 </Badge>
                 <Button 
                   variant="outline" 
@@ -466,14 +469,14 @@ const Dashboard = () => {
                   className="bg-white/50 backdrop-blur-sm border-primary/20 text-primary hover:bg-primary hover:text-white transition-all duration-300"
                 >
                   {isLoggingOut ? (
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center space-x-1 sm:space-x-2">
                       <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                      <span>Logging out...</span>
+                      <span className="hidden sm:inline">Logging out...</span>
                     </div>
                   ) : (
                     <>
-                      <LogOut className="h-4 w-4 mr-2" />
-                      Logout
+                      <LogOut className="h-4 w-4 sm:mr-2" />
+                      <span className="hidden sm:inline">Logout</span>
                     </>
                   )}
                 </Button>
@@ -483,40 +486,41 @@ const Dashboard = () => {
         </header>
         
         {/* Top Bar */}
-        <div className="bg-card border-b px-4 py-3">
+        <div className="bg-card border-b px-2 sm:px-4 py-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-2 sm:space-x-4 min-w-0">
               <Button
                 variant="ghost"
                 size="icon"
-                className="lg:hidden"
+                className="lg:hidden flex-shrink-0"
                 onClick={() => setSidebarOpen(true)}
               >
                 <Menu className="h-4 w-4" />
               </Button>
-              <div>
-                <h1 className="text-2xl font-bold text-primary">
+              <div className="min-w-0">
+                <h1 className="text-lg sm:text-xl lg:text-2xl font-bold text-primary truncate">
                   Welcome back, {user?.name.split(' ')[0]}!
                 </h1>
-                <p className="text-sm text-muted-foreground">{user?.email}</p>
+                <p className="text-xs sm:text-sm text-muted-foreground truncate">{user?.email}</p>
               </div>
             </div>
             
-            <div className="flex items-center space-x-2">
-              <Badge variant="secondary">
+            <div className="flex items-center space-x-1 sm:space-x-2 flex-shrink-0">
+              <Badge variant="secondary" className="hidden sm:flex">
                 <Shield className="w-3 h-3 mr-1" />
-                Verified Account
+                <span className="hidden md:inline">Verified Account</span>
+                <span className="md:hidden">Verified</span>
               </Badge>
               <Button variant="outline" size="sm">
-                <Bell className="h-4 w-4 mr-2" />
-                Notifications
+                <Bell className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Notifications</span>
               </Button>
             </div>
           </div>
         </div>
 
         {/* Page Content */}
-        <main className="flex-1 p-6">
+        <main className="flex-1 p-3 sm:p-4 lg:p-6">
           {renderSectionContent()}
           
           {/* Footer Info */}
