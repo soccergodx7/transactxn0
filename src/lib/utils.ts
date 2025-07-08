@@ -14,8 +14,9 @@ export function formatAmount(amount: number | string): string {
 }
 
 export function parseDecimalAmount(amount: string): number {
-  // Use Number() instead of parseFloat() for better precision
-  const parsed = Number(amount);
-  // Round to 2 decimal places to avoid floating point precision issues
-  return Math.round(parsed * 100) / 100;
+  // Use parseFloat and ensure proper decimal precision
+  const parsed = parseFloat(amount);
+  if (isNaN(parsed)) return 0;
+  // Convert to string with fixed decimals then back to number to maintain exact precision
+  return parseFloat(parsed.toFixed(2));
 }

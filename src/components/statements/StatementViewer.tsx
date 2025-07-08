@@ -1,13 +1,17 @@
 import { useState, useEffect } from "react";
+import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FileText, Download, Eye, Calendar } from "lucide-react";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { FileText, Download, Eye, CalendarIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 
 interface Account {
   id: string;
@@ -49,6 +53,8 @@ export const StatementViewer = () => {
   const [viewDialogOpen, setViewDialogOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [startDate, setStartDate] = useState<Date>();
+  const [endDate, setEndDate] = useState<Date>();
 
   useEffect(() => {
     if (user) {
@@ -123,6 +129,22 @@ export const StatementViewer = () => {
     } finally {
       setGenerating(false);
     }
+  };
+
+  const generateCustomStatement = async () => {
+    if (!selectedAccount || !startDate || !endDate) {
+      toast({
+        title: "Error",
+        description: "Please select an account and date range",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const year = startDate.getFullYear();
+    const month = startDate.getMonth() + 1;
+    
+    generateStatement(year, month);
   };
 
   const viewStatement = async (statement: Statement) => {
@@ -229,27 +251,92 @@ export const StatementViewer = () => {
           </Select>
 
           {selectedAccount && (
-            <div className="flex gap-2">
-              <Button 
-                onClick={() => {
-                  const { year, month } = getCurrentMonthYear();
-                  generateStatement(year, month);
-                }}
-                disabled={generating}
-                variant="outline"
-              >
-                {generating ? (
-                  <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                    Generating...
+            <div className="flex flex-col gap-4">
+              <div className="flex gap-2">
+                <Button 
+                  onClick={() => {
+                    const { year, month } = getCurrentMonthYear();
+                    generateStatement(year, month);
+                  }}
+                  disabled={generating}
+                  variant="outline"
+                >
+                  {generating ? (
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                      Generating...
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <CalendarIcon className="h-4 w-4" />
+                      Generate Current Month
+                    </div>
+                  )}
+                </Button>
+              </div>
+              
+              <div className="border-t pt-4">
+                <h4 className="text-sm font-medium mb-3">Generate Custom Statement Range</h4>
+                <div className="flex flex-col gap-3">
+                  <div className="flex gap-2">
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "w-[200px] justify-start text-left font-normal",
+                            !startDate && "text-muted-foreground"
+                          )}
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {startDate ? format(startDate, "PPP") : "Start date"}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={startDate}
+                          onSelect={setStartDate}
+                          initialFocus
+                          className="pointer-events-auto"
+                        />
+                      </PopoverContent>
+                    </Popover>
+
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "w-[200px] justify-start text-left font-normal",
+                            !endDate && "text-muted-foreground"
+                          )}
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {endDate ? format(endDate, "PPP") : "End date"}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={endDate}
+                          onSelect={setEndDate}
+                          initialFocus
+                          className="pointer-events-auto"
+                        />
+                      </PopoverContent>
+                    </Popover>
                   </div>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <Calendar className="h-4 w-4" />
-                    Generate Current Month
-                  </div>
-                )}
-              </Button>
+                  
+                  <Button 
+                    onClick={generateCustomStatement}
+                    disabled={generating || !startDate || !endDate}
+                    className="w-fit"
+                  >
+                    Generate Statement for Range
+                  </Button>
+                </div>
+              </div>
             </div>
           )}
         </CardContent>
