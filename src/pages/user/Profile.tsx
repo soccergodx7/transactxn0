@@ -10,16 +10,14 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 
 export const Profile = () => {
-  const { profile, updateProfile } = useAuth();
+  const { profile, updateProfile, uploadAvatar } = useAuth();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [formData, setFormData] = useState({
-    full_name: profile?.full_name || "",
-    email: profile?.email || "",
     phone: profile?.phone || "",
-    address: profile?.address || "",
-    date_of_birth: profile?.date_of_birth || ""
+    address: profile?.address || ""
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -51,12 +49,47 @@ export const Profile = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // For demo purposes, we'll just show a success message
-    // In a real app, you'd upload to Supabase Storage
-    toast({
-      title: "Photo Upload",
-      description: "Profile photo upload feature will be implemented with Supabase Storage.",
-    });
+    // Validate file type and size
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif'];
+    if (!allowedTypes.includes(file.type)) {
+      toast({
+        title: "Invalid File Type",
+        description: "Please upload a JPG, PNG, or GIF image.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) { // 2MB limit
+      toast({
+        title: "File Too Large",
+        description: "Please upload an image smaller than 2MB.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setUploadingPhoto(true);
+
+    try {
+      const { error, url } = await uploadAvatar(file);
+      
+      if (error) throw error;
+
+      toast({
+        title: "Photo Updated",
+        description: "Your profile photo has been updated successfully.",
+      });
+    } catch (error) {
+      console.error('Error uploading photo:', error);
+      toast({
+        title: "Upload Failed",
+        description: "Unable to upload photo. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setUploadingPhoto(false);
+    }
   };
 
   const getInitials = (name: string) => {
@@ -96,7 +129,7 @@ export const Profile = () => {
             <CardContent>
               <div className="flex items-center gap-6">
                 <Avatar className="w-24 h-24">
-                  <AvatarImage src="" />
+                  <AvatarImage src={profile?.avatar_url} />
                   <AvatarFallback className="text-lg">
                     {profile?.full_name ? getInitials(profile.full_name) : 'U'}
                   </AvatarFallback>
@@ -113,9 +146,14 @@ export const Profile = () => {
                     variant="outline"
                     onClick={() => fileInputRef.current?.click()}
                     className="flex items-center gap-2"
+                    disabled={uploadingPhoto}
                   >
-                    <Upload className="h-4 w-4" />
-                    Upload Photo
+                    {uploadingPhoto ? (
+                      <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <Upload className="h-4 w-4" />
+                    )}
+                    {uploadingPhoto ? 'Uploading...' : 'Upload Photo'}
                   </Button>
                   <p className="text-sm text-muted-foreground">
                     JPG, PNG or GIF. Max file size 2MB.
@@ -136,12 +174,18 @@ export const Profile = () => {
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="full_name">Full Name</Label>
-                  <Input
-                    id="full_name"
-                    placeholder="Enter your full name"
-                    value={formData.full_name}
-                    onChange={(e) => setFormData({...formData, full_name: e.target.value})}
-                  />
+                  <div className="relative">
+                    <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="full_name"
+                      value={profile?.full_name || ""}
+                      className="pl-10 bg-muted"
+                      disabled
+                    />
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Full name cannot be changed for security reasons.
+                  </p>
                 </div>
 
                 <div className="space-y-2">
@@ -151,10 +195,8 @@ export const Profile = () => {
                     <Input
                       id="email"
                       type="email"
-                      placeholder="Enter your email"
-                      value={formData.email}
-                      onChange={(e) => setFormData({...formData, email: e.target.value})}
-                      className="pl-10"
+                      value={profile?.email || ""}
+                      className="pl-10 bg-muted"
                       disabled
                     />
                   </div>
@@ -170,11 +212,14 @@ export const Profile = () => {
                     <Input
                       id="date_of_birth"
                       type="date"
-                      value={formData.date_of_birth}
-                      onChange={(e) => setFormData({...formData, date_of_birth: e.target.value})}
-                      className="pl-10"
+                      value={profile?.date_of_birth || ""}
+                      className="pl-10 bg-muted"
+                      disabled
                     />
                   </div>
+                  <p className="text-sm text-muted-foreground">
+                    Date of birth cannot be changed for security reasons.
+                  </p>
                 </div>
 
                 <Button type="submit" disabled={loading} className="w-full">
@@ -206,7 +251,7 @@ export const Profile = () => {
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="phone">Phone Number</Label>
+                  <Label htmlFor="phone">Phone Number (International Format)</Label>
                   <div className="relative">
                     <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                     <Input
@@ -218,15 +263,18 @@ export const Profile = () => {
                       className="pl-10"
                     />
                   </div>
+                  <p className="text-sm text-muted-foreground">
+                    Please include country code (e.g., +1 for US, +44 for UK).
+                  </p>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="address">Address</Label>
+                  <Label htmlFor="address">Billing Address</Label>
                   <div className="relative">
                     <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="address"
-                      placeholder="123 Main St, City, State 12345"
+                      placeholder="123 Main St, City, State 12345, Country"
                       value={formData.address}
                       onChange={(e) => setFormData({...formData, address: e.target.value})}
                       className="pl-10"
@@ -243,7 +291,7 @@ export const Profile = () => {
                   ) : (
                     <div className="flex items-center gap-2">
                       <Save className="h-4 w-4" />
-                      Save Contact Details
+                      Save Changes
                     </div>
                   )}
                 </Button>

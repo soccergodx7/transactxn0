@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
@@ -38,25 +38,36 @@ const Dashboard = () => {
     // Redirect to auth if not logged in
     if (!user) {
       navigate("/auth");
-    } else {
+    } else if (user.id) {
       fetchDashboardData();
     }
   }, [user, navigate]);
 
   const fetchDashboardData = async () => {
     try {
+      if (!user?.id) return;
+
       const [accountsResult, transactionsResult] = await Promise.all([
-        supabase.from('accounts').select('*').eq('user_id', user?.id),
+        supabase.from('accounts').select('*').eq('user_id', user.id),
         supabase
           .from('transactions')
           .select('*')
-          .in('account_id', (await supabase.from('accounts').select('id').eq('user_id', user?.id)).data?.map(acc => acc.id) || [])
+          .in('account_id', (await supabase.from('accounts').select('id').eq('user_id', user.id)).data?.map(acc => acc.id) || [])
           .order('created_at', { ascending: false })
           .limit(5)
       ]);
 
-      if (accountsResult.error) throw accountsResult.error;
-      if (transactionsResult.error) throw transactionsResult.error;
+      if (accountsResult.error) {
+        console.error('Accounts error:', accountsResult.error);
+        throw accountsResult.error;
+      }
+      if (transactionsResult.error) {
+        console.error('Transactions error:', transactionsResult.error);
+        throw transactionsResult.error;
+      }
+
+      console.log('Fetched accounts:', accountsResult.data);
+      console.log('Fetched transactions:', transactionsResult.data);
 
       setAccounts(accountsResult.data || []);
       setTransactions(transactionsResult.data || []);
@@ -323,6 +334,7 @@ const Dashboard = () => {
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
                 <Avatar className="h-8 w-8 sm:h-10 sm:w-10 bg-primary flex-shrink-0">
+                  <AvatarImage src={profile?.avatar_url} />
                   <AvatarFallback className="text-white text-xs sm:text-sm font-semibold">
                     {profile?.full_name ? getInitials(profile.full_name) : "U"}
                   </AvatarFallback>

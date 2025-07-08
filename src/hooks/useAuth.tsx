@@ -10,6 +10,7 @@ interface Profile {
   phone?: string;
   address?: string;
   date_of_birth?: string;
+  avatar_url?: string;
   created_at: string;
   updated_at: string;
 }
@@ -23,6 +24,7 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
   updateProfile: (updates: Partial<Profile>) => Promise<{ error: any }>;
+  uploadAvatar: (file: File) => Promise<{ error: any; url?: string }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -142,6 +144,41 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     return { error };
   };
 
+  const uploadAvatar = async (file: File) => {
+    if (!user) return { error: new Error('No user logged in') };
+
+    try {
+      // Create unique filename
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${user.id}/avatar.${fileExt}`;
+
+      // Upload file to storage
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(fileName, file, {
+          upsert: true
+        });
+
+      if (uploadError) throw uploadError;
+
+      // Get public URL
+      const { data } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(fileName);
+
+      const avatarUrl = data.publicUrl;
+
+      // Update profile with new avatar URL
+      const { error: updateError } = await updateProfile({ avatar_url: avatarUrl });
+      
+      if (updateError) throw updateError;
+
+      return { error: null, url: avatarUrl };
+    } catch (error) {
+      return { error };
+    }
+  };
+
   const value = {
     user,
     session,
@@ -150,7 +187,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     signUp,
     signIn,
     signOut,
-    updateProfile
+    updateProfile,
+    uploadAvatar
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
