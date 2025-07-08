@@ -1,0 +1,266 @@
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Calendar, Search, Download, ArrowUpDown, DollarSign } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+
+interface Transaction {
+  id: string;
+  transaction_type: string;
+  amount: number;
+  description: string;
+  reference_number: string;
+  status: string;
+  recipient_account?: string;
+  recipient_name?: string;
+  created_at: string;
+}
+
+export const Transactions = () => {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterType, setFilterType] = useState("all");
+  const [filterStatus, setFilterStatus] = useState("all");
+
+  useEffect(() => {
+    if (user) {
+      fetchTransactions();
+    }
+  }, [user]);
+
+  const fetchTransactions = async () => {
+    try {
+      setLoading(true);
+      
+      // First get user's accounts
+      const { data: accounts } = await (supabase as any)
+        .from('accounts')
+        .select('id')
+        .eq('user_id', user?.id);
+
+      if (accounts && accounts.length > 0) {
+        const accountIds = accounts.map((acc: any) => acc.id);
+        
+        const { data, error } = await (supabase as any)
+          .from('transactions')
+          .select('*')
+          .in('account_id', accountIds)
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        setTransactions(data || []);
+      }
+    } catch (error) {
+      console.error('Error fetching transactions:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load transactions. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredTransactions = transactions.filter(transaction => {
+    const matchesSearch = transaction.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         transaction.reference_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         transaction.recipient_name?.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    const matchesType = filterType === "all" || transaction.transaction_type === filterType;
+    const matchesStatus = filterStatus === "all" || transaction.status === filterStatus;
+    
+    return matchesSearch && matchesType && matchesStatus;
+  });
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'completed': return 'bg-green-100 text-green-800';
+      case 'pending': return 'bg-yellow-100 text-yellow-800';
+      case 'failed': return 'bg-red-100 text-red-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getTypeIcon = (type: string) => {
+    switch (type) {
+      case 'deposit': return '↓';
+      case 'withdrawal': return '↑';
+      case 'transfer': return '↔';
+      case 'payment': return '💳';
+      default: return '•';
+    }
+  };
+
+  const formatAmount = (amount: number, type: string) => {
+    const prefix = type === 'deposit' ? '+' : '-';
+    const color = type === 'deposit' ? 'text-green-600' : 'text-red-600';
+    return <span className={color}>{prefix}${amount.toFixed(2)}</span>;
+  };
+
+  const exportTransactions = () => {
+    const csvContent = [
+      ['Date', 'Type', 'Amount', 'Description', 'Reference', 'Status', 'Recipient'],
+      ...filteredTransactions.map(t => [
+        new Date(t.created_at).toLocaleDateString(),
+        t.transaction_type,
+        t.amount,
+        t.description || '',
+        t.reference_number,
+        t.status,
+        t.recipient_name || ''
+      ])
+    ].map(row => row.join(',')).join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `transactions-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+
+    toast({
+      title: "Export Successful",
+      description: "Your transaction history has been downloaded.",
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-primary">Transaction History</h1>
+          <p className="text-muted-foreground">View and manage your transaction history</p>
+        </div>
+        <Button onClick={exportTransactions} className="flex items-center gap-2">
+          <Download className="h-4 w-4" />
+          Export CSV
+        </Button>
+      </div>
+
+      {/* Filters */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Filter Transactions</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search transactions..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+            <Select value={filterType} onValueChange={setFilterType}>
+              <SelectTrigger>
+                <SelectValue placeholder="Transaction Type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Types</SelectItem>
+                <SelectItem value="deposit">Deposits</SelectItem>
+                <SelectItem value="withdrawal">Withdrawals</SelectItem>
+                <SelectItem value="transfer">Transfers</SelectItem>
+                <SelectItem value="payment">Payments</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger>
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="completed">Completed</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="failed">Failed</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button variant="outline" onClick={() => {
+              setSearchTerm("");
+              setFilterType("all");
+              setFilterStatus("all");
+            }}>
+              Clear Filters
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Transactions List */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <DollarSign className="h-5 w-5" />
+            Transactions ({filteredTransactions.length})
+          </CardTitle>
+          <CardDescription>
+            {filteredTransactions.length} of {transactions.length} transactions shown
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="flex justify-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            </div>
+          ) : filteredTransactions.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              {searchTerm || filterType !== "all" || filterStatus !== "all" 
+                ? "No transactions match your filters"
+                : "No transactions found"
+              }
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredTransactions.map((transaction) => (
+                <div
+                  key={transaction.id}
+                  className="flex items-center justify-between p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold">
+                      {getTypeIcon(transaction.transaction_type)}
+                    </div>
+                    <div>
+                      <p className="font-medium">{transaction.description || 'Transaction'}</p>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <span>{transaction.reference_number}</span>
+                        <span>•</span>
+                        <span>{new Date(transaction.created_at).toLocaleDateString()}</span>
+                        {transaction.recipient_name && (
+                          <>
+                            <span>•</span>
+                            <span>To: {transaction.recipient_name}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-semibold">
+                      {formatAmount(transaction.amount, transaction.transaction_type)}
+                    </div>
+                    <Badge className={getStatusColor(transaction.status)}>
+                      {transaction.status}
+                    </Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
