@@ -14,6 +14,66 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_statements: {
+        Row: {
+          account_id: string
+          closing_balance: number
+          created_at: string
+          id: string
+          opening_balance: number
+          statement_period_end: string
+          statement_period_start: string
+          total_deposits: number
+          total_withdrawals: number
+          transaction_count: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          closing_balance?: number
+          created_at?: string
+          id?: string
+          opening_balance?: number
+          statement_period_end: string
+          statement_period_start: string
+          total_deposits?: number
+          total_withdrawals?: number
+          transaction_count?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_id?: string
+          closing_balance?: number
+          created_at?: string
+          id?: string
+          opening_balance?: number
+          statement_period_end?: string
+          statement_period_start?: string
+          total_deposits?: number
+          total_withdrawals?: number
+          transaction_count?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_statements_account"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_statements_user"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       accounts: {
         Row: {
           account_number: string
@@ -411,6 +471,47 @@ export type Database = {
           },
         ]
       }
+      next_of_kin: {
+        Row: {
+          created_at: string
+          email: string | null
+          full_name: string
+          id: string
+          phone_number: string | null
+          relationship: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          full_name: string
+          id?: string
+          phone_number?: string | null
+          relationship?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          full_name?: string
+          id?: string
+          phone_number?: string | null
+          relationship?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_next_of_kin_user"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payees: {
         Row: {
           account_number: string
@@ -685,9 +786,43 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      generate_monthly_statement: {
+        Args: { p_account_id: string; p_year: number; p_month: number }
+        Returns: string
+      }
       get_current_user_role: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      process_bill_payment: {
+        Args: {
+          p_from_account_id: string
+          p_payee_id: string
+          p_amount: number
+          p_description?: string
+        }
+        Returns: Json
+      }
+      process_external_transfer: {
+        Args: {
+          p_from_account_id: string
+          p_recipient_name: string
+          p_recipient_account: string
+          p_bank_name: string
+          p_routing_code: string
+          p_amount: number
+          p_description?: string
+        }
+        Returns: Json
+      }
+      process_internal_transfer: {
+        Args: {
+          p_from_account_id: string
+          p_to_account_id: string
+          p_amount: number
+          p_description?: string
+        }
+        Returns: Json
       }
       seed_user_data: {
         Args: { user_id: string; user_email: string }
