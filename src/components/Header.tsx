@@ -14,87 +14,112 @@ const Header = () => {
   const location = useLocation();
   
   return (
-    <header className="bg-white shadow-banking border-b border-border sticky top-0 z-50">
+    <header className="bg-white/95 backdrop-blur-md shadow-lg border-b border-white/20 sticky top-0 z-50 transition-all duration-300">
       <div className="container mx-auto px-4 py-4">
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <Link to="/" className="flex items-center space-x-2">
-            <div className="w-10 h-10 gradient-primary rounded-lg flex items-center justify-center">
-              <Vault className="h-6 w-6 text-white" />
+          <Link to="/" className="flex items-center space-x-3 group">
+            <div className="w-12 h-12 gradient-primary rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-primary/25 transition-all duration-300 group-hover:scale-105">
+              <Vault className="h-7 w-7 text-white" />
             </div>
-            <div>
-              <span className="text-2xl font-bold text-primary">Star</span>
-              <span className="text-2xl font-light text-gold">Bank</span>
+            <div className="hidden sm:block">
+              <span className="text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">Star</span>
+              <span className="text-3xl font-light bg-gradient-to-r from-gold to-gold-light bg-clip-text text-transparent">Bank</span>
             </div>
           </Link>
 
           {/* Navigation */}
           <NavigationMenu className="hidden md:flex">
-            <NavigationMenuList className="space-x-8">
+            <NavigationMenuList className="flex items-center space-x-2">
               <NavigationMenuItem>
                 <Link 
                   to="/" 
-                  className={`font-medium transition-colors hover:text-primary px-4 py-2 ${
-                    location.pathname === "/" ? "text-primary" : "text-muted-foreground"
+                  className={`relative px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/10 ${
+                    location.pathname === "/" 
+                      ? "text-primary bg-primary/10 shadow-sm" 
+                      : "text-slate-600 hover:text-primary"
                   }`}
                 >
                   Home
+                  {location.pathname === "/" && (
+                    <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-primary rounded-full"></div>
+                  )}
                 </Link>
               </NavigationMenuItem>
               
               <NavigationMenuItem>
                 <Link 
                   to="/about" 
-                  className={`font-medium transition-colors hover:text-primary px-4 py-2 ${
-                    location.pathname === "/about" ? "text-primary" : "text-muted-foreground"
+                  className={`relative px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/10 ${
+                    location.pathname === "/about" 
+                      ? "text-primary bg-primary/10 shadow-sm" 
+                      : "text-slate-600 hover:text-primary"
                   }`}
                 >
-                  About Us
+                  About
+                  {location.pathname === "/about" && (
+                    <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-primary rounded-full"></div>
+                  )}
                 </Link>
               </NavigationMenuItem>
 
               <NavigationMenuItem>
                 <NavigationMenuTrigger 
-                  className={`font-medium transition-colors hover:text-primary ${
-                    location.pathname === "/services" ? "text-primary" : "text-muted-foreground"
+                  className={`relative px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/10 bg-transparent border-none shadow-none ${
+                    location.pathname === "/services" 
+                      ? "text-primary bg-primary/10" 
+                      : "text-slate-600 hover:text-primary"
                   }`}
                 >
                   Services
+                  <ChevronDown className="ml-1 h-3 w-3 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                  {location.pathname === "/services" && (
+                    <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-primary rounded-full"></div>
+                  )}
                 </NavigationMenuTrigger>
                 <NavigationMenuContent>
-                  <div className="w-80 p-6 bg-background border border-border rounded-lg shadow-banking">
-                    <div className="grid gap-3">
-                      <div className="grid gap-1">
-                        <h4 className="font-medium text-primary mb-2">Personal Banking</h4>
-                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
-                          Checking & Savings Accounts
+                  <div className="w-96 p-8 bg-white/95 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl">
+                    <div className="grid gap-6">
+                      <div className="space-y-2">
+                        <h4 className="font-semibold text-primary text-lg mb-3 flex items-center">
+                          <div className="w-2 h-2 bg-primary rounded-full mr-3"></div>
+                          Personal Banking
+                        </h4>
+                        <Link to="/services" className="block p-3 rounded-xl hover:bg-gradient-to-r hover:from-primary/5 hover:to-primary/10 text-sm font-medium text-slate-600 hover:text-primary transition-all duration-200 group">
+                          <span className="group-hover:translate-x-1 transition-transform duration-200 inline-block">Checking & Savings</span>
                         </Link>
-                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
-                          Premium Credit Cards
+                        <Link to="/services" className="block p-3 rounded-xl hover:bg-gradient-to-r hover:from-primary/5 hover:to-primary/10 text-sm font-medium text-slate-600 hover:text-primary transition-all duration-200 group">
+                          <span className="group-hover:translate-x-1 transition-transform duration-200 inline-block">Premium Credit Cards</span>
                         </Link>
-                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
-                          Personal Loans
-                        </Link>
-                      </div>
-                      <div className="grid gap-1">
-                        <h4 className="font-medium text-primary mb-2">Business Banking</h4>
-                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
-                          Business Checking
-                        </Link>
-                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
-                          Business Loans
-                        </Link>
-                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
-                          Merchant Services
+                        <Link to="/services" className="block p-3 rounded-xl hover:bg-gradient-to-r hover:from-primary/5 hover:to-primary/10 text-sm font-medium text-slate-600 hover:text-primary transition-all duration-200 group">
+                          <span className="group-hover:translate-x-1 transition-transform duration-200 inline-block">Personal Loans</span>
                         </Link>
                       </div>
-                      <div className="grid gap-1">
-                        <h4 className="font-medium text-primary mb-2">Investment Services</h4>
-                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
-                          Portfolio Management
+                      <div className="border-t border-slate-100 pt-4 space-y-2">
+                        <h4 className="font-semibold text-primary text-lg mb-3 flex items-center">
+                          <div className="w-2 h-2 bg-gold rounded-full mr-3"></div>
+                          Business Banking
+                        </h4>
+                        <Link to="/services" className="block p-3 rounded-xl hover:bg-gradient-to-r hover:from-gold/5 hover:to-gold/10 text-sm font-medium text-slate-600 hover:text-gold transition-all duration-200 group">
+                          <span className="group-hover:translate-x-1 transition-transform duration-200 inline-block">Business Checking</span>
                         </Link>
-                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
-                          Retirement Planning
+                        <Link to="/services" className="block p-3 rounded-xl hover:bg-gradient-to-r hover:from-gold/5 hover:to-gold/10 text-sm font-medium text-slate-600 hover:text-gold transition-all duration-200 group">
+                          <span className="group-hover:translate-x-1 transition-transform duration-200 inline-block">Business Loans</span>
+                        </Link>
+                        <Link to="/services" className="block p-3 rounded-xl hover:bg-gradient-to-r hover:from-gold/5 hover:to-gold/10 text-sm font-medium text-slate-600 hover:text-gold transition-all duration-200 group">
+                          <span className="group-hover:translate-x-1 transition-transform duration-200 inline-block">Merchant Services</span>
+                        </Link>
+                      </div>
+                      <div className="border-t border-slate-100 pt-4 space-y-2">
+                        <h4 className="font-semibold text-primary text-lg mb-3 flex items-center">
+                          <div className="w-2 h-2 bg-gradient-to-r from-primary to-gold rounded-full mr-3"></div>
+                          Investment Services
+                        </h4>
+                        <Link to="/services" className="block p-3 rounded-xl hover:bg-gradient-to-r hover:from-primary/5 hover:to-gold/5 text-sm font-medium text-slate-600 hover:text-primary transition-all duration-200 group">
+                          <span className="group-hover:translate-x-1 transition-transform duration-200 inline-block">Portfolio Management</span>
+                        </Link>
+                        <Link to="/services" className="block p-3 rounded-xl hover:bg-gradient-to-r hover:from-primary/5 hover:to-gold/5 text-sm font-medium text-slate-600 hover:text-primary transition-all duration-200 group">
+                          <span className="group-hover:translate-x-1 transition-transform duration-200 inline-block">Retirement Planning</span>
                         </Link>
                       </div>
                     </div>
@@ -105,26 +130,32 @@ const Header = () => {
               <NavigationMenuItem>
                 <Link 
                   to="/contact" 
-                  className={`font-medium transition-colors hover:text-primary px-4 py-2 ${
-                    location.pathname === "/contact" ? "text-primary" : "text-muted-foreground"
+                  className={`relative px-4 py-2 rounded-lg font-medium transition-all duration-300 hover:bg-primary/10 ${
+                    location.pathname === "/contact" 
+                      ? "text-primary bg-primary/10 shadow-sm" 
+                      : "text-slate-600 hover:text-primary"
                   }`}
                 >
                   Contact
+                  {location.pathname === "/contact" && (
+                    <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-primary rounded-full"></div>
+                  )}
                 </Link>
               </NavigationMenuItem>
             </NavigationMenuList>
           </NavigationMenu>
 
-          {/* Auth Buttons */}
-          <div className="flex items-center space-x-4">
+          {/* Auth Button */}
+          <div className="flex items-center">
             <Button 
               variant="outline" 
               size="sm"
               asChild
+              className="bg-white/50 backdrop-blur-sm border-primary/20 text-primary hover:bg-primary hover:text-white transition-all duration-300 shadow-lg hover:shadow-primary/25 rounded-xl px-6"
             >
-              <Link to="/auth">
+              <Link to="/auth" className="flex items-center space-x-2">
                 <Lock className="h-4 w-4" />
-                Login
+                <span className="font-medium">Login</span>
               </Link>
             </Button>
           </div>
