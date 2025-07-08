@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { 
   Users, 
   Search, 
@@ -78,6 +79,7 @@ export const AdminUserManagement = () => {
   const [selectedAccount, setSelectedAccount] = useState<any>(null);
   const [newAccountStatus, setNewAccountStatus] = useState("");
   const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
+  const [accounts, setAccounts] = useState<any[]>([]);
 
   useEffect(() => {
     fetchData();
@@ -92,6 +94,14 @@ export const AdminUserManagement = () => {
     try {
       setLoading(true);
       
+      // Fetch all accounts for admin management
+      const { data: accountsData } = await supabase
+        .from('accounts')
+        .select(`
+          *,
+          profiles!inner(full_name, email)
+        `);
+
       // Fetch users with account summaries
       const { data: userData } = await supabase
         .from('profiles')
@@ -100,9 +110,7 @@ export const AdminUserManagement = () => {
           email,
           full_name,
           role,
-          created_at,
-          accounts:accounts(count),
-          accounts!inner(balance)
+          created_at
         `);
 
       // Fetch recent transactions
@@ -151,13 +159,18 @@ export const AdminUserManagement = () => {
         `)
         .order('created_at', { ascending: false });
 
-      if (userData) {
-        const processedUsers = userData.map(user => ({
-          ...user,
-          account_count: user.accounts?.length || 0,
-          total_balance: user.accounts?.reduce((sum: number, acc: any) => sum + (acc.balance || 0), 0) || 0,
-          status: 'active' // This would come from user_security table in real implementation
-        }));
+      if (userData && accountsData) {
+        setAccounts(accountsData);
+        
+        const processedUsers = userData.map(user => {
+          const userAccounts = accountsData.filter(acc => acc.user_id === user.id);
+          return {
+            ...user,
+            account_count: userAccounts.length,
+            total_balance: userAccounts.reduce((sum: number, acc: any) => sum + (acc.balance || 0), 0),
+            status: 'active' // This would come from user_security table in real implementation
+          };
+        });
         setUsers(processedUsers);
       }
 
@@ -341,8 +354,9 @@ export const AdminUserManagement = () => {
       </div>
 
       <Tabs defaultValue="users" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="users">Users</TabsTrigger>
+          <TabsTrigger value="accounts">Accounts</TabsTrigger>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
           <TabsTrigger value="kyc">KYC Approval</TabsTrigger>
           <TabsTrigger value="support">Support</TabsTrigger>
@@ -408,6 +422,100 @@ export const AdminUserManagement = () => {
                           <Lock className="h-4 w-4 mr-1" />
                           Freeze
                         </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="accounts" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <DollarSign className="h-5 w-5" />
+                Account Management ({accounts.length} accounts)
+              </CardTitle>
+              <CardDescription>Manage user accounts and their statuses</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {accounts.map((account) => (
+                  <div
+                    key={account.id}
+                    className="flex items-center justify-between p-4 border rounded-lg"
+                  >
+                    <div>
+                      <p className="font-medium">{account.profiles?.full_name}</p>
+                      <p className="text-sm text-muted-foreground">{account.profiles?.email}</p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <Badge variant="outline" className="capitalize">
+                          {account.account_type}
+                        </Badge>
+                        <span className="text-sm font-mono">{account.account_number}</span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-semibold">${account.balance?.toFixed(2) || '0.00'}</p>
+                      <div className="flex items-center gap-2 mt-2">
+                        <Badge 
+                          variant={
+                            account.status === 'active' ? 'default' : 
+                            account.status === 'frozen' ? 'destructive' : 
+                            'secondary'
+                          }
+                          className="capitalize"
+                        >
+                          {account.status}
+                        </Badge>
+                        <Dialog>
+                          <DialogTrigger asChild>
+                            <Button 
+                              variant="outline" 
+                              size="sm"
+                              onClick={() => {
+                                setSelectedAccount(account);
+                                setNewAccountStatus(account.status);
+                              }}
+                            >
+                              Edit Status
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent>
+                            <DialogHeader>
+                              <DialogTitle>Update Account Status</DialogTitle>
+                              <DialogDescription>
+                                Change the status for account {account.account_number}
+                              </DialogDescription>
+                            </DialogHeader>
+                            <div className="space-y-4">
+                              <div>
+                                <p className="text-sm font-medium mb-2">Current Status: {account.status}</p>
+                                <Select value={newAccountStatus} onValueChange={setNewAccountStatus}>
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Select new status" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="active">Active</SelectItem>
+                                    <SelectItem value="inactive">Inactive</SelectItem>
+                                    <SelectItem value="frozen">Frozen</SelectItem>
+                                    <SelectItem value="dormant">Dormant</SelectItem>
+                                    <SelectItem value="awaiting_initial_deposit">Awaiting Initial Deposit</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <Button 
+                                onClick={updateAccountStatus} 
+                                disabled={isUpdatingAccount}
+                                className="w-full"
+                              >
+                                {isUpdatingAccount ? "Updating..." : "Update Status"}
+                              </Button>
+                            </div>
+                          </DialogContent>
+                        </Dialog>
                       </div>
                     </div>
                   </div>

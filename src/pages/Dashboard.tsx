@@ -139,51 +139,83 @@ const Dashboard = () => {
               </div>
             ) : (
               <>
-                {/* Quick Stats */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                  <Card className="shadow-banking hover-lift">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">Total Balance</CardTitle>
-                      <DollarSign className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold text-primary">
-                        ${accounts.reduce((total, acc) => total + (acc.balance || 0), 0).toFixed(2)}
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Across {accounts.length} accounts
-                      </p>
-                    </CardContent>
-                  </Card>
-
-                  {accounts.slice(0, 3).map((account) => (
-                    <Card key={account.id} className="shadow-banking hover-lift">
-                      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">
-                          {account.account_type.charAt(0).toUpperCase() + account.account_type.slice(1)} Account
-                        </CardTitle>
-                        {account.account_type === 'savings' ? (
-                          <Vault className="h-4 w-4 text-muted-foreground" />
-                        ) : (
-                          <CreditCard className="h-4 w-4 text-muted-foreground" />
-                        )}
-                      </CardHeader>
-                      <CardContent>
-                        <div className="text-2xl font-bold text-primary">${account.balance?.toFixed(2) || '0.00'}</div>
+                {/* Account Summary */}
+                <Card className="shadow-banking">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <BarChart3 className="h-5 w-5" />
+                      Account Summary
+                    </CardTitle>
+                    <CardDescription>Your banking accounts overview</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {/* Total Balance Card */}
+                      <div className="bg-gradient-to-r from-primary/10 to-primary/5 rounded-lg p-4 border">
                         <div className="flex items-center justify-between">
-                          <p className="text-xs text-muted-foreground">
-                            ****{account.account_number.slice(-4)}
-                          </p>
-                          <Badge 
-                            variant={account.status === 'active' ? 'default' : account.status === 'frozen' ? 'destructive' : 'secondary'}
-                          >
-                            {account.status}
-                          </Badge>
+                          <div>
+                            <p className="text-sm font-medium text-muted-foreground">Total Balance</p>
+                            <p className="text-3xl font-bold text-primary">
+                              ${accounts.reduce((total, acc) => total + (acc.balance || 0), 0).toFixed(2)}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              Across {accounts.length} account{accounts.length !== 1 ? 's' : ''}
+                            </p>
+                          </div>
+                          <DollarSign className="h-8 w-8 text-primary" />
                         </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
+                      </div>
+
+                      {/* Accounts Table */}
+                      <div className="border rounded-lg overflow-hidden">
+                        <table className="w-full">
+                          <thead className="bg-muted/50">
+                            <tr>
+                              <th className="text-left p-3 font-medium text-sm">Account Type</th>
+                              <th className="text-left p-3 font-medium text-sm">Account Number</th>
+                              <th className="text-right p-3 font-medium text-sm">Balance</th>
+                              <th className="text-center p-3 font-medium text-sm">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {accounts.map((account, index) => (
+                              <tr key={account.id} className={index % 2 === 0 ? "bg-background" : "bg-muted/20"}>
+                                <td className="p-3">
+                                  <div className="flex items-center gap-2">
+                                    {account.account_type === 'savings' ? (
+                                      <Vault className="h-4 w-4 text-muted-foreground" />
+                                    ) : (
+                                      <CreditCard className="h-4 w-4 text-muted-foreground" />
+                                    )}
+                                    <span className="font-medium capitalize">{account.account_type}</span>
+                                  </div>
+                                </td>
+                                <td className="p-3 font-mono text-sm">{account.account_number}</td>
+                                <td className="p-3 text-right font-semibold">
+                                  ${account.balance?.toFixed(2) || '0.00'}
+                                </td>
+                                <td className="p-3 text-center">
+                                  <Badge 
+                                    variant={
+                                      account.status === 'active' ? 'default' : 
+                                      account.status === 'frozen' ? 'destructive' : 
+                                      account.status === 'dormant' ? 'secondary' :
+                                      account.status === 'inactive' ? 'outline' :
+                                      'secondary'
+                                    }
+                                    className="capitalize"
+                                  >
+                                    {account.status}
+                                  </Badge>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
               </>
             )}
 
