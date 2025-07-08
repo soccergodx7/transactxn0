@@ -1,0 +1,174 @@
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Vault, Lock, CreditCard } from "lucide-react";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
+import heroImage from "@/assets/hero-banking.jpg";
+import creditCardImage from "@/assets/credit-card.jpg";
+import securityImage from "@/assets/security-lock.jpg";
+import bankBuildingImage from "@/assets/bank-building.jpg";
+
+const Home = () => {
+  return (
+    <div className="min-h-screen bg-background">
+      <Header />
+      
+      {/* Hero Section */}
+      <section 
+        className="relative min-h-[600px] flex items-center justify-center text-white"
+        style={{
+          backgroundImage: `linear-gradient(rgba(0, 53, 102, 0.8), rgba(0, 53, 102, 0.8)), url(${heroImage})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center'
+        }}
+      >
+        <div className="container mx-auto px-4 text-center animate-fade-in">
+          <h1 className="text-5xl md:text-6xl font-bold mb-6">
+            Secure Digital Banking
+            <span className="block text-gold mt-2">For Your Future</span>
+          </h1>
+          <p className="text-xl md:text-2xl mb-8 max-w-3xl mx-auto text-primary-foreground/90">
+            Experience the next generation of banking with StarBank. Your security is our priority, 
+            your success is our mission.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <Button variant="gold" size="lg" asChild className="text-lg px-8 py-4">
+              <Link to="/auth">
+                <Lock className="h-5 w-5" />
+                Customer Login
+              </Link>
+            </Button>
+            <Button variant="outline" size="lg" asChild className="text-lg px-8 py-4 bg-white/10 border-white text-white hover:bg-white hover:text-primary">
+              <Link to="/admin-auth">
+                <Vault className="h-5 w-5" />
+                Admin Access
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* About StarBank Section */}
+      <section className="py-20 bg-secondary/30">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-16 animate-slide-up">
+            <h2 className="text-4xl font-bold text-primary mb-4">Why Choose StarBank?</h2>
+            <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
+              We combine cutting-edge technology with personalized service to deliver 
+              the banking experience you deserve.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <Card className="hover-lift animate-slide-up">
+              <CardHeader className="text-center">
+                <div 
+                  className="w-20 h-20 mx-auto mb-4 rounded-lg bg-cover bg-center"
+                  style={{ backgroundImage: `url(${securityImage})` }}
+                />
+                <CardTitle className="text-primary">Bank-Grade Security</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <CardDescription className="text-center">
+                  Advanced encryption and multi-factor authentication protect your assets 
+                  with military-grade security protocols.
+                </CardDescription>
+              </CardContent>
+            </Card>
+
+            <Card className="hover-lift animate-slide-up">
+              <CardHeader className="text-center">
+                <div 
+                  className="w-20 h-20 mx-auto mb-4 rounded-lg bg-cover bg-center"
+                  style={{ backgroundImage: `url(${creditCardImage})` }}
+                />
+                <CardTitle className="text-primary">Premium Services</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <CardDescription className="text-center">
+                  From checking and savings to investment management, we offer 
+                  comprehensive financial solutions tailored to your needs.
+                </CardDescription>
+              </CardContent>
+            </Card>
+
+            <Card className="hover-lift animate-slide-up">
+              <CardHeader className="text-center">
+                <div 
+                  className="w-20 h-20 mx-auto mb-4 rounded-lg bg-cover bg-center"
+                  style={{ backgroundImage: `url(${bankBuildingImage})` }}
+                />
+                <CardTitle className="text-primary">Trusted Legacy</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <CardDescription className="text-center">
+                  With decades of experience and a commitment to excellence, 
+                  StarBank has been the foundation of financial security for families nationwide.
+                </CardDescription>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* Services Preview */}
+      <section className="py-20">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-16">
+            <h2 className="text-4xl font-bold text-primary mb-4">Our Banking Services</h2>
+            <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
+              Comprehensive financial solutions designed for your lifestyle
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              { title: "Checking Accounts", desc: "Everyday banking made simple" },
+              { title: "Savings Accounts", desc: "Grow your money with competitive rates" },
+              { title: "Investment Services", desc: "Build wealth for your future" },
+              { title: "Business Banking", desc: "Solutions for your enterprise" }
+            ].map((service, index) => (
+              <Card key={index} className="hover-lift">
+                <CardHeader>
+                  <CardTitle className="text-primary">{service.title}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <CardDescription>{service.desc}</CardDescription>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          <div className="text-center mt-12">
+            <Button variant="banking" size="lg" asChild>
+              <Link to="/services">Explore All Services</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* CTA Section */}
+      <section className="py-20 gradient-hero">
+        <div className="container mx-auto px-4 text-center text-white">
+          <h2 className="text-4xl font-bold mb-4">Ready to Get Started?</h2>
+          <p className="text-xl mb-8 max-w-2xl mx-auto text-primary-foreground/90">
+            Join thousands of satisfied customers who trust StarBank with their financial future.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <Button variant="gold" size="lg" asChild>
+              <Link to="/auth">Open Account Today</Link>
+            </Button>
+            <Button variant="outline" size="lg" asChild className="bg-white/10 border-white text-white hover:bg-white hover:text-primary">
+              <Link to="/contact">Contact Us</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <Footer />
+    </div>
+  );
+};
+
+export default Home;
