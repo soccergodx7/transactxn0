@@ -259,7 +259,7 @@ const Dashboard = () => {
                             </p>
                           </div>
                           <span className={`font-semibold ${transaction.transaction_type === 'deposit' ? 'text-green-600' : 'text-red-600'}`}>
-                            {transaction.transaction_type === 'deposit' ? '+' : '-'}${Math.abs(transaction.amount).toFixed(2)}
+                            {transaction.transaction_type === 'deposit' ? '+' : '-'}${Math.abs(transaction.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
                         </div>
                       ))

@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, CreditCard, Trash2, Edit, DollarSign } from "lucide-react";
+import { parseDecimalAmount } from "@/lib/utils";
 
 interface Payee {
   id: string;
@@ -152,7 +153,7 @@ export const PayBills = () => {
       return;
     }
 
-    const paymentAmount = parseFloat(amount);
+    const paymentAmount = parseDecimalAmount(amount);
     if (paymentAmount <= 0) {
       toast({
         title: "Error",

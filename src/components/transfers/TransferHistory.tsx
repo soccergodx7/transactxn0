@@ -1,6 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { History, ArrowRightLeft } from "lucide-react";
+import { formatAmount } from "@/lib/utils";
 
 interface Transfer {
   id: string;
@@ -64,7 +65,7 @@ export const TransferHistory = ({ transfers }: TransferHistoryProps) => {
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="font-semibold">${transfer.amount.toFixed(2)}</div>
+                  <div className="font-semibold">${formatAmount(transfer.amount)}</div>
                   <Badge className={getStatusColor(transfer.status)}>
                     {transfer.status}
                   </Badge>

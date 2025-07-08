@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DollarSign, Calendar, TrendingUp, FileText, Plus, CheckCircle, Clock, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { formatAmount } from "@/lib/utils";
 
 export const Loans = () => {
   const { user } = useAuth();
@@ -257,7 +258,7 @@ export const Loans = () => {
               <CardContent>
                 <div className="text-2xl font-bold">{loans.filter(l => l.status === 'active').length}</div>
                 <p className="text-xs text-muted-foreground">
-                  Total outstanding balance: ${loans.reduce((sum, loan) => sum + (loan.remaining_balance || 0), 0).toFixed(2)}
+                  Total outstanding balance: ${formatAmount(loans.reduce((sum, loan) => sum + (loan.remaining_balance || 0), 0))}
                 </p>
               </CardContent>
             </Card>
@@ -268,7 +269,7 @@ export const Loans = () => {
                 <Calendar className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">${loans.reduce((sum, loan) => sum + (loan.monthly_payment || 0), 0).toFixed(2)}</div>
+                <div className="text-2xl font-bold">${formatAmount(loans.reduce((sum, loan) => sum + (loan.monthly_payment || 0), 0))}</div>
                 <p className="text-xs text-muted-foreground">
                   Total monthly obligation
                 </p>
@@ -310,7 +311,7 @@ export const Loans = () => {
                         <div>
                           <h3 className="font-semibold capitalize">{loan.loan_type} Loan</h3>
                           <p className="text-sm text-muted-foreground">
-                            ${loan.principal_amount?.toFixed(2)} at {loan.interest_rate}% APR
+                            ${formatAmount(loan.principal_amount || 0)} at {loan.interest_rate}% APR
                           </p>
                         </div>
                         {getStatusBadge(loan.status)}
@@ -319,11 +320,11 @@ export const Loans = () => {
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
                         <div>
                           <p className="text-xs text-muted-foreground">Remaining Balance</p>
-                          <p className="font-semibold">${loan.remaining_balance?.toFixed(2)}</p>
+                          <p className="font-semibold">${formatAmount(loan.remaining_balance || 0)}</p>
                         </div>
                         <div>
                           <p className="text-xs text-muted-foreground">Monthly Payment</p>
-                          <p className="font-semibold">${loan.monthly_payment?.toFixed(2)}</p>
+                          <p className="font-semibold">${formatAmount(loan.monthly_payment || 0)}</p>
                         </div>
                         <div>
                           <p className="text-xs text-muted-foreground">Term</p>
@@ -364,7 +365,7 @@ export const Loans = () => {
                         <div>
                           <h3 className="font-semibold capitalize">{application.loan_type} Loan Application</h3>
                           <p className="text-sm text-muted-foreground">
-                            ${application.requested_amount?.toFixed(2)} requested
+                            ${formatAmount(application.requested_amount || 0)} requested
                           </p>
                         </div>
                         {getStatusBadge(application.status)}
@@ -433,19 +434,19 @@ export const Loans = () => {
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
                         <div>
                           <p className="text-xs text-muted-foreground">Total Payment</p>
-                          <p className="font-semibold">${payment.payment_amount?.toFixed(2)}</p>
+                          <p className="font-semibold">${formatAmount(payment.payment_amount || 0)}</p>
                         </div>
                         <div>
                           <p className="text-xs text-muted-foreground">Principal</p>
-                          <p className="font-semibold">${payment.principal_amount?.toFixed(2)}</p>
+                          <p className="font-semibold">${formatAmount(payment.principal_amount || 0)}</p>
                         </div>
                         <div>
                           <p className="text-xs text-muted-foreground">Interest</p>
-                          <p className="font-semibold">${payment.interest_amount?.toFixed(2)}</p>
+                          <p className="font-semibold">${formatAmount(payment.interest_amount || 0)}</p>
                         </div>
                         <div>
                           <p className="text-xs text-muted-foreground">Remaining Balance</p>
-                          <p className="font-semibold">${payment.remaining_balance?.toFixed(2)}</p>
+                          <p className="font-semibold">${formatAmount(payment.remaining_balance || 0)}</p>
                         </div>
                       </div>
                     </div>
