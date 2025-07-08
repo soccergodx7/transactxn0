@@ -62,65 +62,27 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
       return;
     }
 
-    // Check balance
-    const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
-    if (!fromAccount || fromAccount.balance < amount) {
-      toast({
-        title: "Error",
-        description: "Insufficient balance for this transfer.",
-        variant: "destructive",
-      });
-      return;
-    }
-
     setLoading(true);
     try {
-      // Create transfer record
-      const { error: transferError } = await (supabase as any)
-        .from('transfers')
-        .insert({
-          from_account_id: formData.fromAccount,
-          to_account_id: formData.toAccount,
-          amount: amount,
-          description: formData.description || 'Internal transfer',
-          status: 'completed'
+      // Use secure database function for internal transfer
+      const { data, error } = await (supabase as any)
+        .rpc('process_internal_transfer', {
+          p_from_account_id: formData.fromAccount,
+          p_to_account_id: formData.toAccount,
+          p_amount: amount,
+          p_description: formData.description || 'Internal transfer'
         });
 
-      if (transferError) throw transferError;
+      if (error) throw error;
 
-      // Update account balances
-      await (supabase as any)
-        .from('accounts')
-        .update({ balance: fromAccount.balance - amount })
-        .eq('id', formData.fromAccount);
-
-      const toAccount = accounts.find(acc => acc.id === formData.toAccount);
-      if (toAccount) {
-        await (supabase as any)
-          .from('accounts')
-          .update({ balance: toAccount.balance + amount })
-          .eq('id', formData.toAccount);
+      if (!data.success) {
+        toast({
+          title: "Transfer Failed",
+          description: data.error,
+          variant: "destructive",
+        });
+        return;
       }
-
-      // Create transaction records
-      await (supabase as any)
-        .from('transactions')
-        .insert([
-          {
-            account_id: formData.fromAccount,
-            transaction_type: 'transfer',
-            amount: amount,
-            description: `Transfer to ${toAccount?.account_number || 'account'}`,
-            status: 'completed'
-          },
-          {
-            account_id: formData.toAccount,
-            transaction_type: 'deposit',
-            amount: amount,
-            description: `Transfer from ${fromAccount.account_number}`,
-            status: 'completed'
-          }
-        ]);
 
       toast({
         title: "Transfer Successful",

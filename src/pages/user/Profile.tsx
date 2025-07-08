@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { User, Upload, Save, Phone, MapPin, Calendar, Mail } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { NextOfKinSection } from "@/components/profile/NextOfKinSection";
 
 export const Profile = () => {
   const { profile, updateProfile, uploadAvatar } = useAuth();
@@ -335,6 +336,8 @@ export const Profile = () => {
               </div>
             </CardContent>
           </Card>
+
+          <NextOfKinSection />
         </TabsContent>
       </Tabs>
     </div>

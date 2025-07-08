@@ -153,12 +153,10 @@ export const PayBills = () => {
     }
 
     const paymentAmount = parseFloat(amount);
-    const selectedAccountData = accounts.find(acc => acc.id === selectedAccount);
-    
-    if (!selectedAccountData || selectedAccountData.balance < paymentAmount) {
+    if (paymentAmount <= 0) {
       toast({
         title: "Error",
-        description: "Insufficient funds in selected account",
+        description: "Payment amount must be greater than 0",
         variant: "destructive",
       });
       return;
@@ -167,31 +165,26 @@ export const PayBills = () => {
     setIsProcessingPayment(true);
 
     try {
-      const { error } = await supabase.from('bill_payments').insert({
-        user_id: user?.id,
-        payee_id: selectedPayee,
-        from_account_id: selectedAccount,
-        amount: paymentAmount,
-        description: description || null,
-        status: 'completed'
-      });
+      // Use secure database function for bill payment
+      const { data, error } = await supabase
+        .rpc('process_bill_payment', {
+          p_from_account_id: selectedAccount,
+          p_payee_id: selectedPayee,
+          p_amount: paymentAmount,
+          p_description: description || null
+        });
 
       if (error) throw error;
 
-      // Update account balance
-      await supabase
-        .from('accounts')
-        .update({ balance: selectedAccountData.balance - paymentAmount })
-        .eq('id', selectedAccount);
-
-      // Create transaction record
-      await supabase.from('transactions').insert({
-        account_id: selectedAccount,
-        transaction_type: 'withdrawal',
-        amount: paymentAmount,
-        description: `Bill Payment - ${payees.find(p => p.id === selectedPayee)?.payee_name}`,
-        status: 'completed'
-      });
+      const result = data as { success: boolean; error?: string };
+      if (!result.success) {
+        toast({
+          title: "Payment Failed",
+          description: result.error || "Payment failed",
+          variant: "destructive",
+        });
+        return;
+      }
 
       setSelectedPayee("");
       setSelectedAccount("");

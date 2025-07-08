@@ -30,15 +30,27 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
     amount: "",
     description: "",
     recipientName: "",
-    recipientAccount: ""
+    recipientAccount: "",
+    bankName: "",
+    routingCode: ""
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.fromAccount || !formData.amount || !formData.recipientName || !formData.recipientAccount) {
+    if (!formData.fromAccount || !formData.amount || !formData.recipientName || !formData.recipientAccount || !formData.bankName || !formData.routingCode) {
       toast({
         title: "Error",
         description: "Please fill in all required fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate account number length (up to 20 digits)
+    if (formData.recipientAccount.length > 20) {
+      toast({
+        title: "Error",
+        description: "Account number cannot exceed 20 digits.",
         variant: "destructive",
       });
       return;
@@ -54,36 +66,30 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
       return;
     }
 
-    const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
-    if (!fromAccount || fromAccount.balance < amount) {
-      toast({
-        title: "Error",
-        description: "Insufficient balance for this transfer.",
-        variant: "destructive",
-      });
-      return;
-    }
-
     setLoading(true);
     try {
-      // Update account balance
-      await (supabase as any)
-        .from('accounts')
-        .update({ balance: fromAccount.balance - amount })
-        .eq('id', formData.fromAccount);
-
-      // Create transaction record
-      await (supabase as any)
-        .from('transactions')
-        .insert({
-          account_id: formData.fromAccount,
-          transaction_type: 'transfer',
-          amount: amount,
-          description: formData.description || `Transfer to ${formData.recipientName}`,
-          recipient_account: formData.recipientAccount,
-          recipient_name: formData.recipientName,
-          status: 'completed'
+      // Use secure database function for external transfer
+      const { data, error } = await (supabase as any)
+        .rpc('process_external_transfer', {
+          p_from_account_id: formData.fromAccount,
+          p_recipient_name: formData.recipientName,
+          p_recipient_account: formData.recipientAccount,
+          p_bank_name: formData.bankName,
+          p_routing_code: formData.routingCode,
+          p_amount: amount,
+          p_description: formData.description || `External transfer to ${formData.recipientName}`
         });
+
+      if (error) throw error;
+
+      if (!data.success) {
+        toast({
+          title: "Transfer Failed",
+          description: data.error,
+          variant: "destructive",
+        });
+        return;
+      }
 
       toast({
         title: "Transfer Successful",
@@ -96,7 +102,9 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
         amount: "",
         description: "",
         recipientName: "",
-        recipientAccount: ""
+        recipientAccount: "",
+        bankName: "",
+        routingCode: ""
       });
       
       onTransferComplete();
@@ -155,12 +163,35 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="recipientAccount">Recipient Account Number</Label>
+              <Label htmlFor="recipientAccount">Recipient Account Number (up to 20 digits)</Label>
               <Input
                 id="recipientAccount"
-                placeholder="1234567890"
+                placeholder="12345678901234567890"
+                maxLength={20}
                 value={formData.recipientAccount}
                 onChange={(e) => setFormData({...formData, recipientAccount: e.target.value})}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="bankName">Bank Name</Label>
+              <Input
+                id="bankName"
+                placeholder="Bank of America"
+                value={formData.bankName}
+                onChange={(e) => setFormData({...formData, bankName: e.target.value})}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="routingCode">Routing/Sort Code</Label>
+              <Input
+                id="routingCode"
+                placeholder="021000322"
+                value={formData.routingCode}
+                onChange={(e) => setFormData({...formData, routingCode: e.target.value})}
               />
             </div>
           </div>
