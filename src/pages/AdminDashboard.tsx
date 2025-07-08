@@ -8,6 +8,7 @@ import { AdminNavigation } from "@/components/admin/AdminNavigation";
 import { AdminOverview } from "@/components/admin/AdminOverview";
 import { AdminSettings } from "@/components/admin/AdminSettings";
 import { AdminFooter } from "@/components/admin/AdminFooter";
+import { AdminUserManagement } from "@/components/admin/AdminUserManagement";
 
 const AdminDashboard = () => {
   const { user, profile, signOut } = useAuth();
@@ -60,6 +61,8 @@ const AdminDashboard = () => {
 
   const renderSectionContent = () => {
     switch (activeSection) {
+      case "users":
+        return <AdminUserManagement />;
       case "settings":
         return (
           <AdminSettings
