@@ -10,27 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { 
-  Vault, 
-  CreditCard, 
-  TrendingUp, 
-  Shield, 
-  LogOut, 
-  User,
-  Bell,
-  Settings,
-  DollarSign,
-  FileText,
-  ArrowLeftRight,
-  BarChart3,
-  Menu,
-  X,
-  CheckCircle,
-  AlertCircle,
-  Eye,
-  EyeOff,
-  Lock
-} from "lucide-react";
+import { Vault, CreditCard, TrendingUp, Shield, LogOut, User, Bell, Settings, DollarSign, FileText, ArrowLeftRight, BarChart3, Menu, X, CheckCircle, AlertCircle, Eye, EyeOff, Lock } from "lucide-react";
 import { Transactions } from "@/pages/user/Transactions";
 import { Transfers } from "@/pages/user/Transfers";
 import { Profile } from "@/pages/user/Profile";
@@ -38,21 +18,22 @@ import { Security } from "@/pages/user/Security";
 import { KYC } from "@/pages/user/KYC";
 import { Support } from "@/pages/user/Support";
 import { Statements } from "@/pages/user/Statements";
-
 const Dashboard = () => {
-  const { user, signOut, profile } = useAuth();
+  const {
+    user,
+    signOut,
+    profile
+  } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
-
   useEffect(() => {
     // Redirect to auth if not logged in
     if (!user) {
       navigate("/auth");
     }
   }, [user, navigate]);
-
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
@@ -64,31 +45,57 @@ const Dashboard = () => {
       setIsLoggingOut(false);
     }
   };
-
-
-  const navigationItems = [
-    { id: "overview", label: "Account Summary", icon: BarChart3 },
-    { id: "transactions", label: "Transactions", icon: FileText },
-    { id: "transfers", label: "Transfers", icon: ArrowLeftRight },
-    { id: "statements", label: "Statements", icon: FileText },
-    { id: "bio", label: "Bio Details", icon: User },
-    { id: "security", label: "Security", icon: Shield },
-    { id: "kyc", label: "KYC", icon: CheckCircle },
-    { id: "support", label: "Support", icon: Bell }
-  ];
-
+  const navigationItems = [{
+    id: "overview",
+    label: "Account Summary",
+    icon: BarChart3
+  }, {
+    id: "transactions",
+    label: "Transactions",
+    icon: FileText
+  }, {
+    id: "transfers",
+    label: "Transfers",
+    icon: ArrowLeftRight
+  }, {
+    id: "statements",
+    label: "Statements",
+    icon: FileText
+  }, {
+    id: "bio",
+    label: "Bio Details",
+    icon: User
+  }, {
+    id: "security",
+    label: "Security",
+    icon: Shield
+  }, {
+    id: "kyc",
+    label: "KYC",
+    icon: CheckCircle
+  }, {
+    id: "support",
+    label: "Support",
+    icon: Bell
+  }];
   const renderSectionContent = () => {
     switch (activeSection) {
-      case "transactions": return <Transactions />;
-      case "transfers": return <Transfers />;
-      case "statements": return <Statements />;
-      case "bio": return <Profile />;
-      case "security": return <Security />;
-      case "kyc": return <KYC />;
-      case "support": return <Support />;
+      case "transactions":
+        return <Transactions />;
+      case "transfers":
+        return <Transfers />;
+      case "statements":
+        return <Statements />;
+      case "bio":
+        return <Profile />;
+      case "security":
+        return <Security />;
+      case "kyc":
+        return <KYC />;
+      case "support":
+        return <Support />;
       default:
-        return (
-          <div className="space-y-6">
+        return <div className="space-y-6">
             {/* Quick Stats */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               <Card className="shadow-banking hover-lift">
@@ -154,25 +161,35 @@ const Dashboard = () => {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    {[
-                      { desc: "Online Purchase - Amazon", amount: "-$129.99", date: "Today" },
-                      { desc: "Salary Deposit", amount: "+$3,500.00", date: "Yesterday" },
-                      { desc: "Coffee Shop", amount: "-$4.50", date: "2 days ago" },
-                      { desc: "Gas Station", amount: "-$45.00", date: "3 days ago" },
-                      { desc: "ATM Withdrawal", amount: "-$100.00", date: "1 week ago" }
-                    ].map((transaction, index) => (
-                      <div key={index} className="flex items-center justify-between">
+                    {[{
+                    desc: "Online Purchase - Amazon",
+                    amount: "-$129.99",
+                    date: "Today"
+                  }, {
+                    desc: "Salary Deposit",
+                    amount: "+$3,500.00",
+                    date: "Yesterday"
+                  }, {
+                    desc: "Coffee Shop",
+                    amount: "-$4.50",
+                    date: "2 days ago"
+                  }, {
+                    desc: "Gas Station",
+                    amount: "-$45.00",
+                    date: "3 days ago"
+                  }, {
+                    desc: "ATM Withdrawal",
+                    amount: "-$100.00",
+                    date: "1 week ago"
+                  }].map((transaction, index) => <div key={index} className="flex items-center justify-between">
                         <div>
                           <p className="font-medium">{transaction.desc}</p>
                           <p className="text-sm text-muted-foreground">{transaction.date}</p>
                         </div>
-                        <span className={`font-semibold ${
-                          transaction.amount.startsWith('+') ? 'text-green-600' : 'text-red-600'
-                        }`}>
+                        <span className={`font-semibold ${transaction.amount.startsWith('+') ? 'text-green-600' : 'text-red-600'}`}>
                           {transaction.amount}
                         </span>
-                      </div>
-                    ))}
+                      </div>)}
                   </div>
                   <Separator className="my-4" />
                   <Button variant="outline" className="w-full">
@@ -220,28 +237,21 @@ const Dashboard = () => {
                 </CardContent>
               </Card>
             </div>
-          </div>
-        );
+          </div>;
     }
   };
-
   if (!user) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+    return <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
           <p className="text-muted-foreground">Loading your dashboard...</p>
         </div>
-      </div>
-    );
+      </div>;
   }
-
   const getInitials = (name: string) => {
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
   };
-
-  return (
-    <div className="min-h-screen bg-background flex">
+  return <div className="min-h-screen bg-background flex">
       {/* Sidebar */}
       <div className={`${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 fixed lg:static inset-y-0 left-0 z-50 w-full max-w-64 sm:w-64 bg-card border-r transition-transform duration-300 ease-in-out`}>
         <div className="flex flex-col h-full">
@@ -259,12 +269,7 @@ const Dashboard = () => {
                   <p className="text-xs text-muted-foreground">Personal Banking</p>
                 </div>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="lg:hidden"
-                onClick={() => setSidebarOpen(false)}
-              >
+              <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setSidebarOpen(false)}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -273,35 +278,20 @@ const Dashboard = () => {
           {/* Navigation */}
           <nav className="flex-1 p-4">
             <div className="space-y-2">
-              {navigationItems.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveSection(item.id);
-                    setSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors ${
-                    activeSection === item.id
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-                  }`}
-                >
+              {navigationItems.map(item => <button key={item.id} onClick={() => {
+              setActiveSection(item.id);
+              setSidebarOpen(false);
+            }} className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors ${activeSection === item.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'}`}>
                   <item.icon className="h-4 w-4" />
                   <span className="text-sm font-medium">{item.label}</span>
-                </button>
-              ))}
+                </button>)}
             </div>
           </nav>
         </div>
       </div>
 
       {/* Sidebar Overlay */}
-      {sidebarOpen && (
-        <div 
-          className="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+      {sidebarOpen && <div className="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />}
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-h-screen">
@@ -330,24 +320,14 @@ const Dashboard = () => {
                   <span className="hidden md:inline">Secure Session</span>
                   <span className="md:hidden">Secure</span>
                 </Badge>
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  onClick={handleLogout}
-                  disabled={isLoggingOut}
-                  className="bg-white/50 backdrop-blur-sm border-primary/20 text-primary hover:bg-primary hover:text-white transition-all duration-300"
-                >
-                  {isLoggingOut ? (
-                    <div className="flex items-center space-x-1 sm:space-x-2">
+                <Button variant="outline" size="sm" onClick={handleLogout} disabled={isLoggingOut} className="bg-white/50 backdrop-blur-sm border-primary/20 text-primary hover:bg-primary hover:text-white transition-all duration-300">
+                  {isLoggingOut ? <div className="flex items-center space-x-1 sm:space-x-2">
                       <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
                       <span className="hidden sm:inline">Logging out...</span>
-                    </div>
-                  ) : (
-                    <>
+                    </div> : <>
                       <LogOut className="h-4 w-4 sm:mr-2" />
                       <span className="hidden sm:inline">Logout</span>
-                    </>
-                  )}
+                    </>}
                 </Button>
               </div>
             </div>
@@ -358,12 +338,7 @@ const Dashboard = () => {
         <div className="bg-card border-b px-2 sm:px-4 py-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2 sm:space-x-4 min-w-0">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="lg:hidden flex-shrink-0"
-                onClick={() => setSidebarOpen(true)}
-              >
+              <Button variant="ghost" size="icon" className="lg:hidden flex-shrink-0" onClick={() => setSidebarOpen(true)}>
                 <Menu className="h-4 w-4" />
               </Button>
               <div className="min-w-0">
@@ -394,15 +369,10 @@ const Dashboard = () => {
           
           {/* Footer Info */}
           <div className="mt-12 text-center">
-            <p className="text-sm text-muted-foreground">
-              This is a demonstration dashboard for the StarBank school project. 
-              All data shown is mock/sample data for educational purposes.
-            </p>
+            
           </div>
         </main>
       </div>
-    </div>
-  );
+    </div>;
 };
-
 export default Dashboard;
