@@ -19,12 +19,10 @@ const Auth = () => {
   } = useAuth();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState("signin");
+  // Removed activeTab since we only have signin now
   const [formData, setFormData] = useState({
     email: "",
-    password: "",
-    fullName: "",
-    confirmPassword: ""
+    password: ""
   });
   const [errors, setErrors] = useState<string[]>([]);
   const [successMessage, setSuccessMessage] = useState("");
@@ -34,7 +32,7 @@ const Auth = () => {
       navigate("/dashboard");
     }
   }, [user, navigate]);
-  const validateForm = (isSignUp = false) => {
+  const validateForm = () => {
     const newErrors: string[] = [];
 
     // Email validation
@@ -52,61 +50,25 @@ const Auth = () => {
       newErrors.push("Password must be at least 8 characters");
     }
 
-    // Sign up specific validations
-    if (isSignUp) {
-      if (!formData.fullName) {
-        newErrors.push("Full name is required");
-      }
-      if (!formData.confirmPassword) {
-        newErrors.push("Please confirm your password");
-      } else if (formData.password !== formData.confirmPassword) {
-        newErrors.push("Passwords do not match");
-      }
-    }
     return newErrors;
   };
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors([]);
     setSuccessMessage("");
-    const isSignUp = activeTab === "signup";
-    const validationErrors = validateForm(isSignUp);
+    const validationErrors = validateForm();
     if (validationErrors.length > 0) {
       setErrors(validationErrors);
       return;
     }
     setIsLoading(true);
     try {
-      if (isSignUp) {
-        const {
-          error
-        } = await signUp(formData.email, formData.password, formData.fullName);
-        if (error) {
-          if (error.message.includes('already registered')) {
-            setErrors(["An account with this email already exists. Please sign in instead."]);
-          } else {
-            setErrors([error.message]);
-          }
+      const { error } = await signIn(formData.email, formData.password);
+      if (error) {
+        if (error.message.includes('Invalid login credentials')) {
+          setErrors(["Invalid email or password. Please try again."]);
         } else {
-          setSuccessMessage("Account created successfully! Please check your email to verify your account, then sign in.");
-          setActiveTab("signin");
-          setFormData({
-            email: formData.email,
-            password: "",
-            fullName: "",
-            confirmPassword: ""
-          });
-        }
-      } else {
-        const {
-          error
-        } = await signIn(formData.email, formData.password);
-        if (error) {
-          if (error.message.includes('Invalid login credentials')) {
-            setErrors(["Invalid email or password. Please try again."]);
-          } else {
-            setErrors([error.message]);
-          }
+          setErrors([error.message]);
         }
       }
     } catch (error) {
@@ -177,10 +139,10 @@ const Auth = () => {
                 <Card className="shadow-banking">
                   <CardHeader className="text-center">
                     <CardTitle className="text-primary text-2xl">
-                      {activeTab === "signin" ? "Welcome Back" : "Create Account"}
+                      Welcome Back
                     </CardTitle>
                     <CardDescription>
-                      {activeTab === "signin" ? "Sign in to your StarBank account" : "Join StarBank and start banking securely"}
+                      Sign in to your StarBank account
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -202,77 +164,34 @@ const Auth = () => {
                         </AlertDescription>
                       </Alert>}
 
-                    <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-                      <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="signin">Sign In</TabsTrigger>
-                        <TabsTrigger value="signup">Sign Up</TabsTrigger>
-                      </TabsList>
-
-                      <TabsContent value="signin">
-                        <form onSubmit={handleSubmit} className="space-y-6">
-                          <div className="space-y-2">
-                            <Label htmlFor="email">Email Address</Label>
-                            <Input id="email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="john.doe@starbank.com" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20" autoComplete="email" />
-                          </div>
-                          
-                          <div className="space-y-2">
-                            <Label htmlFor="password">Password</Label>
-                            <Input id="password" type="password" value={formData.password} onChange={e => handleInputChange("password", e.target.value)} placeholder="Enter your password" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20" autoComplete="current-password" />
-                          </div>
-                          
-                          <div className="flex items-center justify-between text-sm">
-                            <label className="flex items-center space-x-2 cursor-pointer">
-                              <input type="checkbox" className="rounded border-input" />
-                              <span className="text-muted-foreground">Remember me</span>
-                            </label>
-                            <button type="button" onClick={handleForgotPassword} className="text-primary hover:text-primary-dark hover:underline transition-colors">
-                              Forgot password?
-                            </button>
-                          </div>
-                          
-                          <Button type="submit" variant="banking" className="w-full hover-lift" disabled={isLoading}>
-                            {isLoading ? <div className="flex items-center space-x-2">
-                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                <span>Signing In...</span>
-                              </div> : "Sign In Securely"}
-                          </Button>
-                        </form>
-                      </TabsContent>
-
-                      <TabsContent value="signup">
-                        <form onSubmit={handleSubmit} className="space-y-6">
-                          <div className="space-y-2">
-                            <Label htmlFor="fullName">Full Name</Label>
-                            <Input id="fullName" type="text" value={formData.fullName} onChange={e => handleInputChange("fullName", e.target.value)} placeholder="John Doe" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20" autoComplete="name" />
-                          </div>
-
-                          <div className="space-y-2">
-                            <Label htmlFor="signup-email">Email Address</Label>
-                            <Input id="signup-email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="john.doe@starbank.com" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20" autoComplete="email" />
-                          </div>
-                          
-                          <div className="space-y-2">
-                            <Label htmlFor="signup-password">Password</Label>
-                            <Input id="signup-password" type="password" value={formData.password} onChange={e => handleInputChange("password", e.target.value)} placeholder="Create a secure password" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20" autoComplete="new-password" />
-                          </div>
-
-                          <div className="space-y-2">
-                            <Label htmlFor="confirmPassword">Confirm Password</Label>
-                            <Input id="confirmPassword" type="password" value={formData.confirmPassword} onChange={e => handleInputChange("confirmPassword", e.target.value)} placeholder="Confirm your password" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20" autoComplete="new-password" />
-                          </div>
-                          
-                          <Button type="submit" variant="banking" className="w-full hover-lift" disabled={isLoading}>
-                            {isLoading ? <div className="flex items-center space-x-2">
-                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                <span>Creating Account...</span>
-                              </div> : <div className="flex items-center space-x-2">
-                                <UserPlus className="h-4 w-4" />
-                                <span>Create Account</span>
-                              </div>}
-                          </Button>
-                        </form>
-                      </TabsContent>
-                    </Tabs>
+                    <form onSubmit={handleSubmit} className="space-y-6">
+                      <div className="space-y-2">
+                        <Label htmlFor="email">Email Address</Label>
+                        <Input id="email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="john.doe@starbank.com" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20" autoComplete="email" />
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="password">Password</Label>
+                        <Input id="password" type="password" value={formData.password} onChange={e => handleInputChange("password", e.target.value)} placeholder="Enter your password" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20" autoComplete="current-password" />
+                      </div>
+                      
+                      <div className="flex items-center justify-between text-sm">
+                        <label className="flex items-center space-x-2 cursor-pointer">
+                          <input type="checkbox" className="rounded border-input" />
+                          <span className="text-muted-foreground">Remember me</span>
+                        </label>
+                        <button type="button" onClick={handleForgotPassword} className="text-primary hover:text-primary-dark hover:underline transition-colors">
+                          Forgot password?
+                        </button>
+                      </div>
+                      
+                      <Button type="submit" variant="banking" className="w-full hover-lift" disabled={isLoading}>
+                        {isLoading ? <div className="flex items-center space-x-2">
+                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                            <span>Signing In...</span>
+                          </div> : "Sign In Securely"}
+                      </Button>
+                    </form>
                   </CardContent>
                 </Card>
                 

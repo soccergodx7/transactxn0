@@ -145,8 +145,18 @@ const Header = () => {
             </NavigationMenuList>
           </NavigationMenu>
 
-          {/* Auth Button */}
-          <div className="flex items-center">
+          {/* Auth Buttons */}
+          <div className="flex items-center space-x-3">
+            <Button 
+              variant="gold" 
+              size="sm"
+              asChild
+              className="px-6"
+            >
+              <Link to="/auth" className="flex items-center space-x-2">
+                <span className="font-medium">Open Account</span>
+              </Link>
+            </Button>
             <Button 
               variant="outline" 
               size="sm"
