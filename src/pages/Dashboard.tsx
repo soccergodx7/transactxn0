@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -18,6 +19,7 @@ import { Security } from "@/pages/user/Security";
 import { KYC } from "@/pages/user/KYC";
 import { Support } from "@/pages/user/Support";
 import { Statements } from "@/pages/user/Statements";
+import { PayBills } from "@/pages/user/PayBills";
 const Dashboard = () => {
   const {
     user,
@@ -27,13 +29,42 @@ const Dashboard = () => {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [accounts, setAccounts] = useState<any[]>([]);
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   useEffect(() => {
     // Redirect to auth if not logged in
     if (!user) {
       navigate("/auth");
+    } else {
+      fetchDashboardData();
     }
   }, [user, navigate]);
+
+  const fetchDashboardData = async () => {
+    try {
+      const [accountsResult, transactionsResult] = await Promise.all([
+        supabase.from('accounts').select('*').eq('user_id', user?.id),
+        supabase
+          .from('transactions')
+          .select('*')
+          .in('account_id', (await supabase.from('accounts').select('id').eq('user_id', user?.id)).data?.map(acc => acc.id) || [])
+          .order('created_at', { ascending: false })
+          .limit(5)
+      ]);
+
+      if (accountsResult.error) throw accountsResult.error;
+      if (transactionsResult.error) throw transactionsResult.error;
+
+      setAccounts(accountsResult.data || []);
+      setTransactions(transactionsResult.data || []);
+    } catch (error) {
+      console.error('Error fetching dashboard data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
@@ -57,6 +88,10 @@ const Dashboard = () => {
     id: "transfers",
     label: "Transfers",
     icon: ArrowLeftRight
+  }, {
+    id: "bills",
+    label: "Pay Bills",
+    icon: CreditCard
   }, {
     id: "statements",
     label: "Statements",
@@ -84,6 +119,8 @@ const Dashboard = () => {
         return <Transactions />;
       case "transfers":
         return <Transfers />;
+      case "bills":
+        return <PayBills />;
       case "statements":
         return <Statements />;
       case "bio":
@@ -96,60 +133,59 @@ const Dashboard = () => {
         return <Support />;
       default:
         return <div className="space-y-6">
-            {/* Quick Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <Card className="shadow-banking hover-lift">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Total Balance</CardTitle>
-                  <DollarSign className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold text-primary">$12,459.78</div>
-                  <p className="text-xs text-muted-foreground">
-                    +2.5% from last month
-                  </p>
-                </CardContent>
-              </Card>
+            {loading ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+              </div>
+            ) : (
+              <>
+                {/* Quick Stats */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  <Card className="shadow-banking hover-lift">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Total Balance</CardTitle>
+                      <DollarSign className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-primary">
+                        ${accounts.reduce((total, acc) => total + (acc.balance || 0), 0).toFixed(2)}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Across {accounts.length} accounts
+                      </p>
+                    </CardContent>
+                  </Card>
 
-              <Card className="shadow-banking hover-lift">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Savings Account</CardTitle>
-                  <Vault className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold text-primary">$8,234.56</div>
-                  <p className="text-xs text-muted-foreground">
-                    Account: ****7890
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="shadow-banking hover-lift">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Checking Account</CardTitle>
-                  <CreditCard className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold text-primary">$4,225.22</div>
-                  <p className="text-xs text-muted-foreground">
-                    Account: ****1234
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="shadow-banking hover-lift">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Credit Score</CardTitle>
-                  <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold text-primary">785</div>
-                  <p className="text-xs text-muted-foreground">
-                    Excellent rating
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
+                  {accounts.slice(0, 3).map((account) => (
+                    <Card key={account.id} className="shadow-banking hover-lift">
+                      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">
+                          {account.account_type.charAt(0).toUpperCase() + account.account_type.slice(1)} Account
+                        </CardTitle>
+                        {account.account_type === 'savings' ? (
+                          <Vault className="h-4 w-4 text-muted-foreground" />
+                        ) : (
+                          <CreditCard className="h-4 w-4 text-muted-foreground" />
+                        )}
+                      </CardHeader>
+                      <CardContent>
+                        <div className="text-2xl font-bold text-primary">${account.balance?.toFixed(2) || '0.00'}</div>
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs text-muted-foreground">
+                            ****{account.account_number.slice(-4)}
+                          </p>
+                          <Badge 
+                            variant={account.status === 'active' ? 'default' : account.status === 'frozen' ? 'destructive' : 'secondary'}
+                          >
+                            {account.status}
+                          </Badge>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </>
+            )}
 
             {/* Main Dashboard Content */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -161,38 +197,26 @@ const Dashboard = () => {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    {[{
-                    desc: "Online Purchase - Amazon",
-                    amount: "-$129.99",
-                    date: "Today"
-                  }, {
-                    desc: "Salary Deposit",
-                    amount: "+$3,500.00",
-                    date: "Yesterday"
-                  }, {
-                    desc: "Coffee Shop",
-                    amount: "-$4.50",
-                    date: "2 days ago"
-                  }, {
-                    desc: "Gas Station",
-                    amount: "-$45.00",
-                    date: "3 days ago"
-                  }, {
-                    desc: "ATM Withdrawal",
-                    amount: "-$100.00",
-                    date: "1 week ago"
-                  }].map((transaction, index) => <div key={index} className="flex items-center justify-between">
-                        <div>
-                          <p className="font-medium">{transaction.desc}</p>
-                          <p className="text-sm text-muted-foreground">{transaction.date}</p>
+                    {transactions.length === 0 ? (
+                      <p className="text-muted-foreground text-center py-4">No recent transactions</p>
+                    ) : (
+                      transactions.map((transaction) => (
+                        <div key={transaction.id} className="flex items-center justify-between">
+                          <div>
+                            <p className="font-medium">{transaction.description || 'Transaction'}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {new Date(transaction.created_at).toLocaleDateString()}
+                            </p>
+                          </div>
+                          <span className={`font-semibold ${transaction.transaction_type === 'deposit' ? 'text-green-600' : 'text-red-600'}`}>
+                            {transaction.transaction_type === 'deposit' ? '+' : '-'}${Math.abs(transaction.amount).toFixed(2)}
+                          </span>
                         </div>
-                        <span className={`font-semibold ${transaction.amount.startsWith('+') ? 'text-green-600' : 'text-red-600'}`}>
-                          {transaction.amount}
-                        </span>
-                      </div>)}
+                      ))
+                    )}
                   </div>
                   <Separator className="my-4" />
-                  <Button variant="outline" className="w-full">
+                  <Button variant="outline" className="w-full" onClick={() => setActiveSection('transactions')}>
                     View All Transactions
                   </Button>
                 </CardContent>
@@ -206,19 +230,19 @@ const Dashboard = () => {
                 </CardHeader>
                 <CardContent>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift" onClick={() => setActiveSection('transfers')}>
                       <ArrowLeftRight className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
                       <span className="text-sm">Transfer Money</span>
                     </Button>
-                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift" onClick={() => setActiveSection('bills')}>
                       <CreditCard className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
                       <span className="text-sm">Pay Bills</span>
                     </Button>
-                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift" onClick={() => setActiveSection('statements')}>
                       <FileText className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
                       <span className="text-sm">View Statements</span>
                     </Button>
-                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+                    <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift" onClick={() => setActiveSection('security')}>
                       <Settings className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
                       <span className="text-sm">Account Settings</span>
                     </Button>
@@ -230,7 +254,7 @@ const Dashboard = () => {
                     <p className="text-sm text-muted-foreground">
                       Need assistance? Our support team is here to help.
                     </p>
-                    <Button variant="gold" size="sm">
+                    <Button variant="gold" size="sm" onClick={() => setActiveSection('support')}>
                       Contact Support
                     </Button>
                   </div>

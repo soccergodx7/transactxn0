@@ -1,0 +1,435 @@
+import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { Plus, CreditCard, Trash2, Edit, DollarSign } from "lucide-react";
+
+interface Payee {
+  id: string;
+  payee_name: string;
+  account_number: string;
+  bank_name: string | null;
+  payee_type: string | null;
+}
+
+interface Account {
+  id: string;
+  account_number: string;
+  account_type: string;
+  balance: number;
+  status: string;
+}
+
+interface BillPayment {
+  id: string;
+  amount: number;
+  description: string;
+  payment_date: string;
+  status: string;
+  reference_number: string;
+  payee: {
+    payee_name: string;
+    account_number: string;
+  };
+}
+
+export const PayBills = () => {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [payees, setPayees] = useState<Payee[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [billPayments, setBillPayments] = useState<BillPayment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedPayee, setSelectedPayee] = useState<string>("");
+  const [selectedAccount, setSelectedAccount] = useState<string>("");
+  const [amount, setAmount] = useState("");
+  const [description, setDescription] = useState("");
+  const [newPayeeName, setNewPayeeName] = useState("");
+  const [newPayeeAccount, setNewPayeeAccount] = useState("");
+  const [newPayeeBank, setNewPayeeBank] = useState("");
+  const [isAddingPayee, setIsAddingPayee] = useState(false);
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      fetchData();
+    }
+  }, [user]);
+
+  const fetchData = async () => {
+    try {
+      const [payeesResult, accountsResult, paymentsResult] = await Promise.all([
+        supabase.from('payees').select('*').eq('user_id', user?.id),
+        supabase.from('accounts').select('*').eq('user_id', user?.id).eq('status', 'active'),
+        supabase
+          .from('bill_payments')
+          .select(`
+            *,
+            payee:payees(payee_name, account_number)
+          `)
+          .eq('user_id', user?.id)
+          .order('created_at', { ascending: false })
+          .limit(10)
+      ]);
+
+      if (payeesResult.error) throw payeesResult.error;
+      if (accountsResult.error) throw accountsResult.error;
+      if (paymentsResult.error) throw paymentsResult.error;
+
+      setPayees(payeesResult.data || []);
+      setAccounts(accountsResult.data || []);
+      setBillPayments(paymentsResult.data || []);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load bill payment data",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const addPayee = async () => {
+    if (!newPayeeName || !newPayeeAccount) {
+      toast({
+        title: "Error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const { error } = await supabase.from('payees').insert({
+        user_id: user?.id,
+        payee_name: newPayeeName,
+        account_number: newPayeeAccount,
+        bank_name: newPayeeBank || null,
+        payee_type: 'individual'
+      });
+
+      if (error) throw error;
+
+      setNewPayeeName("");
+      setNewPayeeAccount("");
+      setNewPayeeBank("");
+      setIsAddingPayee(false);
+      await fetchData();
+
+      toast({
+        title: "Success",
+        description: "Payee added successfully",
+      });
+    } catch (error) {
+      console.error('Error adding payee:', error);
+      toast({
+        title: "Error",
+        description: "Failed to add payee",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const processPayment = async () => {
+    if (!selectedPayee || !selectedAccount || !amount) {
+      toast({
+        title: "Error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const paymentAmount = parseFloat(amount);
+    const selectedAccountData = accounts.find(acc => acc.id === selectedAccount);
+    
+    if (!selectedAccountData || selectedAccountData.balance < paymentAmount) {
+      toast({
+        title: "Error",
+        description: "Insufficient funds in selected account",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsProcessingPayment(true);
+
+    try {
+      const { error } = await supabase.from('bill_payments').insert({
+        user_id: user?.id,
+        payee_id: selectedPayee,
+        from_account_id: selectedAccount,
+        amount: paymentAmount,
+        description: description || null,
+        status: 'completed'
+      });
+
+      if (error) throw error;
+
+      // Update account balance
+      await supabase
+        .from('accounts')
+        .update({ balance: selectedAccountData.balance - paymentAmount })
+        .eq('id', selectedAccount);
+
+      // Create transaction record
+      await supabase.from('transactions').insert({
+        account_id: selectedAccount,
+        transaction_type: 'withdrawal',
+        amount: paymentAmount,
+        description: `Bill Payment - ${payees.find(p => p.id === selectedPayee)?.payee_name}`,
+        status: 'completed'
+      });
+
+      setSelectedPayee("");
+      setSelectedAccount("");
+      setAmount("");
+      setDescription("");
+      await fetchData();
+
+      toast({
+        title: "Success",
+        description: "Payment processed successfully",
+      });
+    } catch (error) {
+      console.error('Error processing payment:', error);
+      toast({
+        title: "Error",
+        description: "Failed to process payment",
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessingPayment(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-bold text-primary">Pay Bills</h2>
+          <p className="text-muted-foreground">Manage payees and process bill payments</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Payment Form */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CreditCard className="h-5 w-5" />
+              Make Payment
+            </CardTitle>
+            <CardDescription>Send money to your saved payees</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="payee">Select Payee</Label>
+              <Select value={selectedPayee} onValueChange={setSelectedPayee}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose a payee" />
+                </SelectTrigger>
+                <SelectContent>
+                  {payees.map((payee) => (
+                    <SelectItem key={payee.id} value={payee.id}>
+                      {payee.payee_name} - {payee.account_number}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="account">From Account</Label>
+              <Select value={selectedAccount} onValueChange={setSelectedAccount}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose account" />
+                </SelectTrigger>
+                <SelectContent>
+                  {accounts.map((account) => (
+                    <SelectItem key={account.id} value={account.id}>
+                      {account.account_type.toUpperCase()} - {account.account_number} (${account.balance.toFixed(2)})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="amount">Amount</Label>
+              <Input
+                id="amount"
+                type="number"
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="description">Description (Optional)</Label>
+              <Textarea
+                id="description"
+                placeholder="Payment description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </div>
+
+            <Button 
+              onClick={processPayment} 
+              disabled={isProcessingPayment}
+              className="w-full"
+            >
+              {isProcessingPayment ? "Processing..." : "Process Payment"}
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Manage Payees */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between">
+              <span>Manage Payees</span>
+              <Dialog open={isAddingPayee} onOpenChange={setIsAddingPayee}>
+                <DialogTrigger asChild>
+                  <Button size="sm">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Payee
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Add New Payee</DialogTitle>
+                    <DialogDescription>
+                      Add a new payee to your bill payment list
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="newPayeeName">Payee Name</Label>
+                      <Input
+                        id="newPayeeName"
+                        placeholder="Enter payee name"
+                        value={newPayeeName}
+                        onChange={(e) => setNewPayeeName(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="newPayeeAccount">Account Number</Label>
+                      <Input
+                        id="newPayeeAccount"
+                        placeholder="Enter account number"
+                        value={newPayeeAccount}
+                        onChange={(e) => setNewPayeeAccount(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="newPayeeBank">Bank Name (Optional)</Label>
+                      <Input
+                        id="newPayeeBank"
+                        placeholder="Enter bank name"
+                        value={newPayeeBank}
+                        onChange={(e) => setNewPayeeBank(e.target.value)}
+                      />
+                    </div>
+                    <Button onClick={addPayee} className="w-full">
+                      Add Payee
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </CardTitle>
+            <CardDescription>Your saved payees</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {payees.length === 0 ? (
+              <Alert>
+                <AlertDescription>
+                  No payees found. Add a payee to start making payments.
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <div className="space-y-3">
+                {payees.map((payee) => (
+                  <div key={payee.id} className="flex items-center justify-between p-3 border rounded-lg">
+                    <div>
+                      <p className="font-medium">{payee.payee_name}</p>
+                      <p className="text-sm text-muted-foreground">{payee.account_number}</p>
+                      {payee.bank_name && (
+                        <p className="text-xs text-muted-foreground">{payee.bank_name}</p>
+                      )}
+                    </div>
+                    <Badge variant="secondary">{payee.payee_type}</Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Recent Payments */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <DollarSign className="h-5 w-5" />
+            Recent Payments
+          </CardTitle>
+          <CardDescription>Your latest bill payments</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {billPayments.length === 0 ? (
+            <Alert>
+              <AlertDescription>
+                No bill payments found.
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <div className="space-y-3">
+              {billPayments.map((payment) => (
+                <div key={payment.id} className="flex items-center justify-between p-3 border rounded-lg">
+                  <div>
+                    <p className="font-medium">{payment.payee.payee_name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {payment.description || "Bill Payment"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {new Date(payment.payment_date).toLocaleDateString()} • {payment.reference_number}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-semibold text-red-600">-${payment.amount.toFixed(2)}</p>
+                    <Badge variant={payment.status === 'completed' ? 'default' : 'secondary'}>
+                      {payment.status}
+                    </Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+};

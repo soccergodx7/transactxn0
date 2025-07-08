@@ -75,10 +75,18 @@ export const AdminUserManagement = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+  const [selectedAccount, setSelectedAccount] = useState<any>(null);
+  const [newAccountStatus, setNewAccountStatus] = useState("");
+  const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
 
   useEffect(() => {
     fetchData();
   }, []);
+
+  const fetchUsers = async () => {
+    // This function is referenced in updateAccountStatus
+    await fetchData();
+  };
 
   const fetchData = async () => {
     try {
@@ -277,6 +285,38 @@ export const AdminUserManagement = () => {
       case 'medium': return 'bg-blue-100 text-blue-800';
       case 'low': return 'bg-gray-100 text-gray-800';
       default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const updateAccountStatus = async () => {
+    if (!selectedAccount || !newAccountStatus) return;
+
+    setIsUpdatingAccount(true);
+    try {
+      const { error } = await supabase
+        .from('accounts')
+        .update({ status: newAccountStatus })
+        .eq('id', selectedAccount.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Success",
+        description: "Account status updated successfully",
+      });
+
+      setSelectedAccount(null);
+      setNewAccountStatus("");
+      fetchUsers(); // Refresh data
+    } catch (error) {
+      console.error('Error updating account status:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update account status",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUpdatingAccount(false);
     }
   };
 
