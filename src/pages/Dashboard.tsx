@@ -174,7 +174,7 @@ const Dashboard = () => {
                           <div>
                             <p className="text-sm font-medium text-muted-foreground">Total Balance</p>
                             <p className="text-3xl font-bold text-primary">
-                              ${accounts.reduce((total, acc) => total + (acc.balance || 0), 0).toFixed(2)}
+                              ${accounts.reduce((total, acc) => total + (acc.balance || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </p>
                             <p className="text-sm text-muted-foreground">
                               Across {accounts.length} account{accounts.length !== 1 ? 's' : ''}
@@ -208,9 +208,9 @@ const Dashboard = () => {
                                     <span className="font-medium capitalize">{account.account_type}</span>
                                   </div>
                                 </td>
-                                <td className="p-3 font-mono text-sm">{account.account_number}</td>
+                                <td className="p-3 text-sm">{account.account_number}</td>
                                 <td className="p-3 text-right font-semibold">
-                                  ${account.balance?.toFixed(2) || '0.00'}
+                                  ${account.balance?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}
                                 </td>
                                 <td className="p-3 text-center">
                                   <Badge 
@@ -221,7 +221,7 @@ const Dashboard = () => {
                                       account.status === 'inactive' ? 'outline' :
                                       'secondary'
                                     }
-                                    className="capitalize"
+                                    className={`capitalize ${account.status === 'active' ? 'bg-green-100 text-green-800 hover:bg-green-100' : ''}`}
                                   >
                                     {account.status}
                                   </Badge>
