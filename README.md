@@ -1,4 +1,64 @@
-# Welcome to your Lovable project
+# StarBank Authentication System - School Project
+
+## 🎓 Educational Purpose Only
+This is a **demonstration banking website** created for educational purposes. It contains **NO REAL BANKING FUNCTIONALITY** and should never be used for actual financial transactions.
+
+## Authentication System Overview
+
+### Mock Credentials (For Testing Only)
+
+#### User Authentication (`/auth`)
+- **Email:** `john.doe@starbank.com`
+- **Password:** `Secure123!`
+- **OTP:** `123456`
+
+#### Admin Authentication (`/admin-auth`)
+- **Email:** `admin@starbank.com`
+- **Password:** `AdminSecure123!`
+- **OTP:** `654321`
+
+### Key Features ✅
+
+#### 1. Mock Data Storage
+- All user data stored in **localStorage only**
+- No real database connections
+- No external API calls
+- JSON format: `{email, password, otp, name}`
+
+#### 2. Design System
+- **Color Scheme:** Blue-white-gold banking theme
+- **Typography:** Roboto and Inter fonts
+- **Imagery:** Royalty-free banking-themed assets
+- **Responsive:** Desktop, tablet, and mobile support
+
+#### 3. User Experience
+- **Animations:** Fade-ins, button hovers, loading states
+- **Validation:** Email format, password length, OTP digits
+- **Accessibility:** ARIA labels, keyboard navigation, screen reader support
+- **Error Handling:** User-friendly error messages
+
+#### 4. Security Features (Mock)
+- Input validation and sanitization
+- Loading states for authentication
+- Session management via localStorage
+- Logout functionality with confirmation
+
+#### 5. Future-Ready Architecture
+- Dashboard redirects post-login
+- Modular component structure
+- Extensible for additional features
+- Clean separation of concerns
+
+### Safety Measures 🔒
+
+1. **No Real Transactions:** All financial data is mock/demo only
+2. **Local Storage Only:** No sensitive data sent to external servers  
+3. **Educational Warnings:** Clear labeling as school project
+4. **Mock Credentials:** Obvious demo accounts for testing
+
+---
+
+**⚠️ IMPORTANT DISCLAIMER:** This is a student project for educational purposes only. It does not represent a real banking system and should never be used for actual financial operations.
 
 ## Project info
 

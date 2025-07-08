@@ -11,7 +11,8 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import securityImage from "@/assets/security-lock.jpg";
 
-// Mock admin data
+// Mock admin data for school project demonstration  
+// NO REAL AUTHENTICATION - FOR EDUCATIONAL PURPOSES ONLY
 const MOCK_ADMIN = {
   email: "admin@starbank.com",
   password: "AdminSecure123!",
@@ -19,6 +20,9 @@ const MOCK_ADMIN = {
   name: "System Administrator",
   role: "Admin"
 };
+
+// Educational note: This data is stored in localStorage, not a real database
+console.log("🎓 StarBank Demo: Using mock admin authentication for school project");
 
 const AdminAuth = () => {
   const [isLoading, setIsLoading] = useState(false);

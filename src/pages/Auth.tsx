@@ -11,13 +11,17 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import securityImage from "@/assets/security-lock.jpg";
 
-// Mock user data
+// Mock user data for school project demonstration
+// NO REAL AUTHENTICATION - FOR EDUCATIONAL PURPOSES ONLY
 const MOCK_USER = {
   email: "john.doe@starbank.com",
   password: "Secure123!",
   otp: "123456",
   name: "John Doe"
 };
+
+// Educational note: This data is stored in localStorage, not a real database
+console.log("🎓 StarBank Demo: Using mock authentication for school project");
 
 const Auth = () => {
   const [isLoading, setIsLoading] = useState(false);
