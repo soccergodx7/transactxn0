@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -30,71 +31,40 @@ import {
   EyeOff,
   Lock
 } from "lucide-react";
-
-interface UserData {
-  email: string;
-  name: string;
-}
+import { Transactions } from "@/pages/user/Transactions";
+import { Transfers } from "@/pages/user/Transfers";
+import { Profile } from "@/pages/user/Profile";
+import { Security } from "@/pages/user/Security";
+import { KYC } from "@/pages/user/KYC";
+import { Support } from "@/pages/user/Support";
+import { Statements } from "@/pages/user/Statements";
 
 const Dashboard = () => {
-  const [user, setUser] = useState<UserData | null>(null);
+  const { user, signOut, profile } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [showOtpForm, setShowOtpForm] = useState(false);
-  const [newOtp, setNewOtp] = useState("");
-  const [confirmOtp, setConfirmOtp] = useState("");
-  const [otpMessage, setOtpMessage] = useState("");
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Check if user is logged in
-    const loggedInUser = localStorage.getItem("starbank_user");
-    if (!loggedInUser) {
-      navigate("/auth");
-      return;
-    }
-    
-    try {
-      const userData = JSON.parse(loggedInUser);
-      setUser(userData);
-    } catch (error) {
-      console.error("Error parsing user data:", error);
+    // Redirect to auth if not logged in
+    if (!user) {
       navigate("/auth");
     }
-  }, [navigate]);
+  }, [user, navigate]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setIsLoggingOut(true);
-    
-    // Simulate logout process
-    setTimeout(() => {
-      localStorage.removeItem("starbank_user");
-      localStorage.setItem("starbank_logout_message", "You have been logged out successfully");
-      setIsLoggingOut(false);
+    try {
+      await signOut();
       navigate("/auth");
-    }, 1500);
+    } catch (error) {
+      console.error('Logout error:', error);
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
-  const handleOtpChange = () => {
-    if (newOtp !== confirmOtp) {
-      setOtpMessage("OTP codes do not match");
-      return;
-    }
-    if (newOtp.length < 6 || newOtp.length > 10) {
-      setOtpMessage("OTP must be 6-10 digits");
-      return;
-    }
-    
-    // Simulate OTP update
-    setOtpMessage("OTP updated successfully");
-    setNewOtp("");
-    setConfirmOtp("");
-    setTimeout(() => {
-      setShowOtpForm(false);
-      setOtpMessage("");
-    }, 2000);
-  };
 
   const navigationItems = [
     { id: "overview", label: "Account Summary", icon: BarChart3 },
@@ -109,114 +79,13 @@ const Dashboard = () => {
 
   const renderSectionContent = () => {
     switch (activeSection) {
-      case "security":
-        return (
-          <div className="space-y-6">
-            <Card className="shadow-banking">
-              <CardHeader>
-                <CardTitle className="text-primary flex items-center space-x-2">
-                  <Shield className="h-5 w-5" />
-                  <span>Security Settings</span>
-                </CardTitle>
-                <CardDescription>Manage your account security preferences</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Button 
-                    variant="outline" 
-                    className="h-16 sm:h-20 flex-col hover-lift"
-                    onClick={() => setShowOtpForm(true)}
-                  >
-                    <Lock className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
-                    <span className="text-sm">Change OTP Pin</span>
-                  </Button>
-                  <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
-                    <Eye className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
-                    <span className="text-sm">Login History</span>
-                  </Button>
-                  <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
-                    <Shield className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
-                    <span className="text-sm">Two-Factor Auth</span>
-                  </Button>
-                  <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
-                    <Bell className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
-                    <span className="text-sm">Security Alerts</span>
-                  </Button>
-                </div>
-                
-                {showOtpForm && (
-                  <Card className="border-2 border-primary/20">
-                    <CardHeader>
-                      <CardTitle className="text-lg">Change OTP Pin</CardTitle>
-                      <CardDescription>Update your 6-10 digit security pin</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      {otpMessage && (
-                        <Alert className={otpMessage.includes("successfully") ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"}>
-                          <AlertCircle className={`h-4 w-4 ${otpMessage.includes("successfully") ? "text-green-600" : "text-red-600"}`} />
-                          <AlertDescription className={otpMessage.includes("successfully") ? "text-green-700" : "text-red-700"}>
-                            {otpMessage}
-                          </AlertDescription>
-                        </Alert>
-                      )}
-                      
-                      <div className="space-y-2">
-                        <Label>New OTP Pin</Label>
-                        <div className="flex justify-center">
-                          <InputOTP 
-                            maxLength={10}
-                            value={newOtp}
-                            onChange={setNewOtp}
-                            className="gap-1 sm:gap-2"
-                          >
-                            <InputOTPGroup className="gap-1 sm:gap-2">
-                              <InputOTPSlot index={0} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
-                              <InputOTPSlot index={1} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
-                              <InputOTPSlot index={2} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
-                              <InputOTPSlot index={3} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
-                              <InputOTPSlot index={4} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
-                              <InputOTPSlot index={5} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
-                            </InputOTPGroup>
-                          </InputOTP>
-                        </div>
-                      </div>
-                      
-                      <div className="space-y-2">
-                        <Label>Confirm OTP Pin</Label>
-                        <div className="flex justify-center">
-                          <InputOTP 
-                            maxLength={10}
-                            value={confirmOtp}
-                            onChange={setConfirmOtp}
-                            className="gap-1 sm:gap-2"
-                          >
-                            <InputOTPGroup className="gap-1 sm:gap-2">
-                              <InputOTPSlot index={0} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
-                              <InputOTPSlot index={1} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
-                              <InputOTPSlot index={2} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
-                              <InputOTPSlot index={3} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
-                              <InputOTPSlot index={4} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
-                              <InputOTPSlot index={5} className="w-8 h-8 sm:w-10 sm:h-10 text-sm" />
-                            </InputOTPGroup>
-                          </InputOTP>
-                        </div>
-                      </div>
-                      
-                      <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
-                        <Button onClick={handleOtpChange} variant="banking" className="flex-1">
-                          Update OTP
-                        </Button>
-                        <Button onClick={() => setShowOtpForm(false)} variant="outline" className="flex-1">
-                          Cancel
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        );
+      case "transactions": return <Transactions />;
+      case "transfers": return <Transfers />;
+      case "statements": return <Statements />;
+      case "bio": return <Profile />;
+      case "security": return <Security />;
+      case "kyc": return <KYC />;
+      case "support": return <Support />;
       default:
         return (
           <div className="space-y-6">
@@ -382,11 +251,11 @@ const Dashboard = () => {
               <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
                 <Avatar className="h-8 w-8 sm:h-10 sm:w-10 bg-primary flex-shrink-0">
                   <AvatarFallback className="text-white text-xs sm:text-sm font-semibold">
-                    {user ? getInitials(user.name) : "U"}
+                    {profile?.full_name ? getInitials(profile.full_name) : "U"}
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">
-                  <p className="font-semibold text-foreground text-sm sm:text-base truncate">{user?.name}</p>
+                  <p className="font-semibold text-foreground text-sm sm:text-base truncate">{profile?.full_name}</p>
                   <p className="text-xs text-muted-foreground">Personal Banking</p>
                 </div>
               </div>
@@ -499,9 +368,9 @@ const Dashboard = () => {
               </Button>
               <div className="min-w-0">
                 <h1 className="text-lg sm:text-xl lg:text-2xl font-bold text-primary truncate">
-                  Welcome back, {user?.name.split(' ')[0]}!
+                  Welcome back, {profile?.full_name?.split(' ')[0] || 'User'}!
                 </h1>
-                <p className="text-xs sm:text-sm text-muted-foreground truncate">{user?.email}</p>
+                <p className="text-xs sm:text-sm text-muted-foreground truncate">{profile?.email}</p>
               </div>
             </div>
             

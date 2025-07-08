@@ -4,53 +4,36 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Vault, Lock, CreditCard, AlertCircle } from "lucide-react";
+import { Vault, Lock, CreditCard, AlertCircle, UserPlus } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import { useAuth } from "@/hooks/useAuth";
 import securityImage from "@/assets/security-lock.jpg";
 
-// Mock user data for school project demonstration
-// NO REAL AUTHENTICATION - FOR EDUCATIONAL PURPOSES ONLY
-const MOCK_USER = {
-  email: "john.doe@starbank.com",
-  password: "Secure123!",
-  otp: "123456",
-  name: "John Doe"
-};
-
-// Educational note: This data is stored in localStorage, not a real database
-console.log("🎓 StarBank Demo: Using mock authentication for school project");
-
 const Auth = () => {
+  const { signIn, signUp, user } = useAuth();
+  const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState("signin");
   const [formData, setFormData] = useState({
     email: "",
     password: "",
-    otp: ""
+    fullName: "",
+    confirmPassword: ""
   });
   const [errors, setErrors] = useState<string[]>([]);
   const [successMessage, setSuccessMessage] = useState("");
-  const navigate = useNavigate();
 
   useEffect(() => {
-    // Check if user is already logged in
-    const loggedInUser = localStorage.getItem("starbank_user");
-    if (loggedInUser) {
+    // Redirect if already logged in
+    if (user) {
       navigate("/dashboard");
     }
-    
-    // Check for logout message
-    const logoutMessage = localStorage.getItem("starbank_logout_message");
-    if (logoutMessage) {
-      setSuccessMessage(logoutMessage);
-      localStorage.removeItem("starbank_logout_message");
-      setTimeout(() => setSuccessMessage(""), 5000);
-    }
-  }, [navigate]);
+  }, [user, navigate]);
 
-  const validateForm = () => {
+  const validateForm = (isSignUp = false) => {
     const newErrors: string[] = [];
     
     // Email validation
@@ -68,13 +51,17 @@ const Auth = () => {
       newErrors.push("Password must be at least 8 characters");
     }
     
-    // OTP validation
-    if (!formData.otp) {
-      newErrors.push("OTP is required");
-    } else if (formData.otp.length < 6 || formData.otp.length > 10) {
-      newErrors.push("OTP must be 6-10 digits");
-    } else if (!/^\d+$/.test(formData.otp)) {
-      newErrors.push("OTP must contain only numbers");
+    // Sign up specific validations
+    if (isSignUp) {
+      if (!formData.fullName) {
+        newErrors.push("Full name is required");
+      }
+      
+      if (!formData.confirmPassword) {
+        newErrors.push("Please confirm your password");
+      } else if (formData.password !== formData.confirmPassword) {
+        newErrors.push("Passwords do not match");
+      }
     }
     
     return newErrors;
@@ -85,7 +72,8 @@ const Auth = () => {
     setErrors([]);
     setSuccessMessage("");
     
-    const validationErrors = validateForm();
+    const isSignUp = activeTab === "signup";
+    const validationErrors = validateForm(isSignUp);
     if (validationErrors.length > 0) {
       setErrors(validationErrors);
       return;
@@ -93,32 +81,40 @@ const Auth = () => {
     
     setIsLoading(true);
     
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
-      
-      // Check credentials against mock data
-      if (
-        formData.email === MOCK_USER.email &&
-        formData.password === MOCK_USER.password &&
-        formData.otp === MOCK_USER.otp
-      ) {
-        // Store user in localStorage
-        localStorage.setItem("starbank_user", JSON.stringify({
-          email: MOCK_USER.email,
-          name: MOCK_USER.name
-        }));
-        
-        // Redirect to dashboard
-        navigate("/dashboard");
+    try {
+      if (isSignUp) {
+        const { error } = await signUp(formData.email, formData.password, formData.fullName);
+        if (error) {
+          if (error.message.includes('already registered')) {
+            setErrors(["An account with this email already exists. Please sign in instead."]);
+          } else {
+            setErrors([error.message]);
+          }
+        } else {
+          setSuccessMessage("Account created successfully! Please check your email to verify your account, then sign in.");
+          setActiveTab("signin");
+          setFormData({ email: formData.email, password: "", fullName: "", confirmPassword: "" });
+        }
       } else {
-        setErrors(["Invalid email, password, or OTP. Please try again."]);
+        const { error } = await signIn(formData.email, formData.password);
+        if (error) {
+          if (error.message.includes('Invalid login credentials')) {
+            setErrors(["Invalid email or password. Please try again."]);
+          } else {
+            setErrors([error.message]);
+          }
+        }
       }
-    }, 2000);
+    } catch (error) {
+      console.error('Auth error:', error);
+      setErrors(["An unexpected error occurred. Please try again."]);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleForgotPassword = () => {
-    setSuccessMessage("Reset link sent to your email address");
+    setSuccessMessage("Password reset functionality will be implemented with Supabase Auth");
     setTimeout(() => setSuccessMessage(""), 5000);
   };
 
@@ -148,6 +144,9 @@ const Auth = () => {
               <p className="text-xl text-muted-foreground">
                 Secure access to your StarBank account
               </p>
+              <p className="text-sm text-muted-foreground mt-2">
+                Demo Credentials - User: john.doe@starbank.com | Password: Secure123!
+              </p>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
@@ -173,13 +172,18 @@ const Auth = () => {
                 </div>
               </div>
 
-              {/* Login Form */}
+              {/* Auth Form */}
               <div className="order-1 lg:order-2">
                 <Card className="shadow-banking">
-                  <CardHeader>
-                    <CardTitle className="text-primary text-2xl">Welcome Back</CardTitle>
+                  <CardHeader className="text-center">
+                    <CardTitle className="text-primary text-2xl">
+                      {activeTab === "signin" ? "Welcome Back" : "Create Account"}
+                    </CardTitle>
                     <CardDescription>
-                      Sign in to your account or create a new one to get started
+                      {activeTab === "signin" 
+                        ? "Sign in to your StarBank account" 
+                        : "Join StarBank and start banking securely"
+                      }
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -207,99 +211,147 @@ const Auth = () => {
                       </Alert>
                     )}
 
-                    <form onSubmit={handleSubmit} className="space-y-6 animate-fade-in">
-                      <div className="space-y-2">
-                        <Label htmlFor="email">Email Address</Label>
-                        <Input 
-                          id="email" 
-                          type="email" 
-                          value={formData.email}
-                          onChange={(e) => handleInputChange("email", e.target.value)}
-                          placeholder="john.doe@starbank.com"
-                          className="transition-all duration-200 focus:ring-2 focus:ring-primary/20"
-                          autoComplete="email"
-                          aria-describedby="email-hint"
-                        />
-                        <p id="email-hint" className="text-xs text-muted-foreground">
-                          Demo: john.doe@starbank.com
-                        </p>
-                      </div>
-                      
-                      <div className="space-y-2">
-                        <Label htmlFor="password">Password</Label>
-                        <Input 
-                          id="password" 
-                          type="password" 
-                          value={formData.password}
-                          onChange={(e) => handleInputChange("password", e.target.value)}
-                          placeholder="Enter your password"
-                          className="transition-all duration-200 focus:ring-2 focus:ring-primary/20"
-                          autoComplete="current-password"
-                          aria-describedby="password-hint"
-                        />
-                        <p id="password-hint" className="text-xs text-muted-foreground">
-                          Demo: Secure123! (minimum 8 characters)
-                        </p>
-                      </div>
+                    <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+                      <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="signin">Sign In</TabsTrigger>
+                        <TabsTrigger value="signup">Sign Up</TabsTrigger>
+                      </TabsList>
 
-                      <div className="space-y-2">
-                        <Label htmlFor="otp">Security OTP (6-10 digits)</Label>
-                        <div className="flex justify-center">
-                          <InputOTP 
-                            maxLength={10}
-                            value={formData.otp}
-                            onChange={(value) => handleInputChange("otp", value)}
-                            className="gap-2"
-                          >
-                            <InputOTPGroup className="gap-2">
-                              <InputOTPSlot index={0} className="w-10 h-10" />
-                              <InputOTPSlot index={1} className="w-10 h-10" />
-                              <InputOTPSlot index={2} className="w-10 h-10" />
-                              <InputOTPSlot index={3} className="w-10 h-10" />
-                              <InputOTPSlot index={4} className="w-10 h-10" />
-                              <InputOTPSlot index={5} className="w-10 h-10" />
-                            </InputOTPGroup>
-                          </InputOTP>
-                        </div>
-                        <p className="text-xs text-muted-foreground text-center">
-                          Demo OTP: 123456
-                        </p>
-                      </div>
-                      
-                      <div className="flex items-center justify-between text-sm">
-                        <label className="flex items-center space-x-2 cursor-pointer">
-                          <input type="checkbox" className="rounded border-input" />
-                          <span className="text-muted-foreground">Remember me</span>
-                        </label>
-                        <button 
-                          type="button"
-                          onClick={handleForgotPassword}
-                          className="text-primary hover:text-primary-dark hover:underline transition-colors"
-                        >
-                          Forgot password?
-                        </button>
-                      </div>
-                      
-                      <Button 
-                        type="submit" 
-                        variant="banking" 
-                        className="w-full hover-lift"
-                        disabled={isLoading}
-                        aria-describedby="login-button-desc"
-                      >
-                        {isLoading ? (
-                          <div className="flex items-center space-x-2">
-                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                            <span>Signing In...</span>
+                      <TabsContent value="signin">
+                        <form onSubmit={handleSubmit} className="space-y-6">
+                          <div className="space-y-2">
+                            <Label htmlFor="email">Email Address</Label>
+                            <Input 
+                              id="email" 
+                              type="email" 
+                              value={formData.email}
+                              onChange={(e) => handleInputChange("email", e.target.value)}
+                              placeholder="john.doe@starbank.com"
+                              className="transition-all duration-200 focus:ring-2 focus:ring-primary/20"
+                              autoComplete="email"
+                            />
                           </div>
-                        ) : (
-                          "Sign In Securely"
-                        )}
-                      </Button>
-                      <p id="login-button-desc" className="sr-only">
-                        Click to sign in to your StarBank account
-                      </p>
-                    </form>
+                          
+                          <div className="space-y-2">
+                            <Label htmlFor="password">Password</Label>
+                            <Input 
+                              id="password" 
+                              type="password" 
+                              value={formData.password}
+                              onChange={(e) => handleInputChange("password", e.target.value)}
+                              placeholder="Enter your password"
+                              className="transition-all duration-200 focus:ring-2 focus:ring-primary/20"
+                              autoComplete="current-password"
+                            />
+                          </div>
+                          
+                          <div className="flex items-center justify-between text-sm">
+                            <label className="flex items-center space-x-2 cursor-pointer">
+                              <input type="checkbox" className="rounded border-input" />
+                              <span className="text-muted-foreground">Remember me</span>
+                            </label>
+                            <button 
+                              type="button"
+                              onClick={handleForgotPassword}
+                              className="text-primary hover:text-primary-dark hover:underline transition-colors"
+                            >
+                              Forgot password?
+                            </button>
+                          </div>
+                          
+                          <Button 
+                            type="submit" 
+                            variant="banking" 
+                            className="w-full hover-lift"
+                            disabled={isLoading}
+                          >
+                            {isLoading ? (
+                              <div className="flex items-center space-x-2">
+                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                <span>Signing In...</span>
+                              </div>
+                            ) : (
+                              "Sign In Securely"
+                            )}
+                          </Button>
+                        </form>
+                      </TabsContent>
+
+                      <TabsContent value="signup">
+                        <form onSubmit={handleSubmit} className="space-y-6">
+                          <div className="space-y-2">
+                            <Label htmlFor="fullName">Full Name</Label>
+                            <Input 
+                              id="fullName" 
+                              type="text" 
+                              value={formData.fullName}
+                              onChange={(e) => handleInputChange("fullName", e.target.value)}
+                              placeholder="John Doe"
+                              className="transition-all duration-200 focus:ring-2 focus:ring-primary/20"
+                              autoComplete="name"
+                            />
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label htmlFor="signup-email">Email Address</Label>
+                            <Input 
+                              id="signup-email" 
+                              type="email" 
+                              value={formData.email}
+                              onChange={(e) => handleInputChange("email", e.target.value)}
+                              placeholder="john.doe@starbank.com"
+                              className="transition-all duration-200 focus:ring-2 focus:ring-primary/20"
+                              autoComplete="email"
+                            />
+                          </div>
+                          
+                          <div className="space-y-2">
+                            <Label htmlFor="signup-password">Password</Label>
+                            <Input 
+                              id="signup-password" 
+                              type="password" 
+                              value={formData.password}
+                              onChange={(e) => handleInputChange("password", e.target.value)}
+                              placeholder="Create a secure password"
+                              className="transition-all duration-200 focus:ring-2 focus:ring-primary/20"
+                              autoComplete="new-password"
+                            />
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label htmlFor="confirmPassword">Confirm Password</Label>
+                            <Input 
+                              id="confirmPassword" 
+                              type="password" 
+                              value={formData.confirmPassword}
+                              onChange={(e) => handleInputChange("confirmPassword", e.target.value)}
+                              placeholder="Confirm your password"
+                              className="transition-all duration-200 focus:ring-2 focus:ring-primary/20"
+                              autoComplete="new-password"
+                            />
+                          </div>
+                          
+                          <Button 
+                            type="submit" 
+                            variant="banking" 
+                            className="w-full hover-lift"
+                            disabled={isLoading}
+                          >
+                            {isLoading ? (
+                              <div className="flex items-center space-x-2">
+                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                <span>Creating Account...</span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center space-x-2">
+                                <UserPlus className="h-4 w-4" />
+                                <span>Create Account</span>
+                              </div>
+                            )}
+                          </Button>
+                        </form>
+                      </TabsContent>
+                    </Tabs>
                   </CardContent>
                 </Card>
                 

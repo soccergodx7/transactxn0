@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 import Footer from "@/components/Footer";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminWelcome } from "@/components/admin/AdminWelcome";
@@ -8,14 +9,8 @@ import { AdminOverview } from "@/components/admin/AdminOverview";
 import { AdminSettings } from "@/components/admin/AdminSettings";
 import { AdminFooter } from "@/components/admin/AdminFooter";
 
-interface AdminData {
-  email: string;
-  name: string;
-  role: string;
-}
-
 const AdminDashboard = () => {
-  const [admin, setAdmin] = useState<AdminData | null>(null);
+  const { user, profile, signOut } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
   const [showOtpForm, setShowOtpForm] = useState(false);
@@ -25,32 +20,22 @@ const AdminDashboard = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Check if admin is logged in
-    const loggedInAdmin = localStorage.getItem("starbank_admin");
-    if (!loggedInAdmin) {
-      navigate("/admin-auth");
-      return;
-    }
-    
-    try {
-      const adminData = JSON.parse(loggedInAdmin);
-      setAdmin(adminData);
-    } catch (error) {
-      console.error("Error parsing admin data:", error);
+    // Redirect if not logged in as admin
+    if (!user || profile?.role !== 'admin') {
       navigate("/admin-auth");
     }
-  }, [navigate]);
+  }, [user, profile, navigate]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setIsLoggingOut(true);
-    
-    // Simulate logout process
-    setTimeout(() => {
-      localStorage.removeItem("starbank_admin");
-      localStorage.setItem("starbank_admin_logout_message", "Admin logged out successfully");
-      setIsLoggingOut(false);
+    try {
+      await signOut();
       navigate("/admin-auth");
-    }, 1500);
+    } catch (error) {
+      console.error('Admin logout error:', error);
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   const handleAdminOtpChange = () => {
@@ -94,7 +79,7 @@ const AdminDashboard = () => {
     }
   };
 
-  if (!admin) {
+  if (!user || profile?.role !== 'admin') {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
@@ -113,7 +98,11 @@ const AdminDashboard = () => {
       <section className="py-4 sm:py-6 lg:py-8">
         <div className="container mx-auto px-2 sm:px-4">
           <AdminWelcome 
-            admin={admin} 
+            admin={{ 
+              email: profile?.email || '',
+              name: profile?.full_name || 'Admin',
+              role: profile?.role || 'admin'
+            }} 
             onLogout={handleLogout} 
             isLoggingOut={isLoggingOut} 
           />

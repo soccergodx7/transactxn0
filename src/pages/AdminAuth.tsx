@@ -4,52 +4,30 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Vault, Shield, Lock, AlertCircle, KeyRound } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import { useAuth } from "@/hooks/useAuth";
 import securityImage from "@/assets/security-lock.jpg";
 
-// Mock admin data for school project demonstration  
-// NO REAL AUTHENTICATION - FOR EDUCATIONAL PURPOSES ONLY
-const MOCK_ADMIN = {
-  email: "admin@starbank.com",
-  password: "AdminSecure123!",
-  otp: "654321",
-  name: "System Administrator",
-  role: "Admin"
-};
-
-// Educational note: This data is stored in localStorage, not a real database
-console.log("🎓 StarBank Demo: Using mock admin authentication for school project");
-
 const AdminAuth = () => {
+  const { signIn, user, profile } = useAuth();
+  const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
     email: "",
-    password: "",
-    otp: ""
+    password: ""
   });
   const [errors, setErrors] = useState<string[]>([]);
   const [successMessage, setSuccessMessage] = useState("");
-  const navigate = useNavigate();
 
   useEffect(() => {
-    // Check if admin is already logged in
-    const loggedInAdmin = localStorage.getItem("starbank_admin");
-    if (loggedInAdmin) {
+    // Redirect if already logged in as admin
+    if (user && profile?.role === 'admin') {
       navigate("/admin-dashboard");
     }
-    
-    // Check for logout message
-    const logoutMessage = localStorage.getItem("starbank_admin_logout_message");
-    if (logoutMessage) {
-      setSuccessMessage(logoutMessage);
-      localStorage.removeItem("starbank_admin_logout_message");
-      setTimeout(() => setSuccessMessage(""), 5000);
-    }
-  }, [navigate]);
+  }, [user, profile, navigate]);
 
   const validateForm = () => {
     const newErrors: string[] = [];
@@ -69,15 +47,6 @@ const AdminAuth = () => {
       newErrors.push("Password must be at least 8 characters");
     }
     
-    // OTP validation
-    if (!formData.otp) {
-      newErrors.push("OTP is required");
-    } else if (formData.otp.length < 6 || formData.otp.length > 10) {
-      newErrors.push("OTP must be 6-10 digits");
-    } else if (!/^\d+$/.test(formData.otp)) {
-      newErrors.push("OTP must contain only numbers");
-    }
-    
     return newErrors;
   };
 
@@ -94,29 +63,24 @@ const AdminAuth = () => {
     
     setIsLoading(true);
     
-    // Simulate API call with longer delay for security
-    setTimeout(() => {
-      setIsLoading(false);
-      
-      // Check credentials against mock admin data
-      if (
-        formData.email === MOCK_ADMIN.email &&
-        formData.password === MOCK_ADMIN.password &&
-        formData.otp === MOCK_ADMIN.otp
-      ) {
-        // Store admin in localStorage
-        localStorage.setItem("starbank_admin", JSON.stringify({
-          email: MOCK_ADMIN.email,
-          name: MOCK_ADMIN.name,
-          role: MOCK_ADMIN.role
-        }));
-        
-        // Redirect to admin dashboard
-        navigate("/admin-dashboard");
+    try {
+      const { error } = await signIn(formData.email, formData.password);
+      if (error) {
+        if (error.message.includes('Invalid login credentials')) {
+          setErrors(["Invalid email or password. Please try again."]);
+        } else {
+          setErrors([error.message]);
+        }
       } else {
-        setErrors(["Invalid credentials. Access denied."]);
+        // Check if user has admin role after successful login
+        // The auth hook will handle redirection if they're an admin
       }
-    }, 2500);
+    } catch (error) {
+      console.error('Admin auth error:', error);
+      setErrors(["An unexpected error occurred. Please try again."]);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleForgotPassword = () => {
@@ -149,6 +113,9 @@ const AdminAuth = () => {
               <h1 className="text-4xl font-bold text-primary mb-4">Admin Console</h1>
               <p className="text-xl text-muted-foreground">
                 Secure administrative access to StarBank systems
+              </p>
+              <p className="text-sm text-muted-foreground mt-2">
+                Demo Credentials - Admin: admin@starbank.com | Password: AdminSecure123!
               </p>
               <div className="flex items-center justify-center mt-4 space-x-2">
                 <Lock className="h-4 w-4 text-primary" />
@@ -236,11 +203,7 @@ const AdminAuth = () => {
                           placeholder="admin@starbank.com"
                           className="transition-all duration-200 focus:ring-2 focus:ring-primary/20 border-2"
                           autoComplete="email"
-                          aria-describedby="admin-email-hint"
                         />
-                        <p id="admin-email-hint" className="text-xs text-muted-foreground">
-                          Demo: admin@starbank.com
-                        </p>
                       </div>
                       
                       <div className="space-y-2">
@@ -253,36 +216,9 @@ const AdminAuth = () => {
                           placeholder="Enter your secure password"
                           className="transition-all duration-200 focus:ring-2 focus:ring-primary/20 border-2"
                           autoComplete="current-password"
-                          aria-describedby="admin-password-hint"
                         />
-                        <p id="admin-password-hint" className="text-xs text-muted-foreground">
-                          Demo: AdminSecure123! (minimum 8 characters)
-                        </p>
                       </div>
 
-                      <div className="space-y-2">
-                        <Label htmlFor="admin-otp">Administrative OTP (6-10 digits)</Label>
-                        <div className="flex justify-center">
-                          <InputOTP 
-                            maxLength={10}
-                            value={formData.otp}
-                            onChange={(value) => handleInputChange("otp", value)}
-                            className="gap-2"
-                          >
-                            <InputOTPGroup className="gap-2">
-                              <InputOTPSlot index={0} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={1} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={2} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={3} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={4} className="w-10 h-10 border-2" />
-                              <InputOTPSlot index={5} className="w-10 h-10 border-2" />
-                            </InputOTPGroup>
-                          </InputOTP>
-                        </div>
-                        <p className="text-xs text-muted-foreground text-center">
-                          Demo OTP: 654321
-                        </p>
-                      </div>
                       
                       <div className="flex items-center justify-between text-sm">
                         <label className="flex items-center space-x-2 cursor-pointer">

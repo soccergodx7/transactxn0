@@ -1,0 +1,403 @@
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { 
+  MessageCircle, 
+  Plus, 
+  Search, 
+  Clock, 
+  CheckCircle, 
+  AlertCircle,
+  Phone,
+  Mail,
+  MessageSquare,
+  HelpCircle
+} from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+
+interface SupportTicket {
+  id: string;
+  subject: string;
+  message: string;
+  status: 'open' | 'in_progress' | 'resolved' | 'closed';
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  created_at: string;
+  updated_at: string;
+}
+
+export const Support = () => {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [tickets, setTickets] = useState<SupportTicket[]>([
+    {
+      id: "1",
+      subject: "Unable to access mobile banking",
+      message: "I'm having trouble logging into the mobile app. The app crashes when I enter my credentials.",
+      status: "in_progress",
+      priority: "high",
+      created_at: "2024-01-20T10:30:00Z",
+      updated_at: "2024-01-20T14:30:00Z"
+    },
+    {
+      id: "2", 
+      subject: "Question about transfer limits",
+      message: "What are the daily transfer limits for my account type?",
+      status: "resolved",
+      priority: "low",
+      created_at: "2024-01-18T09:15:00Z",
+      updated_at: "2024-01-18T16:45:00Z"
+    }
+  ]);
+  
+  const [newTicket, setNewTicket] = useState({
+    subject: "",
+    message: "",
+    priority: "medium" as const
+  });
+  const [searchTerm, setSearchTerm] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const filteredTickets = tickets.filter(ticket =>
+    ticket.subject.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    ticket.message.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case 'open': return <Clock className="h-4 w-4 text-blue-600" />;
+      case 'in_progress': return <Clock className="h-4 w-4 text-yellow-600" />;
+      case 'resolved': return <CheckCircle className="h-4 w-4 text-green-600" />;
+      case 'closed': return <CheckCircle className="h-4 w-4 text-gray-600" />;
+      default: return <AlertCircle className="h-4 w-4 text-gray-600" />;
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'open': return 'bg-blue-100 text-blue-800';
+      case 'in_progress': return 'bg-yellow-100 text-yellow-800';
+      case 'resolved': return 'bg-green-100 text-green-800';
+      case 'closed': return 'bg-gray-100 text-gray-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case 'urgent': return 'bg-red-100 text-red-800';
+      case 'high': return 'bg-orange-100 text-orange-800';
+      case 'medium': return 'bg-blue-100 text-blue-800';
+      case 'low': return 'bg-gray-100 text-gray-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const handleSubmitTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!newTicket.subject.trim() || !newTicket.message.trim()) {
+      toast({
+        title: "Validation Error",
+        description: "Please fill in both subject and message fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLoading(true);
+
+    // Simulate API call
+    setTimeout(() => {
+      const ticket: SupportTicket = {
+        id: Date.now().toString(),
+        subject: newTicket.subject,
+        message: newTicket.message,
+        status: 'open',
+        priority: newTicket.priority,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+
+      setTickets(prev => [ticket, ...prev]);
+      setNewTicket({ subject: "", message: "", priority: "medium" });
+      setLoading(false);
+
+      toast({
+        title: "Ticket Created",
+        description: "Your support ticket has been submitted successfully. We'll get back to you soon!",
+      });
+    }, 1500);
+  };
+
+  const faqItems = [
+    {
+      question: "How do I reset my password?",
+      answer: "You can reset your password by clicking 'Forgot Password' on the login page and following the instructions sent to your email."
+    },
+    {
+      question: "What are the daily transfer limits?",
+      answer: "Daily transfer limits vary by account type. Standard accounts have a $5,000 daily limit, while premium accounts have a $25,000 limit."
+    },
+    {
+      question: "How long do transfers take?",
+      answer: "Internal transfers are instant. External transfers typically take 1-3 business days depending on the receiving bank."
+    },
+    {
+      question: "Is mobile banking secure?",
+      answer: "Yes, we use bank-grade encryption and multi-factor authentication to ensure your account security."
+    }
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-primary">Support Center</h1>
+        <p className="text-muted-foreground">Get help with your banking needs</p>
+      </div>
+
+      <Tabs defaultValue="tickets" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="tickets">Support Tickets</TabsTrigger>
+          <TabsTrigger value="new-ticket">New Ticket</TabsTrigger>
+          <TabsTrigger value="faq">FAQ</TabsTrigger>
+          <TabsTrigger value="contact">Contact</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="tickets" className="space-y-6">
+          {/* Search */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <MessageCircle className="h-5 w-5" />
+                My Support Tickets
+              </CardTitle>
+              <CardDescription>
+                View and track your support requests
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="relative mb-4">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search tickets..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+
+              {filteredTickets.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <MessageCircle className="h-8 w-8 mx-auto mb-2" />
+                  <p>No support tickets found</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {filteredTickets.map((ticket) => (
+                    <div
+                      key={ticket.id}
+                      className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="space-y-2 flex-1">
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-medium">{ticket.subject}</h3>
+                            <Badge className={getPriorityColor(ticket.priority)}>
+                              {ticket.priority}
+                            </Badge>
+                          </div>
+                          <p className="text-sm text-muted-foreground line-clamp-2">
+                            {ticket.message}
+                          </p>
+                          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                            <span>Ticket #{ticket.id}</span>
+                            <span>Created: {new Date(ticket.created_at).toLocaleDateString()}</span>
+                            <span>Updated: {new Date(ticket.updated_at).toLocaleDateString()}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {getStatusIcon(ticket.status)}
+                          <Badge className={getStatusColor(ticket.status)}>
+                            {ticket.status.replace('_', ' ')}
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="new-ticket" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Plus className="h-5 w-5" />
+                Create Support Ticket
+              </CardTitle>
+              <CardDescription>
+                Submit a new support request
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSubmitTicket} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="subject">Subject *</Label>
+                  <Input
+                    id="subject"
+                    placeholder="Brief description of your issue"
+                    value={newTicket.subject}
+                    onChange={(e) => setNewTicket({...newTicket, subject: e.target.value})}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="priority">Priority</Label>
+                  <Select 
+                    value={newTicket.priority} 
+                    onValueChange={(value: any) => setNewTicket({...newTicket, priority: value})}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select priority" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="low">Low</SelectItem>
+                      <SelectItem value="medium">Medium</SelectItem>
+                      <SelectItem value="high">High</SelectItem>
+                      <SelectItem value="urgent">Urgent</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="message">Message *</Label>
+                  <Textarea
+                    id="message"
+                    placeholder="Please describe your issue in detail..."
+                    rows={6}
+                    value={newTicket.message}
+                    onChange={(e) => setNewTicket({...newTicket, message: e.target.value})}
+                  />
+                </div>
+
+                <Button type="submit" disabled={loading} className="w-full">
+                  {loading ? (
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      Creating Ticket...
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <Plus className="h-4 w-4" />
+                      Submit Ticket
+                    </div>
+                  )}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="faq" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <HelpCircle className="h-5 w-5" />
+                Frequently Asked Questions
+              </CardTitle>
+              <CardDescription>
+                Find answers to common questions
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {faqItems.map((item, index) => (
+                  <div key={index} className="border rounded-lg p-4">
+                    <h3 className="font-medium mb-2">{item.question}</h3>
+                    <p className="text-sm text-muted-foreground">{item.answer}</p>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="contact" className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Phone className="h-5 w-5" />
+                  Phone Support
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  <p className="text-2xl font-bold text-primary">1-800-STARBANK</p>
+                  <p className="text-sm text-muted-foreground">
+                    Available 24/7 for urgent matters
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    General support: Mon-Fri 8AM-8PM
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Mail className="h-5 w-5" />
+                  Email Support
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  <p className="font-medium">support@starbank.com</p>
+                  <p className="text-sm text-muted-foreground">
+                    Response within 24 hours
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    For non-urgent inquiries
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <MessageSquare className="h-5 w-5" />
+                  Live Chat
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">
+                    Chat with our support team
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    Available Mon-Fri 8AM-6PM
+                  </p>
+                  <Button variant="outline" className="w-full mt-2">
+                    Start Chat
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+};
