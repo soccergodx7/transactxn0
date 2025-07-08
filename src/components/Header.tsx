@@ -1,6 +1,14 @@
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Vault, Lock } from "lucide-react";
+import { 
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+} from "@/components/ui/navigation-menu";
+import { Vault, Lock, ChevronDown } from "lucide-react";
 
 const Header = () => {
   const location = useLocation();
@@ -21,40 +29,91 @@ const Header = () => {
           </Link>
 
           {/* Navigation */}
-          <nav className="hidden md:flex items-center space-x-8">
-            <Link 
-              to="/" 
-              className={`font-medium transition-colors hover:text-primary ${
-                location.pathname === "/" ? "text-primary" : "text-muted-foreground"
-              }`}
-            >
-              Home
-            </Link>
-            <Link 
-              to="/about" 
-              className={`font-medium transition-colors hover:text-primary ${
-                location.pathname === "/about" ? "text-primary" : "text-muted-foreground"
-              }`}
-            >
-              About Us
-            </Link>
-            <Link 
-              to="/services" 
-              className={`font-medium transition-colors hover:text-primary ${
-                location.pathname === "/services" ? "text-primary" : "text-muted-foreground"
-              }`}
-            >
-              Services
-            </Link>
-            <Link 
-              to="/contact" 
-              className={`font-medium transition-colors hover:text-primary ${
-                location.pathname === "/contact" ? "text-primary" : "text-muted-foreground"
-              }`}
-            >
-              Contact
-            </Link>
-          </nav>
+          <NavigationMenu className="hidden md:flex">
+            <NavigationMenuList className="space-x-8">
+              <NavigationMenuItem>
+                <Link 
+                  to="/" 
+                  className={`font-medium transition-colors hover:text-primary px-4 py-2 ${
+                    location.pathname === "/" ? "text-primary" : "text-muted-foreground"
+                  }`}
+                >
+                  Home
+                </Link>
+              </NavigationMenuItem>
+              
+              <NavigationMenuItem>
+                <Link 
+                  to="/about" 
+                  className={`font-medium transition-colors hover:text-primary px-4 py-2 ${
+                    location.pathname === "/about" ? "text-primary" : "text-muted-foreground"
+                  }`}
+                >
+                  About Us
+                </Link>
+              </NavigationMenuItem>
+
+              <NavigationMenuItem>
+                <NavigationMenuTrigger 
+                  className={`font-medium transition-colors hover:text-primary ${
+                    location.pathname === "/services" ? "text-primary" : "text-muted-foreground"
+                  }`}
+                >
+                  Services
+                </NavigationMenuTrigger>
+                <NavigationMenuContent>
+                  <div className="w-80 p-6 bg-background border border-border rounded-lg shadow-banking">
+                    <div className="grid gap-3">
+                      <div className="grid gap-1">
+                        <h4 className="font-medium text-primary mb-2">Personal Banking</h4>
+                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
+                          Checking & Savings Accounts
+                        </Link>
+                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
+                          Premium Credit Cards
+                        </Link>
+                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
+                          Personal Loans
+                        </Link>
+                      </div>
+                      <div className="grid gap-1">
+                        <h4 className="font-medium text-primary mb-2">Business Banking</h4>
+                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
+                          Business Checking
+                        </Link>
+                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
+                          Business Loans
+                        </Link>
+                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
+                          Merchant Services
+                        </Link>
+                      </div>
+                      <div className="grid gap-1">
+                        <h4 className="font-medium text-primary mb-2">Investment Services</h4>
+                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
+                          Portfolio Management
+                        </Link>
+                        <Link to="/services" className="block p-2 rounded hover:bg-accent text-sm">
+                          Retirement Planning
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                </NavigationMenuContent>
+              </NavigationMenuItem>
+
+              <NavigationMenuItem>
+                <Link 
+                  to="/contact" 
+                  className={`font-medium transition-colors hover:text-primary px-4 py-2 ${
+                    location.pathname === "/contact" ? "text-primary" : "text-muted-foreground"
+                  }`}
+                >
+                  Contact
+                </Link>
+              </NavigationMenuItem>
+            </NavigationMenuList>
+          </NavigationMenu>
 
           {/* Auth Buttons */}
           <div className="flex items-center space-x-4">
@@ -67,14 +126,6 @@ const Header = () => {
                 <Lock className="h-4 w-4" />
                 Login
               </Link>
-            </Button>
-            <Button 
-              variant="banking" 
-              size="sm"
-              asChild
-              className="hidden sm:inline-flex"
-            >
-              <Link to="/admin-auth">Admin Access</Link>
             </Button>
           </div>
         </div>

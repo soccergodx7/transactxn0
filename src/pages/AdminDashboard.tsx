@@ -27,7 +27,8 @@ import {
   BarChart3,
   Archive,
   AlertCircle,
-  ChevronDown
+  ChevronDown,
+  Vault
 } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -431,7 +432,39 @@ const AdminDashboard = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header />
+      {/* Secure Admin Header - No Public Navigation */}
+      <header className="bg-background shadow-banking border-b border-border sticky top-0 z-50">
+        <div className="container mx-auto px-4 py-4">
+          <div className="flex items-center justify-between">
+            {/* Logo */}
+            <div className="flex items-center space-x-2">
+              <div className="w-10 h-10 gradient-primary rounded-lg flex items-center justify-center">
+                <Vault className="h-6 w-6 text-white" />
+              </div>
+              <div>
+                <span className="text-2xl font-bold text-primary">Star</span>
+                <span className="text-2xl font-light text-gold">Bank</span>
+                <span className="text-sm text-muted-foreground ml-2">| Admin Console</span>
+              </div>
+            </div>
+
+            {/* Admin Info & Logout */}
+            <div className="flex items-center space-x-4">
+              <Badge variant="secondary" className="bg-destructive/10 text-destructive">
+                Admin Access
+              </Badge>
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={handleLogout}
+              >
+                <LogOut className="h-4 w-4" />
+                Logout
+              </Button>
+            </div>
+          </div>
+        </div>
+      </header>
       
       {/* Admin Dashboard Content */}
       <section className="py-8">
