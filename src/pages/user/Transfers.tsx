@@ -11,6 +11,7 @@ import { ArrowRightLeft, Send, History, AlertCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { ForeignRemittance } from "@/components/transfers/ForeignRemittance";
 
 interface Account {
   id: string;
@@ -310,8 +311,9 @@ export const Transfers = () => {
       </div>
 
       <Tabs defaultValue="transfer" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="transfer">Make Transfer</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="transfer">Domestic Transfer</TabsTrigger>
+          <TabsTrigger value="foreign">Foreign Remittance</TabsTrigger>
           <TabsTrigger value="history">Transfer History</TabsTrigger>
         </TabsList>
 
@@ -518,6 +520,10 @@ export const Transfers = () => {
               </Card>
             </TabsContent>
           </Tabs>
+        </TabsContent>
+
+        <TabsContent value="foreign">
+          <ForeignRemittance />
         </TabsContent>
 
         <TabsContent value="history">

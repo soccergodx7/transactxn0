@@ -119,6 +119,75 @@ export type Database = {
           },
         ]
       }
+      foreign_remittances: {
+        Row: {
+          admin_notes: string | null
+          amount: number
+          approved_at: string | null
+          approved_by: string | null
+          bank_address: string
+          bank_name: string
+          correspondent_bank: string | null
+          created_at: string
+          from_account_id: string
+          iban: string | null
+          id: string
+          priority: string
+          purpose_of_transfer: string
+          recipient_address: string
+          recipient_name: string
+          reference_number: string | null
+          status: string
+          swift_code: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          admin_notes?: string | null
+          amount: number
+          approved_at?: string | null
+          approved_by?: string | null
+          bank_address: string
+          bank_name: string
+          correspondent_bank?: string | null
+          created_at?: string
+          from_account_id: string
+          iban?: string | null
+          id?: string
+          priority?: string
+          purpose_of_transfer: string
+          recipient_address: string
+          recipient_name: string
+          reference_number?: string | null
+          status?: string
+          swift_code: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          admin_notes?: string | null
+          amount?: number
+          approved_at?: string | null
+          approved_by?: string | null
+          bank_address?: string
+          bank_name?: string
+          correspondent_bank?: string | null
+          created_at?: string
+          from_account_id?: string
+          iban?: string | null
+          id?: string
+          priority?: string
+          purpose_of_transfer?: string
+          recipient_address?: string
+          recipient_name?: string
+          reference_number?: string | null
+          status?: string
+          swift_code?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       kyc_documents: {
         Row: {
           admin_notes: string | null
@@ -616,6 +685,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_current_user_role: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       seed_user_data: {
         Args: { user_id: string; user_email: string }
         Returns: undefined

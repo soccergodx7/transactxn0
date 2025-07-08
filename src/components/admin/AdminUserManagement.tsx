@@ -20,10 +20,12 @@ import {
   UserX,
   DollarSign,
   MessageSquare,
-  FileText
+  FileText,
+  Globe
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { AdminForeignRemittances } from "@/components/admin/AdminForeignRemittances";
 
 interface AdminUser {
   id: string;
@@ -466,10 +468,14 @@ export const AdminUserManagement = () => {
       </div>
 
       <Tabs defaultValue="users" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-6">
+        <TabsList className="grid w-full grid-cols-7">
           <TabsTrigger value="users">Users</TabsTrigger>
           <TabsTrigger value="accounts">Accounts</TabsTrigger>
           <TabsTrigger value="loans">Loans</TabsTrigger>
+          <TabsTrigger value="remittances">
+            <Globe className="h-4 w-4 mr-1" />
+            Remittances
+          </TabsTrigger>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
           <TabsTrigger value="kyc">KYC Approval</TabsTrigger>
           <TabsTrigger value="support">Support</TabsTrigger>
@@ -845,6 +851,10 @@ export const AdminUserManagement = () => {
               </div>
             </DialogContent>
           </Dialog>
+        </TabsContent>
+
+        <TabsContent value="remittances">
+          <AdminForeignRemittances />
         </TabsContent>
 
         <TabsContent value="transactions" className="space-y-6">
