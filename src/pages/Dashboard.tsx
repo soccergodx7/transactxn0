@@ -20,6 +20,7 @@ import { KYC } from "@/pages/user/KYC";
 import { Support } from "@/pages/user/Support";
 import { Statements } from "@/pages/user/Statements";
 import { PayBills } from "@/pages/user/PayBills";
+import { Loans } from "@/pages/user/Loans";
 const Dashboard = () => {
   const {
     user,
@@ -93,6 +94,10 @@ const Dashboard = () => {
     label: "Pay Bills",
     icon: CreditCard
   }, {
+    id: "loans",
+    label: "Loans",
+    icon: DollarSign
+  }, {
     id: "statements",
     label: "Statements",
     icon: FileText
@@ -121,6 +126,8 @@ const Dashboard = () => {
         return <Transfers />;
       case "bills":
         return <PayBills />;
+      case "loans":
+        return <Loans />;
       case "statements":
         return <Statements />;
       case "bio":

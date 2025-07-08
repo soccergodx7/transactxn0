@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { 
   Users, 
   Search, 
@@ -18,7 +19,8 @@ import {
   Eye,
   UserX,
   DollarSign,
-  MessageSquare
+  MessageSquare,
+  FileText
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -73,6 +75,8 @@ export const AdminUserManagement = () => {
   const [transactions, setTransactions] = useState<AdminTransaction[]>([]);
   const [kycDocuments, setKycDocuments] = useState<AdminKYCDocument[]>([]);
   const [supportTickets, setSupportTickets] = useState<AdminSupportTicket[]>([]);
+  const [loans, setLoans] = useState<any[]>([]);
+  const [loanApplications, setLoanApplications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
@@ -80,6 +84,10 @@ export const AdminUserManagement = () => {
   const [newAccountStatus, setNewAccountStatus] = useState("");
   const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
   const [accounts, setAccounts] = useState<any[]>([]);
+  const [selectedApplication, setSelectedApplication] = useState<any>(null);
+  const [showApplicationDialog, setShowApplicationDialog] = useState(false);
+  const [applicationDecision, setApplicationDecision] = useState<'approve' | 'deny' | null>(null);
+  const [adminNotes, setAdminNotes] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -159,6 +167,24 @@ export const AdminUserManagement = () => {
         `)
         .order('created_at', { ascending: false });
 
+      // Fetch loan applications
+      const { data: loanApplicationsData } = await supabase
+        .from('loan_applications')
+        .select(`
+          *,
+          profiles!loan_applications_user_id_fkey(full_name, email)
+        `)
+        .order('created_at', { ascending: false });
+
+      // Fetch loans
+      const { data: loansData } = await supabase
+        .from('loans')
+        .select(`
+          *,
+          profiles!loans_user_id_fkey(full_name, email)
+        `)
+        .order('created_at', { ascending: false });
+
       if (userData && accountsData) {
         setAccounts(accountsData);
         
@@ -199,6 +225,24 @@ export const AdminUserManagement = () => {
           user_email: t.profiles?.email || 'Unknown'
         }));
         setSupportTickets(processedTickets);
+      }
+
+      if (loanApplicationsData) {
+        const processedLoanApplications = loanApplicationsData.map(la => ({
+          ...la,
+          user_name: la.profiles?.full_name || 'Unknown',
+          user_email: la.profiles?.email || 'Unknown'
+        }));
+        setLoanApplications(processedLoanApplications);
+      }
+
+      if (loansData) {
+        const processedLoans = loansData.map(l => ({
+          ...l,
+          user_name: l.profiles?.full_name || 'Unknown',
+          user_email: l.profiles?.email || 'Unknown'
+        }));
+        setLoans(processedLoans);
       }
 
     } catch (error) {
@@ -333,6 +377,74 @@ export const AdminUserManagement = () => {
     }
   };
 
+  const handleLoanApplicationDecision = async (applicationId: string, decision: 'approve' | 'deny', notes: string = '') => {
+    try {
+      const application = loanApplications.find(app => app.id === applicationId);
+      if (!application) return;
+
+      // Update the application status
+      const { error: updateError } = await supabase
+        .from('loan_applications')
+        .update({
+          status: decision === 'approve' ? 'approved' : 'denied',
+          admin_notes: notes,
+          reviewed_at: new Date().toISOString()
+        })
+        .eq('id', applicationId);
+
+      if (updateError) throw updateError;
+
+      // If approved, create the loan
+      if (decision === 'approve') {
+        const interestRate = 5.99; // Default rate
+        const termMonths = 60; // Default term
+        const monthlyPayment = calculateMonthlyPayment(application.requested_amount, interestRate, termMonths);
+
+        const { error: loanError } = await supabase
+          .from('loans')
+          .insert([{
+            user_id: application.user_id,
+            application_id: applicationId,
+            loan_type: application.loan_type,
+            principal_amount: application.requested_amount,
+            interest_rate: interestRate,
+            term_months: termMonths,
+            monthly_payment: monthlyPayment,
+            remaining_balance: application.requested_amount,
+            status: 'active',
+            disbursement_date: new Date().toISOString(),
+            maturity_date: new Date(Date.now() + termMonths * 30 * 24 * 60 * 60 * 1000).toISOString()
+          }]);
+
+        if (loanError) throw loanError;
+      }
+
+      toast({
+        title: "Application Updated",
+        description: `Loan application ${decision === 'approve' ? 'approved' : 'denied'} successfully.`,
+      });
+
+      setSelectedApplication(null);
+      setShowApplicationDialog(false);
+      setApplicationDecision(null);
+      setAdminNotes('');
+      fetchData(); // Refresh data
+    } catch (error) {
+      console.error('Error updating loan application:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update loan application.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const calculateMonthlyPayment = (principal: number, annualRate: number, termMonths: number): number => {
+    const monthlyRate = annualRate / 100 / 12;
+    return (principal * monthlyRate * Math.pow(1 + monthlyRate, termMonths)) / 
+           (Math.pow(1 + monthlyRate, termMonths) - 1);
+  };
+
   const filteredUsers = users.filter(user =>
     user.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     user.email.toLowerCase().includes(searchTerm.toLowerCase())
@@ -354,9 +466,10 @@ export const AdminUserManagement = () => {
       </div>
 
       <Tabs defaultValue="users" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="users">Users</TabsTrigger>
           <TabsTrigger value="accounts">Accounts</TabsTrigger>
+          <TabsTrigger value="loans">Loans</TabsTrigger>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
           <TabsTrigger value="kyc">KYC Approval</TabsTrigger>
           <TabsTrigger value="support">Support</TabsTrigger>
@@ -523,6 +636,215 @@ export const AdminUserManagement = () => {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="loans" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Loan Applications */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="h-5 w-5" />
+                  Loan Applications ({loanApplications.filter(app => app.status === 'pending').length} pending)
+                </CardTitle>
+                <CardDescription>Review and manage loan applications</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {loanApplications.map((application) => (
+                    <div
+                      key={application.id}
+                      className="border rounded-lg p-4"
+                    >
+                      <div className="flex items-start justify-between mb-3">
+                        <div>
+                          <p className="font-medium">{application.user_name}</p>
+                          <p className="text-sm text-muted-foreground">{application.user_email}</p>
+                          <div className="flex items-center gap-2 mt-1">
+                            <Badge variant="outline" className="capitalize">
+                              {application.loan_type}
+                            </Badge>
+                            <Badge className={getStatusColor(application.status)}>
+                              {application.status}
+                            </Badge>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-semibold">${application.requested_amount?.toFixed(2)}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {new Date(application.created_at).toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <p className="text-muted-foreground">Purpose</p>
+                          <p className="font-medium">{application.loan_purpose || 'Not specified'}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Monthly Income</p>
+                          <p className="font-medium">${application.monthly_income?.toFixed(2) || 'N/A'}</p>
+                        </div>
+                      </div>
+
+                      {application.status === 'pending' && (
+                        <div className="flex gap-2 mt-4">
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedApplication(application);
+                                  setApplicationDecision('approve');
+                                  setShowApplicationDialog(true);
+                                }}
+                              >
+                                <CheckCircle className="h-4 w-4 mr-1" />
+                                Approve
+                              </Button>
+                            </DialogTrigger>
+                          </Dialog>
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => {
+                                  setSelectedApplication(application);
+                                  setApplicationDecision('deny');
+                                  setShowApplicationDialog(true);
+                                }}
+                              >
+                                <XCircle className="h-4 w-4 mr-1" />
+                                Deny
+                              </Button>
+                            </DialogTrigger>
+                          </Dialog>
+                        </div>
+                      )}
+
+                      {application.admin_notes && (
+                        <div className="mt-3 p-3 bg-muted rounded">
+                          <p className="text-sm font-medium">Admin Notes:</p>
+                          <p className="text-sm text-muted-foreground">{application.admin_notes}</p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Active Loans */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <DollarSign className="h-5 w-5" />
+                  Active Loans ({loans.filter(loan => loan.status === 'active').length})
+                </CardTitle>
+                <CardDescription>Monitor loan portfolio</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {loans.map((loan) => (
+                    <div
+                      key={loan.id}
+                      className="border rounded-lg p-4"
+                    >
+                      <div className="flex items-start justify-between mb-3">
+                        <div>
+                          <p className="font-medium">{loan.user_name}</p>
+                          <p className="text-sm text-muted-foreground">{loan.user_email}</p>
+                          <div className="flex items-center gap-2 mt-1">
+                            <Badge variant="outline" className="capitalize">
+                              {loan.loan_type}
+                            </Badge>
+                            <Badge className={getStatusColor(loan.status)}>
+                              {loan.status}
+                            </Badge>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-semibold">${loan.remaining_balance?.toFixed(2)}</p>
+                          <p className="text-xs text-muted-foreground">Remaining</p>
+                        </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <p className="text-muted-foreground">Principal</p>
+                          <p className="font-medium">${loan.principal_amount?.toFixed(2)}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Monthly Payment</p>
+                          <p className="font-medium">${loan.monthly_payment?.toFixed(2)}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Interest Rate</p>
+                          <p className="font-medium">{loan.interest_rate}%</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Term</p>
+                          <p className="font-medium">{loan.term_months} months</p>
+                        </div>
+                      </div>
+
+                      {loan.maturity_date && (
+                        <div className="mt-3 pt-3 border-t">
+                          <p className="text-xs text-muted-foreground">
+                            Maturity Date: {new Date(loan.maturity_date).toLocaleDateString()}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Loan Decision Dialog */}
+          <Dialog open={showApplicationDialog} onOpenChange={setShowApplicationDialog}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>
+                  {applicationDecision === 'approve' ? 'Approve' : 'Deny'} Loan Application
+                </DialogTitle>
+                <DialogDescription>
+                  {selectedApplication && 
+                    `${applicationDecision === 'approve' ? 'Approve' : 'Deny'} loan application for ${selectedApplication.user_name} requesting $${selectedApplication.requested_amount?.toFixed(2)}`
+                  }
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="admin-notes">Admin Notes</Label>
+                  <Textarea
+                    id="admin-notes"
+                    placeholder="Enter notes about this decision..."
+                    value={adminNotes}
+                    onChange={(e) => setAdminNotes(e.target.value)}
+                  />
+                </div>
+                <div className="flex justify-end space-x-2">
+                  <Button variant="outline" onClick={() => setShowApplicationDialog(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      if (selectedApplication && applicationDecision) {
+                        handleLoanApplicationDecision(selectedApplication.id, applicationDecision, adminNotes);
+                      }
+                    }}
+                    variant={applicationDecision === 'approve' ? 'default' : 'destructive'}
+                  >
+                    {applicationDecision === 'approve' ? 'Approve Application' : 'Deny Application'}
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
         </TabsContent>
 
         <TabsContent value="transactions" className="space-y-6">

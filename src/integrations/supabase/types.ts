@@ -160,6 +160,188 @@ export type Database = {
           },
         ]
       }
+      loan_applications: {
+        Row: {
+          admin_notes: string | null
+          created_at: string
+          employment_status: string | null
+          id: string
+          loan_purpose: string | null
+          loan_type: string
+          monthly_income: number | null
+          requested_amount: number
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          admin_notes?: string | null
+          created_at?: string
+          employment_status?: string | null
+          id?: string
+          loan_purpose?: string | null
+          loan_type?: string
+          monthly_income?: number | null
+          requested_amount: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          admin_notes?: string | null
+          created_at?: string
+          employment_status?: string | null
+          id?: string
+          loan_purpose?: string | null
+          loan_type?: string
+          monthly_income?: number | null
+          requested_amount?: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loan_applications_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loan_applications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      loan_payments: {
+        Row: {
+          created_at: string
+          due_date: string | null
+          id: string
+          interest_amount: number
+          loan_id: string
+          payment_amount: number
+          payment_date: string
+          payment_method: string | null
+          principal_amount: number
+          reference_number: string | null
+          remaining_balance: number
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          interest_amount: number
+          loan_id: string
+          payment_amount: number
+          payment_date?: string
+          payment_method?: string | null
+          principal_amount: number
+          reference_number?: string | null
+          remaining_balance: number
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          interest_amount?: number
+          loan_id?: string
+          payment_amount?: number
+          payment_date?: string
+          payment_method?: string | null
+          principal_amount?: number
+          reference_number?: string | null
+          remaining_balance?: number
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loan_payments_loan_id_fkey"
+            columns: ["loan_id"]
+            isOneToOne: false
+            referencedRelation: "loans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      loans: {
+        Row: {
+          application_id: string | null
+          created_at: string
+          disbursement_date: string | null
+          id: string
+          interest_rate: number
+          loan_type: string
+          maturity_date: string | null
+          monthly_payment: number
+          principal_amount: number
+          remaining_balance: number
+          status: string
+          term_months: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          application_id?: string | null
+          created_at?: string
+          disbursement_date?: string | null
+          id?: string
+          interest_rate: number
+          loan_type: string
+          maturity_date?: string | null
+          monthly_payment: number
+          principal_amount: number
+          remaining_balance: number
+          status?: string
+          term_months: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          application_id?: string | null
+          created_at?: string
+          disbursement_date?: string | null
+          id?: string
+          interest_rate?: number
+          loan_type?: string
+          maturity_date?: string | null
+          monthly_payment?: number
+          principal_amount?: number
+          remaining_balance?: number
+          status?: string
+          term_months?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loans_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "loan_applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loans_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payees: {
         Row: {
           account_number: string
