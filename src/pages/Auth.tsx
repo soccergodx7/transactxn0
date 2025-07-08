@@ -1,27 +1,129 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Vault, Lock, CreditCard } from "lucide-react";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Vault, Lock, CreditCard, AlertCircle } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import securityImage from "@/assets/security-lock.jpg";
 
+// Mock user data
+const MOCK_USER = {
+  email: "john.doe@starbank.com",
+  password: "Secure123!",
+  otp: "123456",
+  name: "John Doe"
+};
+
 const Auth = () => {
   const [isLoading, setIsLoading] = useState(false);
+  const [formData, setFormData] = useState({
+    email: "",
+    password: "",
+    otp: ""
+  });
+  const [errors, setErrors] = useState<string[]>([]);
+  const [successMessage, setSuccessMessage] = useState("");
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    // Check if user is already logged in
+    const loggedInUser = localStorage.getItem("starbank_user");
+    if (loggedInUser) {
+      navigate("/dashboard");
+    }
+    
+    // Check for logout message
+    const logoutMessage = localStorage.getItem("starbank_logout_message");
+    if (logoutMessage) {
+      setSuccessMessage(logoutMessage);
+      localStorage.removeItem("starbank_logout_message");
+      setTimeout(() => setSuccessMessage(""), 5000);
+    }
+  }, [navigate]);
+
+  const validateForm = () => {
+    const newErrors: string[] = [];
+    
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!formData.email) {
+      newErrors.push("Email is required");
+    } else if (!emailRegex.test(formData.email)) {
+      newErrors.push("Please enter a valid email address");
+    }
+    
+    // Password validation
+    if (!formData.password) {
+      newErrors.push("Password is required");
+    } else if (formData.password.length < 8) {
+      newErrors.push("Password must be at least 8 characters");
+    }
+    
+    // OTP validation
+    if (!formData.otp) {
+      newErrors.push("OTP is required");
+    } else if (formData.otp.length < 6 || formData.otp.length > 10) {
+      newErrors.push("OTP must be 6-10 digits");
+    } else if (!/^\d+$/.test(formData.otp)) {
+      newErrors.push("OTP must contain only numbers");
+    }
+    
+    return newErrors;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrors([]);
+    setSuccessMessage("");
+    
+    const validationErrors = validateForm();
+    if (validationErrors.length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+    
     setIsLoading(true);
+    
     // Simulate API call
     setTimeout(() => {
       setIsLoading(false);
-      // TODO: Implement actual authentication
-      alert("Authentication feature will be implemented in the next phase");
+      
+      // Check credentials against mock data
+      if (
+        formData.email === MOCK_USER.email &&
+        formData.password === MOCK_USER.password &&
+        formData.otp === MOCK_USER.otp
+      ) {
+        // Store user in localStorage
+        localStorage.setItem("starbank_user", JSON.stringify({
+          email: MOCK_USER.email,
+          name: MOCK_USER.name
+        }));
+        
+        // Redirect to dashboard
+        navigate("/dashboard");
+      } else {
+        setErrors(["Invalid email, password, or OTP. Please try again."]);
+      }
     }, 2000);
+  };
+
+  const handleForgotPassword = () => {
+    setSuccessMessage("Reset link sent to your email address");
+    setTimeout(() => setSuccessMessage(""), 5000);
+  };
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    // Clear errors when user starts typing
+    if (errors.length > 0) {
+      setErrors([]);
+    }
   };
 
   return (
@@ -77,133 +179,123 @@ const Auth = () => {
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <Tabs defaultValue="signin" className="w-full">
-                      <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="signin">Sign In</TabsTrigger>
-                        <TabsTrigger value="signup">Sign Up</TabsTrigger>
-                      </TabsList>
+                    {/* Success Message */}
+                    {successMessage && (
+                      <Alert className="mb-4 border-green-200 bg-green-50">
+                        <AlertCircle className="h-4 w-4 text-green-600" />
+                        <AlertDescription className="text-green-700">
+                          {successMessage}
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
+                    {/* Error Messages */}
+                    {errors.length > 0 && (
+                      <Alert className="mb-4 border-red-200 bg-red-50">
+                        <AlertCircle className="h-4 w-4 text-red-600" />
+                        <AlertDescription className="text-red-700">
+                          <ul className="list-disc pl-4 space-y-1">
+                            {errors.map((error, index) => (
+                              <li key={index}>{error}</li>
+                            ))}
+                          </ul>
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
+                    <form onSubmit={handleSubmit} className="space-y-6 animate-fade-in">
+                      <div className="space-y-2">
+                        <Label htmlFor="email">Email Address</Label>
+                        <Input 
+                          id="email" 
+                          type="email" 
+                          value={formData.email}
+                          onChange={(e) => handleInputChange("email", e.target.value)}
+                          placeholder="john.doe@starbank.com"
+                          className="transition-all duration-200 focus:ring-2 focus:ring-primary/20"
+                          autoComplete="email"
+                          aria-describedby="email-hint"
+                        />
+                        <p id="email-hint" className="text-xs text-muted-foreground">
+                          Demo: john.doe@starbank.com
+                        </p>
+                      </div>
                       
-                      <TabsContent value="signin" className="space-y-4">
-                        <form onSubmit={handleSubmit} className="space-y-4">
-                          <div className="space-y-2">
-                            <Label htmlFor="email">Email or Account Number</Label>
-                            <Input 
-                              id="email" 
-                              type="text" 
-                              placeholder="Enter your email or account number"
-                              required 
-                            />
-                          </div>
-                          
-                          <div className="space-y-2">
-                            <Label htmlFor="password">Password</Label>
-                            <Input 
-                              id="password" 
-                              type="password" 
-                              placeholder="Enter your password"
-                              required 
-                            />
-                          </div>
-                          
-                          <div className="flex items-center justify-between text-sm">
-                            <label className="flex items-center space-x-2">
-                              <input type="checkbox" className="rounded" />
-                              <span className="text-muted-foreground">Remember me</span>
-                            </label>
-                            <Link to="#" className="text-primary hover:text-primary-dark">
-                              Forgot password?
-                            </Link>
-                          </div>
-                          
-                          <Button 
-                            type="submit" 
-                            variant="banking" 
-                            className="w-full"
-                            disabled={isLoading}
+                      <div className="space-y-2">
+                        <Label htmlFor="password">Password</Label>
+                        <Input 
+                          id="password" 
+                          type="password" 
+                          value={formData.password}
+                          onChange={(e) => handleInputChange("password", e.target.value)}
+                          placeholder="Enter your password"
+                          className="transition-all duration-200 focus:ring-2 focus:ring-primary/20"
+                          autoComplete="current-password"
+                          aria-describedby="password-hint"
+                        />
+                        <p id="password-hint" className="text-xs text-muted-foreground">
+                          Demo: Secure123! (minimum 8 characters)
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="otp">Security OTP (6-10 digits)</Label>
+                        <div className="flex justify-center">
+                          <InputOTP 
+                            maxLength={10}
+                            value={formData.otp}
+                            onChange={(value) => handleInputChange("otp", value)}
+                            className="gap-2"
                           >
-                            {isLoading ? "Signing In..." : "Sign In Securely"}
-                          </Button>
-                        </form>
-                      </TabsContent>
+                            <InputOTPGroup className="gap-2">
+                              <InputOTPSlot index={0} className="w-10 h-10" />
+                              <InputOTPSlot index={1} className="w-10 h-10" />
+                              <InputOTPSlot index={2} className="w-10 h-10" />
+                              <InputOTPSlot index={3} className="w-10 h-10" />
+                              <InputOTPSlot index={4} className="w-10 h-10" />
+                              <InputOTPSlot index={5} className="w-10 h-10" />
+                            </InputOTPGroup>
+                          </InputOTP>
+                        </div>
+                        <p className="text-xs text-muted-foreground text-center">
+                          Demo OTP: 123456
+                        </p>
+                      </div>
                       
-                      <TabsContent value="signup" className="space-y-4">
-                        <form onSubmit={handleSubmit} className="space-y-4">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                              <Label htmlFor="firstName">First Name</Label>
-                              <Input id="firstName" placeholder="John" required />
-                            </div>
-                            <div className="space-y-2">
-                              <Label htmlFor="lastName">Last Name</Label>
-                              <Input id="lastName" placeholder="Doe" required />
-                            </div>
-                          </div>
-                          
-                          <div className="space-y-2">
-                            <Label htmlFor="signupEmail">Email Address</Label>
-                            <Input 
-                              id="signupEmail" 
-                              type="email" 
-                              placeholder="john.doe@example.com"
-                              required 
-                            />
-                          </div>
-                          
-                          <div className="space-y-2">
-                            <Label htmlFor="phone">Phone Number</Label>
-                            <Input 
-                              id="phone" 
-                              type="tel" 
-                              placeholder="(555) 123-4567"
-                              required 
-                            />
-                          </div>
-                          
-                          <div className="space-y-2">
-                            <Label htmlFor="signupPassword">Password</Label>
-                            <Input 
-                              id="signupPassword" 
-                              type="password" 
-                              placeholder="Create a strong password"
-                              required 
-                            />
-                          </div>
-                          
-                          <div className="space-y-2">
-                            <Label htmlFor="confirmPassword">Confirm Password</Label>
-                            <Input 
-                              id="confirmPassword" 
-                              type="password" 
-                              placeholder="Confirm your password"
-                              required 
-                            />
-                          </div>
-                          
+                      <div className="flex items-center justify-between text-sm">
+                        <label className="flex items-center space-x-2 cursor-pointer">
+                          <input type="checkbox" className="rounded border-input" />
+                          <span className="text-muted-foreground">Remember me</span>
+                        </label>
+                        <button 
+                          type="button"
+                          onClick={handleForgotPassword}
+                          className="text-primary hover:text-primary-dark hover:underline transition-colors"
+                        >
+                          Forgot password?
+                        </button>
+                      </div>
+                      
+                      <Button 
+                        type="submit" 
+                        variant="banking" 
+                        className="w-full hover-lift"
+                        disabled={isLoading}
+                        aria-describedby="login-button-desc"
+                      >
+                        {isLoading ? (
                           <div className="flex items-center space-x-2">
-                            <input type="checkbox" className="rounded" required />
-                            <span className="text-sm text-muted-foreground">
-                              I agree to the{" "}
-                              <Link to="#" className="text-primary hover:text-primary-dark">
-                                Terms of Service
-                              </Link>{" "}
-                              and{" "}
-                              <Link to="#" className="text-primary hover:text-primary-dark">
-                                Privacy Policy
-                              </Link>
-                            </span>
+                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                            <span>Signing In...</span>
                           </div>
-                          
-                          <Button 
-                            type="submit" 
-                            variant="gold" 
-                            className="w-full"
-                            disabled={isLoading}
-                          >
-                            {isLoading ? "Creating Account..." : "Create Account"}
-                          </Button>
-                        </form>
-                      </TabsContent>
-                    </Tabs>
+                        ) : (
+                          "Sign In Securely"
+                        )}
+                      </Button>
+                      <p id="login-button-desc" className="sr-only">
+                        Click to sign in to your StarBank account
+                      </p>
+                    </form>
                   </CardContent>
                 </Card>
                 
