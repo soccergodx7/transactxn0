@@ -141,10 +141,42 @@ export const StatementViewer = () => {
       return;
     }
 
-    const year = startDate.getFullYear();
-    const month = startDate.getMonth() + 1;
-    
-    generateStatement(year, month);
+    if (startDate > endDate) {
+      toast({
+        title: "Error",
+        description: "Start date must be before end date",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setGenerating(true);
+    try {
+      const { data, error } = await supabase
+        .rpc('generate_custom_statement', {
+          p_account_id: selectedAccount,
+          p_start_date: startDate.toISOString().split('T')[0],
+          p_end_date: endDate.toISOString().split('T')[0]
+        });
+
+      if (error) throw error;
+
+      toast({
+        title: "Statement Generated",
+        description: `Custom statement for ${startDate.toLocaleDateString()} - ${endDate.toLocaleDateString()} has been generated successfully.`,
+      });
+
+      fetchStatements();
+    } catch (error) {
+      console.error('Error generating custom statement:', error);
+      toast({
+        title: "Generation Failed",
+        description: "Unable to generate custom statement. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const viewStatement = async (statement: Statement) => {

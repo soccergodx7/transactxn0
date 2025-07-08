@@ -786,6 +786,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      generate_custom_statement: {
+        Args: { p_account_id: string; p_start_date: string; p_end_date: string }
+        Returns: string
+      }
       generate_monthly_statement: {
         Args: { p_account_id: string; p_year: number; p_month: number }
         Returns: string
