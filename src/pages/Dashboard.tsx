@@ -30,8 +30,6 @@ import {
   EyeOff,
   Lock
 } from "lucide-react";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 
 interface UserData {
   email: string;
@@ -461,7 +459,55 @@ const Dashboard = () => {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-h-screen">
-        <Header />
+        {/* Secure User Dashboard Header */}
+        <header className="bg-white/95 backdrop-blur-md shadow-lg border-b border-white/20 sticky top-0 z-50 transition-all duration-300">
+          <div className="container mx-auto px-4 py-4">
+            <div className="flex items-center justify-between">
+              {/* Logo */}
+              <div className="flex items-center space-x-3">
+                <div className="w-12 h-12 gradient-primary rounded-xl flex items-center justify-center shadow-lg">
+                  <Vault className="h-7 w-7 text-white" />
+                </div>
+                <div>
+                  <span className="text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">Star</span>
+                  <span className="text-3xl font-light bg-gradient-to-r from-gold to-gold-light bg-clip-text text-transparent">Bank</span>
+                  <span className="text-sm text-muted-foreground ml-2">| Personal Banking</span>
+                </div>
+              </div>
+
+              {/* User Info & Actions */}
+              <div className="flex items-center space-x-4">
+                <Badge variant="secondary" className="bg-primary/10 text-primary">
+                  <Shield className="w-3 h-3 mr-1" />
+                  Secure Session
+                </Badge>
+                <Button variant="outline" size="sm">
+                  <Bell className="h-4 w-4 mr-2" />
+                  Notifications
+                </Button>
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={handleLogout}
+                  disabled={isLoggingOut}
+                  className="bg-white/50 backdrop-blur-sm border-primary/20 text-primary hover:bg-primary hover:text-white transition-all duration-300"
+                >
+                  {isLoggingOut ? (
+                    <div className="flex items-center space-x-2">
+                      <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                      <span>Logging out...</span>
+                    </div>
+                  ) : (
+                    <>
+                      <LogOut className="h-4 w-4 mr-2" />
+                      Logout
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </header>
         
         {/* Top Bar */}
         <div className="bg-card border-b px-4 py-3">
@@ -508,8 +554,6 @@ const Dashboard = () => {
             </p>
           </div>
         </main>
-
-        <Footer />
       </div>
     </div>
   );
