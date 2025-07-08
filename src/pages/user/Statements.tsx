@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { 
   FileText, 
   Download, 
@@ -15,137 +16,187 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { formatAmount } from "@/lib/utils";
+
+interface Account {
+  id: string;
+  account_type: string;
+  account_number: string;
+  balance: number;
+}
 
 interface Statement {
   id: string;
-  period: string;
-  startDate: string;
-  endDate: string;
-  accountType: string;
-  status: 'available' | 'processing' | 'pending';
-  transactions: number;
-  balance: number;
-  fileSize: string;
+  account_id: string;
+  statement_period_start: string;
+  statement_period_end: string;
+  opening_balance: number;
+  closing_balance: number;
+  total_deposits: number;
+  total_withdrawals: number;
+  transaction_count: number;
+  created_at: string;
+}
+
+interface Transaction {
+  id: string;
+  transaction_type: string;
+  amount: number;
+  description: string;
+  created_at: string;
+  status: string;
 }
 
 export const Statements = () => {
+  const { user } = useAuth();
   const { toast } = useToast();
   const [selectedDate, setSelectedDate] = useState<Date>();
   const [accountFilter, setAccountFilter] = useState("all");
-  
-  const [statements] = useState<Statement[]>([
-    {
-      id: "1",
-      period: "January 2024",
-      startDate: "2024-01-01",
-      endDate: "2024-01-31",
-      accountType: "Checking",
-      status: "available",
-      transactions: 45,
-      balance: 4225.22,
-      fileSize: "342 KB"
-    },
-    {
-      id: "2",
-      period: "December 2023",
-      startDate: "2023-12-01", 
-      endDate: "2023-12-31",
-      accountType: "Checking",
-      status: "available",
-      transactions: 38,
-      balance: 3980.15,
-      fileSize: "298 KB"
-    },
-    {
-      id: "3",
-      period: "January 2024",
-      startDate: "2024-01-01",
-      endDate: "2024-01-31",
-      accountType: "Savings",
-      status: "available",
-      transactions: 12,
-      balance: 8234.56,
-      fileSize: "156 KB"
-    },
-    {
-      id: "4",
-      period: "December 2023",
-      startDate: "2023-12-01",
-      endDate: "2023-12-31",
-      accountType: "Savings",
-      status: "available",
-      transactions: 8,
-      balance: 8100.00,
-      fileSize: "134 KB"
-    },
-    {
-      id: "5",
-      period: "February 2024",
-      startDate: "2024-02-01",
-      endDate: "2024-02-29",
-      accountType: "Checking",
-      status: "processing",
-      transactions: 0,
-      balance: 0,
-      fileSize: "N/A"
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [statements, setStatements] = useState<Statement[]>([]);
+  const [selectedStatement, setSelectedStatement] = useState<Statement | null>(null);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [viewDialogOpen, setViewDialogOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      fetchAccountsAndStatements();
     }
-  ]);
+  }, [user]);
+
+  const fetchAccountsAndStatements = async () => {
+    try {
+      const { data: accountsData, error: accountsError } = await supabase
+        .from('accounts')
+        .select('*')
+        .eq('user_id', user?.id);
+
+      if (accountsError) throw accountsError;
+      setAccounts(accountsData || []);
+
+      if (accountsData && accountsData.length > 0) {
+        const accountIds = accountsData.map(acc => acc.id);
+        
+        const { data: statementsData, error: statementsError } = await supabase
+          .from('account_statements')
+          .select('*')
+          .in('account_id', accountIds)
+          .order('statement_period_start', { ascending: false });
+
+        if (statementsError) throw statementsError;
+        setStatements(statementsData || []);
+      }
+    } catch (error) {
+      console.error('Error fetching data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const filteredStatements = statements.filter(statement => {
-    if (accountFilter !== "all" && statement.accountType.toLowerCase() !== accountFilter) {
-      return false;
+    if (accountFilter !== "all") {
+      const account = accounts.find(acc => acc.id === statement.account_id);
+      if (!account || account.account_type.toLowerCase() !== accountFilter) {
+        return false;
+      }
     }
     return true;
   });
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'available': return 'bg-green-100 text-green-800';
-      case 'processing': return 'bg-yellow-100 text-yellow-800';
-      case 'pending': return 'bg-blue-100 text-blue-800';
-      default: return 'bg-gray-100 text-gray-800';
+  const generateStatement = async (accountId: string) => {
+    setGenerating(true);
+    try {
+      const currentDate = new Date();
+      const { data, error } = await supabase
+        .rpc('generate_monthly_statement', {
+          p_account_id: accountId,
+          p_year: currentDate.getFullYear(),
+          p_month: currentDate.getMonth() + 1
+        });
+
+      if (error) throw error;
+
+      toast({
+        title: "Statement Generated",
+        description: "Statement has been generated successfully.",
+      });
+
+      fetchAccountsAndStatements();
+    } catch (error) {
+      console.error('Error generating statement:', error);
+      toast({
+        title: "Generation Failed",
+        description: "Unable to generate statement. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setGenerating(false);
     }
   };
 
   const handleDownload = (statement: Statement) => {
-    if (statement.status !== 'available') {
-      toast({
-        title: "Statement Not Available",
-        description: "This statement is still being processed. Please try again later.",
-        variant: "destructive",
-      });
-      return;
-    }
+    const account = accounts.find(acc => acc.id === statement.account_id);
+    const startDate = new Date(statement.statement_period_start).toLocaleDateString();
+    const endDate = new Date(statement.statement_period_end).toLocaleDateString();
+    
+    let content = `STARBANK ACCOUNT STATEMENT\n`;
+    content += `Account: ${account?.account_type} - ${account?.account_number}\n`;
+    content += `Statement Period: ${startDate} - ${endDate}\n`;
+    content += `\n`;
+    content += `SUMMARY:\n`;
+    content += `Opening Balance: $${formatAmount(statement.opening_balance)}\n`;
+    content += `Total Deposits: $${formatAmount(statement.total_deposits)}\n`;
+    content += `Total Withdrawals: $${formatAmount(statement.total_withdrawals)}\n`;
+    content += `Closing Balance: $${formatAmount(statement.closing_balance)}\n`;
+    content += `Total Transactions: ${statement.transaction_count}\n`;
+    content += `\n`;
+    content += `Generated on: ${new Date().toLocaleDateString()}\n`;
 
-    // Simulate download
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `statement-${account?.account_number}-${startDate.replace(/\//g, '-')}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+
     toast({
       title: "Download Started",
-      description: `Downloading ${statement.period} statement for ${statement.accountType} account.`,
+      description: "Your statement is being downloaded.",
     });
   };
 
-  const handleView = (statement: Statement) => {
-    if (statement.status !== 'available') {
+  const handleView = async (statement: Statement) => {
+    try {
+      const { data, error } = await supabase
+        .from('transactions')
+        .select('*')
+        .eq('account_id', statement.account_id)
+        .gte('created_at', statement.statement_period_start)
+        .lte('created_at', statement.statement_period_end)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      setTransactions(data || []);
+      setSelectedStatement(statement);
+      setViewDialogOpen(true);
+    } catch (error) {
+      console.error('Error fetching statement transactions:', error);
       toast({
-        title: "Statement Not Available",
-        description: "This statement is still being processed. Please try again later.",
+        title: "Error",
+        description: "Unable to load statement details.",
         variant: "destructive",
       });
-      return;
     }
-
-    toast({
-      title: "Statement Viewer",
-      description: "Statement viewer would open in a new window.",
-    });
   };
 
-  const generateStatement = () => {
-    toast({
-      title: "Statement Generation",
-      description: "Custom statement generation is being processed. You'll receive an email when ready.",
-    });
-  };
 
   return (
     <div className="space-y-6">
@@ -213,8 +264,12 @@ export const Statements = () => {
                   <Search className="h-4 w-4 mr-2" />
                   Search
                 </Button>
-                <Button onClick={generateStatement} className="flex-1">
-                  Generate
+                <Button 
+                  onClick={() => accountFilter !== "all" ? generateStatement(accounts.find(acc => acc.account_type.toLowerCase() === accountFilter)?.id || '') : null}
+                  disabled={accountFilter === "all" || generating}
+                  className="flex-1"
+                >
+                  {generating ? "Generating..." : "Generate"}
                 </Button>
               </div>
             </div>
@@ -234,69 +289,68 @@ export const Statements = () => {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {filteredStatements.length === 0 ? (
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+            </div>
+          ) : filteredStatements.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <FileText className="h-8 w-8 mx-auto mb-2" />
-              <p>No statements found matching your criteria</p>
+              <p>No statements available</p>
+              <p className="text-sm mt-2">Generate your first statement using the button above.</p>
             </div>
           ) : (
             <div className="space-y-4">
-              {filteredStatements.map((statement) => (
-                <div
-                  key={statement.id}
-                  className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
-                      <FileText className="h-6 w-6 text-primary" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <h3 className="font-medium">{statement.period}</h3>
-                        <Badge variant="outline">{statement.accountType}</Badge>
-                        <Badge className={getStatusColor(statement.status)}>
-                          {statement.status}
-                        </Badge>
+              {filteredStatements.map((statement) => {
+                const account = accounts.find(acc => acc.id === statement.account_id);
+                const startDate = new Date(statement.statement_period_start).toLocaleDateString();
+                const endDate = new Date(statement.statement_period_end).toLocaleDateString();
+                
+                return (
+                  <div
+                    key={statement.id}
+                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
+                        <FileText className="h-6 w-6 text-primary" />
                       </div>
-                      <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                        <span>
-                          {format(new Date(statement.startDate), "MMM dd")} - {format(new Date(statement.endDate), "MMM dd, yyyy")}
-                        </span>
-                        {statement.status === 'available' && (
-                          <>
-                            <span>•</span>
-                            <span>{statement.transactions} transactions</span>
-                            <span>•</span>
-                            <span>Ending balance: ${statement.balance.toFixed(2)}</span>
-                            <span>•</span>
-                            <span>{statement.fileSize}</span>
-                          </>
-                        )}
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <h3 className="font-medium">Statement: {startDate} - {endDate}</h3>
+                          <Badge variant="outline">{account?.account_type}</Badge>
+                          <Badge className="bg-green-100 text-green-800">Available</Badge>
+                        </div>
+                        <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                          <span>
+                            {statement.transaction_count} transactions
+                          </span>
+                          <span>•</span>
+                          <span>Ending balance: ${formatAmount(statement.closing_balance)}</span>
+                        </div>
                       </div>
                     </div>
+                    
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleView(statement)}
+                      >
+                        <Eye className="h-4 w-4 mr-2" />
+                        View
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => handleDownload(statement)}
+                      >
+                        <Download className="h-4 w-4 mr-2" />
+                        Download
+                      </Button>
+                    </div>
                   </div>
-                  
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleView(statement)}
-                      disabled={statement.status !== 'available'}
-                    >
-                      <Eye className="h-4 w-4 mr-2" />
-                      View
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => handleDownload(statement)}
-                      disabled={statement.status !== 'available'}
-                    >
-                      <Download className="h-4 w-4 mr-2" />
-                      Download
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </CardContent>
@@ -324,7 +378,7 @@ export const Statements = () => {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {statements.filter(s => s.status === 'available').length}
+              {statements.length}
             </div>
             <p className="text-xs text-muted-foreground">
               Ready for download
@@ -339,7 +393,7 @@ export const Statements = () => {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {statements.filter(s => s.status === 'processing').length}
+              0
             </div>
             <p className="text-xs text-muted-foreground">
               Being generated
@@ -379,6 +433,67 @@ export const Statements = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Statement View Dialog */}
+      <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Statement Details</DialogTitle>
+          </DialogHeader>
+          {selectedStatement && (
+            <div className="space-y-6">
+              <div className="bg-muted/50 p-4 rounded-lg">
+                <h3 className="font-semibold mb-3">Statement Summary</h3>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Period</p>
+                    <p className="font-medium">
+                      {new Date(selectedStatement.statement_period_start).toLocaleDateString()} - 
+                      {new Date(selectedStatement.statement_period_end).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Opening Balance</p>
+                    <p className="font-medium">${formatAmount(selectedStatement.opening_balance)}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Closing Balance</p>
+                    <p className="font-medium">${formatAmount(selectedStatement.closing_balance)}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Transactions</p>
+                    <p className="font-medium">{selectedStatement.transaction_count}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="font-semibold mb-3">Transaction History</h3>
+                <div className="space-y-2 max-h-60 overflow-y-auto">
+                  {transactions.map((transaction) => (
+                    <div key={transaction.id} className="flex justify-between items-center p-3 border rounded">
+                      <div>
+                        <p className="font-medium">{transaction.description}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {new Date(transaction.created_at).toLocaleDateString()} • {transaction.transaction_type}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className={`font-semibold ${transaction.transaction_type === 'deposit' ? 'text-green-600' : 'text-red-600'}`}>
+                          {transaction.transaction_type === 'deposit' ? '+' : '-'}${formatAmount(Math.abs(transaction.amount))}
+                        </p>
+                        <Badge variant={transaction.status === 'completed' ? 'default' : 'secondary'} className="text-xs">
+                          {transaction.status}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

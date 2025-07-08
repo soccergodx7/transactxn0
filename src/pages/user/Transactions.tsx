@@ -8,6 +8,7 @@ import { Calendar, Search, Download, ArrowUpDown, DollarSign } from "lucide-reac
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { formatAmount } from "@/lib/utils";
 
 interface Transaction {
   id: string;
@@ -100,10 +101,10 @@ export const Transactions = () => {
     }
   };
 
-  const formatAmount = (amount: number, type: string) => {
+  const formatTransactionAmount = (amount: number, type: string) => {
     const prefix = type === 'deposit' ? '+' : '-';
     const color = type === 'deposit' ? 'text-green-600' : 'text-red-600';
-    return <span className={color}>{prefix}${amount.toFixed(2)}</span>;
+    return <span className={color}>{prefix}${formatAmount(amount)}</span>;
   };
 
   const exportTransactions = () => {
@@ -249,7 +250,7 @@ export const Transactions = () => {
                   </div>
                   <div className="text-right">
                     <div className="font-semibold">
-                      {formatAmount(transaction.amount, transaction.transaction_type)}
+                      {formatTransactionAmount(transaction.amount, transaction.transaction_type)}
                     </div>
                     <Badge className={getStatusColor(transaction.status)}>
                       {transaction.status}

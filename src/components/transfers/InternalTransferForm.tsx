@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ArrowRightLeft, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { parseDecimalAmount, formatAmount } from "@/lib/utils";
 
 interface Account {
   id: string;
@@ -52,7 +53,7 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
       return;
     }
 
-    const amount = parseFloat(formData.amount);
+    const amount = parseDecimalAmount(formData.amount);
     if (amount <= 0) {
       toast({
         title: "Error",
@@ -135,7 +136,7 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                 <SelectContent>
                   {accounts.map((account) => (
                     <SelectItem key={account.id} value={account.id}>
-                      {account.account_type} - {account.account_number} (${account.balance.toFixed(2)})
+                      {account.account_type} - {account.account_number} (${formatAmount(account.balance)})
                     </SelectItem>
                   ))}
                 </SelectContent>
