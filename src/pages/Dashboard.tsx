@@ -423,29 +423,6 @@ const Dashboard = () => {
               ))}
             </div>
           </nav>
-
-          {/* Sidebar Footer */}
-          <div className="p-4 border-t">
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={handleLogout}
-              disabled={isLoggingOut}
-              className="w-full"
-            >
-              {isLoggingOut ? (
-                <div className="flex items-center space-x-2">
-                  <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                  <span>Logging out...</span>
-                </div>
-              ) : (
-                <>
-                  <LogOut className="h-4 w-4 mr-2" />
-                  Logout
-                </>
-              )}
-            </Button>
-          </div>
         </div>
       </div>
 
@@ -481,10 +458,6 @@ const Dashboard = () => {
                   <Shield className="w-3 h-3 mr-1" />
                   Secure Session
                 </Badge>
-                <Button variant="outline" size="sm">
-                  <Bell className="h-4 w-4 mr-2" />
-                  Notifications
-                </Button>
                 <Button 
                   variant="outline" 
                   size="sm"
