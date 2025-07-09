@@ -10,6 +10,7 @@ import { Globe, Check, X, Eye, Clock, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { formatAmount } from "@/lib/utils";
 
 interface ForeignRemittance {
   id: string;
@@ -180,7 +181,7 @@ export const AdminForeignRemittances = () => {
             
             <div>
               <p className="text-sm text-muted-foreground">Amount</p>
-              <p className="font-bold text-lg">${remittance.amount.toFixed(2)}</p>
+              <p className="font-bold text-lg">${formatAmount(remittance.amount)}</p>
             </div>
             
             <div>
@@ -223,7 +224,7 @@ export const AdminForeignRemittances = () => {
                   
                   <div>
                     <h4 className="font-semibold mb-2">Transfer Details</h4>
-                    <p><strong>Amount:</strong> ${remittance.amount.toFixed(2)}</p>
+                    <p><strong>Amount:</strong> ${formatAmount(remittance.amount)}</p>
                     <p><strong>Priority:</strong> {getPriorityText(remittance.priority)}</p>
                     <p><strong>Purpose:</strong> {remittance.purpose_of_transfer}</p>
                   </div>

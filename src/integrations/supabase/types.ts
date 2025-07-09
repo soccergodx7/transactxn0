@@ -555,6 +555,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          account_locked: boolean | null
           address: string | null
           avatar_url: string | null
           created_at: string | null
@@ -567,6 +568,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          account_locked?: boolean | null
           address?: string | null
           avatar_url?: string | null
           created_at?: string | null
@@ -579,6 +581,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          account_locked?: boolean | null
           address?: string | null
           avatar_url?: string | null
           created_at?: string | null

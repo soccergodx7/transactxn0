@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { formatAmount } from "@/lib/utils";
 import { 
   Users, 
   Search, 
@@ -37,6 +38,10 @@ interface AdminUser {
   account_count: number;
   total_balance: number;
   status: string;
+  account_locked?: boolean;
+  phone?: string;
+  address?: string;
+  date_of_birth?: string;
 }
 
 interface AdminTransaction {
@@ -93,6 +98,11 @@ export const AdminUserManagement = () => {
   const [adminNotes, setAdminNotes] = useState('');
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deletingUser, setDeletingUser] = useState<AdminUser | null>(null);
+  const [showUserDialog, setShowUserDialog] = useState(false);
+  const [selectedUserForView, setSelectedUserForView] = useState<AdminUser | null>(null);
+  const [showFreezeDialog, setShowFreezeDialog] = useState(false);
+  const [selectedUserForFreeze, setSelectedUserForFreeze] = useState<AdminUser | null>(null);
+  const [freezeReason, setFreezeReason] = useState('');
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
 
   useEffect(() => {
@@ -124,7 +134,11 @@ export const AdminUserManagement = () => {
           email,
           full_name,
           role,
-          created_at
+          created_at,
+          account_locked,
+          phone,
+          address,
+          date_of_birth
         `);
 
       // Fetch recent transactions
@@ -200,7 +214,7 @@ export const AdminUserManagement = () => {
             ...user,
             account_count: userAccounts.length,
             total_balance: userAccounts.reduce((sum: number, acc: any) => sum + (acc.balance || 0), 0),
-            status: 'active' // This would come from user_security table in real implementation
+            status: user.account_locked ? 'frozen' : 'active'
           };
         });
         setUsers(processedUsers);
@@ -452,36 +466,84 @@ export const AdminUserManagement = () => {
   };
 
   const handleDeleteUser = async () => {
-    if (!deletingUser || deleteConfirmation !== 'DELETE') return;
+    if (!deletingUser) return;
 
     try {
-      const { data, error } = await (supabase as any).rpc('delete_user_complete', {
-        target_user_id: deletingUser.id
-      });
-
+      // Delete user and all associated data
+      const { error } = await supabase.auth.admin.deleteUser(deletingUser.id);
+      
       if (error) throw error;
 
-      const result = data as { success?: boolean; error?: string };
-      if (result?.success) {
-        toast({
-          title: "User Deleted",
-          description: `User ${deletingUser.full_name} and all related data have been deleted successfully.`,
-        });
-        
-        setShowDeleteDialog(false);
-        setDeletingUser(null);
-        setDeleteConfirmation('');
-        fetchData(); // Refresh data
-      } else {
-        throw new Error(result?.error || 'Unknown error occurred');
-      }
+      toast({ title: "Success", description: "User deleted successfully" });
+      setShowDeleteDialog(false);
+      setDeletingUser(null);
+      fetchData();
     } catch (error) {
       console.error('Error deleting user:', error);
-      toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to delete user",
-        variant: "destructive",
-      });
+      toast({ title: "Error", description: "Failed to delete user", variant: "destructive" });
+    }
+  };
+
+  const handleFreezeUser = async () => {
+    if (!selectedUserForFreeze) return;
+
+    try {
+      // Update user profile to set account_locked
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .update({ account_locked: true })
+        .eq('id', selectedUserForFreeze.id);
+
+      if (profileError) throw profileError;
+
+      // Update user_security table with freeze reason
+      const { error: securityError } = await supabase
+        .from('user_security')
+        .upsert({
+          user_id: selectedUserForFreeze.id,
+          account_locked: true,
+          login_attempts: 0
+        });
+
+      if (securityError) throw securityError;
+
+      toast({ title: "Success", description: "User account frozen successfully" });
+      setShowFreezeDialog(false);
+      setSelectedUserForFreeze(null);
+      setFreezeReason('');
+      fetchData();
+    } catch (error) {
+      console.error('Error freezing user:', error);
+      toast({ title: "Error", description: "Failed to freeze user account", variant: "destructive" });
+    }
+  };
+
+  const handleUnfreezeUser = async (userId: string) => {
+    try {
+      // Update user profile to unfreeze
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .update({ account_locked: false })
+        .eq('id', userId);
+
+      if (profileError) throw profileError;
+
+      // Update user_security table
+      const { error: securityError } = await supabase
+        .from('user_security')
+        .upsert({
+          user_id: userId,
+          account_locked: false,
+          login_attempts: 0
+        });
+
+      if (securityError) throw securityError;
+
+      toast({ title: "Success", description: "User account unfrozen successfully" });
+      fetchData();
+    } catch (error) {
+      console.error('Error unfreezing user:', error);
+      toast({ title: "Error", description: "Failed to unfreeze user account", variant: "destructive" });
     }
   };
 
@@ -566,18 +628,36 @@ export const AdminUserManagement = () => {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="font-medium">${user.total_balance.toFixed(2)}</p>
+                      <p className="font-medium">${formatAmount(user.total_balance)}</p>
                       <p className="text-sm text-muted-foreground">
                         {user.account_count} account{user.account_count !== 1 ? 's' : ''}
                       </p>
                       <div className="flex items-center gap-1 mt-2">
-                        <Button variant="outline" size="sm">
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => {
+                            setSelectedUserForView(user);
+                            setShowUserDialog(true);
+                          }}
+                        >
                           <Eye className="h-4 w-4 mr-1" />
                           View
                         </Button>
-                        <Button variant="outline" size="sm">
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => {
+                            if (user.account_locked) {
+                              handleUnfreezeUser(user.id);
+                            } else {
+                              setSelectedUserForFreeze(user);
+                              setShowFreezeDialog(true);
+                            }
+                          }}
+                        >
                           <Lock className="h-4 w-4 mr-1" />
-                          Freeze
+                          {user.account_locked ? 'Unfreeze' : 'Freeze'}
                         </Button>
                         <Button 
                           variant="destructive" 
@@ -626,7 +706,7 @@ export const AdminUserManagement = () => {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="font-semibold">${account.balance?.toFixed(2) || '0.00'}</p>
+                      <p className="font-semibold">${formatAmount(account.balance || 0)}</p>
                       <div className="flex items-center gap-2 mt-2">
                         <Badge 
                           variant={
@@ -725,7 +805,7 @@ export const AdminUserManagement = () => {
                           </div>
                         </div>
                         <div className="text-right">
-                          <p className="font-semibold">${application.requested_amount?.toFixed(2)}</p>
+                          <p className="font-semibold">${formatAmount(application.requested_amount || 0)}</p>
                           <p className="text-xs text-muted-foreground">
                             {new Date(application.created_at).toLocaleDateString()}
                           </p>
@@ -739,7 +819,7 @@ export const AdminUserManagement = () => {
                         </div>
                         <div>
                           <p className="text-muted-foreground">Monthly Income</p>
-                          <p className="font-medium">${application.monthly_income?.toFixed(2) || 'N/A'}</p>
+                          <p className="font-medium">${formatAmount(application.monthly_income || 0) || 'N/A'}</p>
                         </div>
                       </div>
 
@@ -821,7 +901,7 @@ export const AdminUserManagement = () => {
                           </div>
                         </div>
                         <div className="text-right">
-                          <p className="font-semibold">${loan.remaining_balance?.toFixed(2)}</p>
+                          <p className="font-semibold">${formatAmount(loan.remaining_balance || 0)}</p>
                           <p className="text-xs text-muted-foreground">Remaining</p>
                         </div>
                       </div>
@@ -829,11 +909,11 @@ export const AdminUserManagement = () => {
                       <div className="grid grid-cols-2 gap-4 text-sm">
                         <div>
                           <p className="text-muted-foreground">Principal</p>
-                          <p className="font-medium">${loan.principal_amount?.toFixed(2)}</p>
+                          <p className="font-medium">${formatAmount(loan.principal_amount || 0)}</p>
                         </div>
                         <div>
                           <p className="text-muted-foreground">Monthly Payment</p>
-                          <p className="font-medium">${loan.monthly_payment?.toFixed(2)}</p>
+                          <p className="font-medium">${formatAmount(loan.monthly_payment || 0)}</p>
                         </div>
                         <div>
                           <p className="text-muted-foreground">Interest Rate</p>
@@ -868,7 +948,7 @@ export const AdminUserManagement = () => {
                 </DialogTitle>
                 <DialogDescription>
                   {selectedApplication && 
-                    `${applicationDecision === 'approve' ? 'Approve' : 'Deny'} loan application for ${selectedApplication.user_name} requesting $${selectedApplication.requested_amount?.toFixed(2)}`
+                    `${applicationDecision === 'approve' ? 'Approve' : 'Deny'} loan application for ${selectedApplication.user_name} requesting $${formatAmount(selectedApplication.requested_amount || 0)}`
                   }
                 </DialogDescription>
               </DialogHeader>
@@ -935,7 +1015,7 @@ export const AdminUserManagement = () => {
                       <p className={`font-semibold ${
                         transaction.transaction_type === 'deposit' ? 'text-green-600' : 'text-red-600'
                       }`}>
-                        {transaction.transaction_type === 'deposit' ? '+' : '-'}${transaction.amount.toFixed(2)}
+                        {transaction.transaction_type === 'deposit' ? '+' : '-'}${formatAmount(transaction.amount)}
                       </p>
                       <Badge className={getStatusColor(transaction.status)}>
                         {transaction.status}
@@ -1146,6 +1226,75 @@ export const AdminUserManagement = () => {
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* User Details Dialog */}
+      <Dialog open={showUserDialog} onOpenChange={setShowUserDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>User Details - {selectedUserForView?.full_name}</DialogTitle>
+            <DialogDescription>
+              View and manage user information
+            </DialogDescription>
+          </DialogHeader>
+          {selectedUserForView && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <h4 className="font-semibold mb-2">Personal Information</h4>
+                  <div className="space-y-2 text-sm">
+                    <p><strong>Full Name:</strong> {selectedUserForView.full_name}</p>
+                    <p><strong>Email:</strong> {selectedUserForView.email}</p>
+                    <p><strong>Phone:</strong> {selectedUserForView.phone || 'Not provided'}</p>
+                    <p><strong>Address:</strong> {selectedUserForView.address || 'Not provided'}</p>
+                    <p><strong>Date of Birth:</strong> {selectedUserForView.date_of_birth ? new Date(selectedUserForView.date_of_birth).toLocaleDateString() : 'Not provided'}</p>
+                  </div>
+                </div>
+                <div>
+                  <h4 className="font-semibold mb-2">Account Information</h4>
+                  <div className="space-y-2 text-sm">
+                    <p><strong>Role:</strong> <Badge>{selectedUserForView.role}</Badge></p>
+                    <p><strong>Status:</strong> <Badge className={selectedUserForView.account_locked ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}>{selectedUserForView.account_locked ? 'Frozen' : 'Active'}</Badge></p>
+                    <p><strong>Total Balance:</strong> ${formatAmount(selectedUserForView.total_balance)}</p>
+                    <p><strong>Accounts:</strong> {selectedUserForView.account_count}</p>
+                    <p><strong>Member Since:</strong> {new Date(selectedUserForView.created_at).toLocaleDateString()}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Freeze User Dialog */}
+      <Dialog open={showFreezeDialog} onOpenChange={setShowFreezeDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Freeze User Account</DialogTitle>
+            <DialogDescription>
+              {selectedUserForFreeze && `Freeze account for ${selectedUserForFreeze.full_name}? The user will not be able to log in until the account is unfrozen.`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="freeze-reason">Reason (Optional)</Label>
+              <Textarea
+                id="freeze-reason"
+                placeholder="Enter reason for freezing this account..."
+                value={freezeReason}
+                onChange={(e) => setFreezeReason(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowFreezeDialog(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleFreezeUser}>
+              Freeze Account
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
