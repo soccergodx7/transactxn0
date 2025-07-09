@@ -1,0 +1,422 @@
+import { useState } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { Settings, User, Lock, UserPlus, Mail, Key } from "lucide-react";
+
+export const AdminSettingsPage = () => {
+  const { toast } = useToast();
+  const { user, profile } = useAuth();
+  const [loading, setLoading] = useState(false);
+  
+  // Change Email/Password states
+  const [showChangeEmailDialog, setShowChangeEmailDialog] = useState(false);
+  const [showChangePasswordDialog, setShowChangePasswordDialog] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  
+  // Add Admin states
+  const [showAddAdminDialog, setShowAddAdminDialog] = useState(false);
+  const [adminForm, setAdminForm] = useState({
+    email: "",
+    fullName: "",
+    password: "",
+    confirmPassword: ""
+  });
+
+  const handleChangeEmail = async () => {
+    if (!newEmail.trim()) {
+      toast({
+        title: "Error",
+        description: "Please enter a valid email address.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({
+        email: newEmail
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Email Update Initiated",
+        description: "Please check your new email address for confirmation.",
+      });
+
+      setShowChangeEmailDialog(false);
+      setNewEmail("");
+    } catch (error) {
+      console.error('Error updating email:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update email. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (newPassword !== confirmPassword) {
+      toast({
+        title: "Error",
+        description: "New passwords do not match.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      toast({
+        title: "Error",
+        description: "Password must be at least 6 characters long.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Password Updated",
+        description: "Your password has been updated successfully.",
+      });
+
+      setShowChangePasswordDialog(false);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (error) {
+      console.error('Error updating password:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update password. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAddAdmin = async () => {
+    if (adminForm.password !== adminForm.confirmPassword) {
+      toast({
+        title: "Error",
+        description: "Passwords do not match.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!adminForm.email || !adminForm.fullName || !adminForm.password) {
+      toast({
+        title: "Error",
+        description: "Please fill in all required fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // Create new admin user
+      const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+        email: adminForm.email,
+        password: adminForm.password,
+        email_confirm: true,
+        user_metadata: {
+          full_name: adminForm.fullName
+        }
+      });
+
+      if (authError) throw authError;
+
+      // Update profile with admin role
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .update({ 
+          role: 'admin',
+          full_name: adminForm.fullName 
+        })
+        .eq('id', authData.user.id);
+
+      if (profileError) throw profileError;
+
+      toast({
+        title: "Admin Created",
+        description: `Admin user ${adminForm.fullName} created successfully.`,
+      });
+
+      setShowAddAdminDialog(false);
+      setAdminForm({
+        email: "",
+        fullName: "",
+        password: "",
+        confirmPassword: ""
+      });
+    } catch (error) {
+      console.error('Error creating admin:', error);
+      toast({
+        title: "Error",
+        description: "Failed to create admin user. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Settings className="h-5 w-5" />
+            Administrator Settings
+          </CardTitle>
+          <CardDescription>
+            Manage administrative account settings and create new admin users
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Tabs defaultValue="account" className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="account">My Account</TabsTrigger>
+              <TabsTrigger value="admins">Admin Management</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="account" className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <Mail className="h-4 w-4" />
+                      Email Settings
+                    </CardTitle>
+                    <CardDescription>
+                      Current email: {profile?.email}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Dialog open={showChangeEmailDialog} onOpenChange={setShowChangeEmailDialog}>
+                      <DialogTrigger asChild>
+                        <Button variant="outline" className="w-full">
+                          Change Email
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Change Email Address</DialogTitle>
+                          <DialogDescription>
+                            Enter your new email address. You'll need to confirm it.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4">
+                          <div>
+                            <Label htmlFor="newEmail">New Email Address</Label>
+                            <Input
+                              id="newEmail"
+                              type="email"
+                              value={newEmail}
+                              onChange={(e) => setNewEmail(e.target.value)}
+                              placeholder="Enter new email address"
+                            />
+                          </div>
+                        </div>
+                        <DialogFooter>
+                          <Button 
+                            variant="outline" 
+                            onClick={() => setShowChangeEmailDialog(false)}
+                          >
+                            Cancel
+                          </Button>
+                          <Button 
+                            onClick={handleChangeEmail}
+                            disabled={loading || !newEmail.trim()}
+                          >
+                            {loading ? "Updating..." : "Update Email"}
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <Key className="h-4 w-4" />
+                      Password Settings
+                    </CardTitle>
+                    <CardDescription>
+                      Change your account password
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Dialog open={showChangePasswordDialog} onOpenChange={setShowChangePasswordDialog}>
+                      <DialogTrigger asChild>
+                        <Button variant="outline" className="w-full">
+                          Change Password
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Change Password</DialogTitle>
+                          <DialogDescription>
+                            Enter your new password. Make sure it's secure.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4">
+                          <div>
+                            <Label htmlFor="newPassword">New Password</Label>
+                            <Input
+                              id="newPassword"
+                              type="password"
+                              value={newPassword}
+                              onChange={(e) => setNewPassword(e.target.value)}
+                              placeholder="Enter new password"
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                            <Input
+                              id="confirmPassword"
+                              type="password"
+                              value={confirmPassword}
+                              onChange={(e) => setConfirmPassword(e.target.value)}
+                              placeholder="Confirm new password"
+                            />
+                          </div>
+                        </div>
+                        <DialogFooter>
+                          <Button 
+                            variant="outline" 
+                            onClick={() => setShowChangePasswordDialog(false)}
+                          >
+                            Cancel
+                          </Button>
+                          <Button 
+                            onClick={handleChangePassword}
+                            disabled={loading || !newPassword || !confirmPassword}
+                          >
+                            {loading ? "Updating..." : "Update Password"}
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
+                  </CardContent>
+                </Card>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="admins" className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <UserPlus className="h-5 w-5" />
+                    Add New Administrator
+                  </CardTitle>
+                  <CardDescription>
+                    Create a new administrator account with full system access
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Dialog open={showAddAdminDialog} onOpenChange={setShowAddAdminDialog}>
+                    <DialogTrigger asChild>
+                      <Button className="w-full">
+                        <UserPlus className="h-4 w-4 mr-2" />
+                        Add New Admin
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Create New Administrator</DialogTitle>
+                        <DialogDescription>
+                          Fill in the details for the new administrator account.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4">
+                        <div>
+                          <Label htmlFor="adminEmail">Email Address</Label>
+                          <Input
+                            id="adminEmail"
+                            type="email"
+                            value={adminForm.email}
+                            onChange={(e) => setAdminForm(prev => ({ ...prev, email: e.target.value }))}
+                            placeholder="admin@example.com"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="adminFullName">Full Name</Label>
+                          <Input
+                            id="adminFullName"
+                            value={adminForm.fullName}
+                            onChange={(e) => setAdminForm(prev => ({ ...prev, fullName: e.target.value }))}
+                            placeholder="John Doe"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="adminPassword">Password</Label>
+                          <Input
+                            id="adminPassword"
+                            type="password"
+                            value={adminForm.password}
+                            onChange={(e) => setAdminForm(prev => ({ ...prev, password: e.target.value }))}
+                            placeholder="Enter password"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="adminConfirmPassword">Confirm Password</Label>
+                          <Input
+                            id="adminConfirmPassword"
+                            type="password"
+                            value={adminForm.confirmPassword}
+                            onChange={(e) => setAdminForm(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                            placeholder="Confirm password"
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button 
+                          variant="outline" 
+                          onClick={() => setShowAddAdminDialog(false)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button 
+                          onClick={handleAddAdmin}
+                          disabled={loading || !adminForm.email || !adminForm.fullName || !adminForm.password}
+                        >
+                          {loading ? "Creating..." : "Create Admin"}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};

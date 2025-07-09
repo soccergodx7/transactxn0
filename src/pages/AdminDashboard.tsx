@@ -8,6 +8,7 @@ import { AdminWelcome } from "@/components/admin/AdminWelcome";
 import { AdminNavigation } from "@/components/admin/AdminNavigation";
 import { AdminOverview } from "@/components/admin/AdminOverview";
 import { AdminSettings } from "@/components/admin/AdminSettings";
+import { AdminSettingsPage } from "@/components/admin/AdminSettingsPage";
 import { AdminFooter } from "@/components/admin/AdminFooter";
 import { AdminUserManagement } from "@/components/admin/AdminUserManagement";
 import { AdminTransactions } from "@/components/admin/AdminTransactions";
@@ -90,6 +91,8 @@ const AdminDashboard = () => {
       case "security":
         return <AdminSecurityCenter />;
       case "settings":
+        return <AdminSettingsPage />;
+      case "system-settings":
         return (
           <AdminSettings
             showOtpForm={showOtpForm}
@@ -133,7 +136,8 @@ const AdminDashboard = () => {
               role: profile?.role || 'admin'
             }} 
             onLogout={handleLogout} 
-            isLoggingOut={isLoggingOut} 
+            isLoggingOut={isLoggingOut}
+            onSettingsClick={() => setActiveSection('settings')}
           />
 
           <AdminNavigation 
