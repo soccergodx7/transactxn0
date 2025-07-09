@@ -108,6 +108,7 @@ export const AdminUserManagement = () => {
     middleName: '',
     lastName: '',
     email: '',
+    password: '',
     phone: '',
     dateOfBirth: '',
     streetAddress: '',
@@ -123,7 +124,8 @@ export const AdminUserManagement = () => {
     nextOfKin: {
       fullName: '',
       phoneNumber: '',
-      email: ''
+      email: '',
+      relationship: ''
     }
   });
   const [newAccountForm, setNewAccountForm] = useState({
@@ -531,13 +533,13 @@ export const AdminUserManagement = () => {
     try {
       const fullName = `${newUserForm.firstName} ${newUserForm.middleName ? newUserForm.middleName + ' ' : ''}${newUserForm.lastName}`.trim();
       
-      // Generate a temporary password
-      const tempPassword = Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-8);
+      // Use the provided password or generate a temporary one
+      const password = newUserForm.password || Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-8);
       
       // Create auth user
       const { data: authData, error: authError } = await supabase.auth.admin.createUser({
         email: newUserForm.email,
-        password: tempPassword,
+        password: password,
         email_confirm: true,
         user_metadata: {
           full_name: fullName
@@ -597,7 +599,7 @@ export const AdminUserManagement = () => {
             full_name: newUserForm.nextOfKin.fullName,
             phone_number: newUserForm.nextOfKin.phoneNumber,
             email: newUserForm.nextOfKin.email,
-            relationship: 'Emergency Contact'
+            relationship: newUserForm.nextOfKin.relationship || 'Emergency Contact'
           }]);
 
         if (nextOfKinError) throw nextOfKinError;
@@ -605,7 +607,7 @@ export const AdminUserManagement = () => {
 
       toast({
         title: "User Created",
-        description: `User ${fullName} created successfully with temporary password: ${tempPassword}`,
+        description: `User ${fullName} created successfully${newUserForm.password ? '' : ` with temporary password: ${password}`}`,
       });
 
       setShowCreateUserDialog(false);
@@ -614,6 +616,7 @@ export const AdminUserManagement = () => {
         middleName: '',
         lastName: '',
         email: '',
+        password: '',
         phone: '',
         dateOfBirth: '',
         streetAddress: '',
@@ -629,7 +632,8 @@ export const AdminUserManagement = () => {
         nextOfKin: {
           fullName: '',
           phoneNumber: '',
-          email: ''
+          email: '',
+          relationship: ''
         }
       });
       fetchData();
@@ -1893,6 +1897,30 @@ export const AdminUserManagement = () => {
                     placeholder="jane.doe@example.com"
                   />
                 </div>
+              </div>
+              <div>
+                <Label htmlFor="nokRelationship">Relationship</Label>
+                <Input
+                  id="nokRelationship"
+                  value={newUserForm.nextOfKin.relationship}
+                  onChange={(e) => setNewUserForm(prev => ({ 
+                    ...prev, 
+                    nextOfKin: { ...prev.nextOfKin, relationship: e.target.value }
+                  }))}
+                  placeholder="Mother, Father, Spouse, Sibling, etc."
+                />
+              </div>
+              <div>
+                <Label htmlFor="nokRelationship">Relationship</Label>
+                <Input
+                  id="nokRelationship"
+                  value={newUserForm.nextOfKin.relationship}
+                  onChange={(e) => setNewUserForm(prev => ({ 
+                    ...prev, 
+                    nextOfKin: { ...prev.nextOfKin, relationship: e.target.value }
+                  }))}
+                  placeholder="Mother, Father, Spouse, Sibling, etc."
+                />
               </div>
             </div>
           </div>
