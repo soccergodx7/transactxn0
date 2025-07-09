@@ -1,9 +1,7 @@
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle } from "lucide-react";
-
 export const AdminFooter = () => {
-  return (
-    <>
+  return <>
       {/* Security Notice */}
       <div className="mt-8 sm:mt-12">
         <Alert className="border-yellow-200 bg-yellow-50">
@@ -17,11 +15,7 @@ export const AdminFooter = () => {
 
       {/* Footer Info */}
       <div className="mt-6 sm:mt-8 text-center">
-        <p className="text-xs sm:text-sm text-muted-foreground px-2">
-          StarBank Administrative Console v2.1.0 - This is a demonstration admin panel for the school project. 
-          All data shown is mock/sample data for educational purposes.
-        </p>
+        <p className="text-xs sm:text-sm text-muted-foreground px-2">StarBank Administrative Console v2.1.0</p>
       </div>
-    </>
-  );
+    </>;
 };
