@@ -71,11 +71,11 @@ const Dashboard = () => {
           .from('loan_payments')
           .select(`
             *,
-            loans!inner(user_id)
+            loans!inner(*)
           `)
           .eq('loans.user_id', user.id)
           .gte('due_date', new Date().toISOString())
-          .eq('status', 'pending')
+          .neq('status', 'completed')
           .order('due_date', { ascending: true })
           .limit(3)
       ]);
@@ -90,15 +90,18 @@ const Dashboard = () => {
       }
       if (loanPaymentsResult.error) {
         console.error('Loan payments error:', loanPaymentsResult.error);
-        throw loanPaymentsResult.error;
+        // Don't throw error for loan payments to avoid breaking dashboard
       }
 
       console.log('Fetched accounts:', accountsResult.data);
       console.log('Fetched transactions:', transactionsResult.data);
+      console.log('Fetched loan payments:', loanPaymentsResult.data);
 
       setAccounts(accountsResult.data || []);
       setTransactions(transactionsResult.data || []);
       setPendingLoanPayments(loanPaymentsResult.data || []);
+      
+      console.log('Set pending loan payments:', loanPaymentsResult.data || []);
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
     } finally {
@@ -300,48 +303,6 @@ const Dashboard = () => {
                 </CardContent>
                 </Card>
 
-                {/* Pending Loan Payments */}
-                {pendingLoanPayments.length > 0 && (
-                  <Card className="shadow-banking">
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2 text-primary">
-                        <Calendar className="h-5 w-5" />
-                        Upcoming Loan Payments
-                      </CardTitle>
-                      <CardDescription>Payments due soon</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-3">
-                        {pendingLoanPayments.map((payment) => (
-                          <div key={payment.id} className="flex items-center justify-between p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                            <div>
-                              <p className="font-medium text-sm">Payment Due</p>
-                              <p className="text-xs text-muted-foreground">
-                                {new Date(payment.due_date).toLocaleDateString()}
-                              </p>
-                            </div>
-                            <div className="text-right">
-                              <p className="font-semibold text-sm">
-                                ${payment.payment_amount?.toFixed(2)}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                Principal: ${payment.principal_amount?.toFixed(2)}
-                              </p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <Button 
-                        variant="outline" 
-                        className="w-full mt-4" 
-                        onClick={() => setActiveSection('loans')}
-                      >
-                        View All Loans
-                      </Button>
-                    </CardContent>
-                  </Card>
-                )}
-
                 {/* Quick Actions */}
               <Card className="shadow-banking">
                 <CardHeader>
@@ -381,6 +342,48 @@ const Dashboard = () => {
                 </CardContent>
               </Card>
             </div>
+
+            {/* Pending Loan Payments - Show below main grid if any payments exist */}
+            {pendingLoanPayments.length > 0 && (
+              <Card className="shadow-banking">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-primary">
+                    <Calendar className="h-5 w-5" />
+                    Upcoming Loan Payments
+                  </CardTitle>
+                  <CardDescription>Payments due soon</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {pendingLoanPayments.map((payment) => (
+                      <div key={payment.id} className="flex items-center justify-between p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                        <div>
+                          <p className="font-medium text-sm">Payment Due</p>
+                          <p className="text-xs text-muted-foreground">
+                            {new Date(payment.due_date).toLocaleDateString()}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-semibold text-sm">
+                            ${payment.payment_amount?.toFixed(2)}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Principal: ${payment.principal_amount?.toFixed(2)}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <Button 
+                    variant="outline" 
+                    className="w-full mt-4" 
+                    onClick={() => setActiveSection('loans')}
+                  >
+                    View All Loans
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
           </div>;
     }
   };
