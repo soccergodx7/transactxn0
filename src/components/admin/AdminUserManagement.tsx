@@ -21,7 +21,8 @@ import {
   DollarSign,
   MessageSquare,
   FileText,
-  Globe
+  Globe,
+  Trash2
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -90,6 +91,9 @@ export const AdminUserManagement = () => {
   const [showApplicationDialog, setShowApplicationDialog] = useState(false);
   const [applicationDecision, setApplicationDecision] = useState<'approve' | 'deny' | null>(null);
   const [adminNotes, setAdminNotes] = useState('');
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [deletingUser, setDeletingUser] = useState<AdminUser | null>(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -447,6 +451,40 @@ export const AdminUserManagement = () => {
            (Math.pow(1 + monthlyRate, termMonths) - 1);
   };
 
+  const handleDeleteUser = async () => {
+    if (!deletingUser || deleteConfirmation !== 'DELETE') return;
+
+    try {
+      const { data, error } = await (supabase as any).rpc('delete_user_complete', {
+        target_user_id: deletingUser.id
+      });
+
+      if (error) throw error;
+
+      const result = data as { success?: boolean; error?: string };
+      if (result?.success) {
+        toast({
+          title: "User Deleted",
+          description: `User ${deletingUser.full_name} and all related data have been deleted successfully.`,
+        });
+        
+        setShowDeleteDialog(false);
+        setDeletingUser(null);
+        setDeleteConfirmation('');
+        fetchData(); // Refresh data
+      } else {
+        throw new Error(result?.error || 'Unknown error occurred');
+      }
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to delete user",
+        variant: "destructive",
+      });
+    }
+  };
+
   const filteredUsers = users.filter(user =>
     user.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     user.email.toLowerCase().includes(searchTerm.toLowerCase())
@@ -540,6 +578,17 @@ export const AdminUserManagement = () => {
                         <Button variant="outline" size="sm">
                           <Lock className="h-4 w-4 mr-1" />
                           Freeze
+                        </Button>
+                        <Button 
+                          variant="destructive" 
+                          size="sm"
+                          onClick={() => {
+                            setDeletingUser(user);
+                            setShowDeleteDialog(true);
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4 mr-1" />
+                          Delete
                         </Button>
                       </div>
                     </div>
@@ -1045,6 +1094,60 @@ export const AdminUserManagement = () => {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* User Deletion Dialog */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-red-600">Delete User Account</DialogTitle>
+            <DialogDescription>
+              This action will permanently delete {deletingUser?.full_name}'s account and ALL associated data including:
+              <ul className="mt-2 list-disc list-inside text-sm space-y-1">
+                <li>All bank accounts and transactions</li>
+                <li>Loan applications and active loans</li>
+                <li>KYC documents and support tickets</li>
+                <li>Transfer history and payment records</li>
+                <li>All other user-related data</li>
+              </ul>
+              <p className="mt-3 font-semibold text-red-600">This action cannot be undone!</p>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="delete-confirmation">
+                Type "DELETE" to confirm deletion of {deletingUser?.full_name}
+              </Label>
+              <Input
+                id="delete-confirmation"
+                value={deleteConfirmation}
+                onChange={(e) => setDeleteConfirmation(e.target.value)}
+                placeholder="Type DELETE to confirm"
+                className="mt-1"
+              />
+            </div>
+            <div className="flex justify-end space-x-2">
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setShowDeleteDialog(false);
+                  setDeletingUser(null);
+                  setDeleteConfirmation('');
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={handleDeleteUser}
+                disabled={deleteConfirmation !== 'DELETE'}
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Delete User Permanently
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

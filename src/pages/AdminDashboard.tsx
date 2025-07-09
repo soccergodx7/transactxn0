@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { useInactivityTimer } from "@/hooks/useInactivityTimer";
 import Footer from "@/components/Footer";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminWelcome } from "@/components/admin/AdminWelcome";
@@ -19,6 +20,16 @@ const AdminDashboard = () => {
   const [confirmOtp, setConfirmOtp] = useState("");
   const [otpMessage, setOtpMessage] = useState("");
   const navigate = useNavigate();
+
+  // Auto-logout functionality
+  useInactivityTimer({
+    timeout: 5 * 60 * 1000, // 5 minutes
+    onTimeout: () => {
+      handleLogout();
+      navigate("/admin-auth");
+    },
+    enabled: !!user
+  });
 
   useEffect(() => {
     // Redirect if not logged in as admin

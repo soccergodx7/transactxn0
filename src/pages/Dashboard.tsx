@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Vault, CreditCard, TrendingUp, Shield, LogOut, User, Bell, Settings, DollarSign, FileText, ArrowLeftRight, BarChart3, Menu, X, CheckCircle, AlertCircle, Eye, EyeOff, Lock } from "lucide-react";
+import { Vault, CreditCard, TrendingUp, Shield, LogOut, User, Bell, Settings, DollarSign, FileText, ArrowLeftRight, BarChart3, Menu, X, CheckCircle, AlertCircle, Eye, EyeOff, Lock, Calendar } from "lucide-react";
+import { useInactivityTimer } from "@/hooks/useInactivityTimer";
 import { Transactions } from "@/pages/user/Transactions";
 import { Transfers } from "@/pages/user/Transfers";
 import { Profile } from "@/pages/user/Profile";
@@ -32,8 +33,19 @@ const Dashboard = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
+  const [pendingLoanPayments, setPendingLoanPayments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
+
+  // Auto-logout functionality
+  useInactivityTimer({
+    timeout: 5 * 60 * 1000, // 5 minutes
+    onTimeout: () => {
+      handleLogout();
+      navigate("/auth");
+    },
+    enabled: !!user
+  });
   useEffect(() => {
     // Redirect to auth if not logged in
     if (!user) {
@@ -47,14 +59,25 @@ const Dashboard = () => {
     try {
       if (!user?.id) return;
 
-      const [accountsResult, transactionsResult] = await Promise.all([
+      const [accountsResult, transactionsResult, loanPaymentsResult] = await Promise.all([
         supabase.from('accounts').select('*').eq('user_id', user.id),
         supabase
           .from('transactions')
           .select('*')
           .in('account_id', (await supabase.from('accounts').select('id').eq('user_id', user.id)).data?.map(acc => acc.id) || [])
           .order('created_at', { ascending: false })
-          .limit(5)
+          .limit(5),
+        supabase
+          .from('loan_payments')
+          .select(`
+            *,
+            loans!inner(user_id)
+          `)
+          .eq('loans.user_id', user.id)
+          .gte('due_date', new Date().toISOString())
+          .eq('status', 'pending')
+          .order('due_date', { ascending: true })
+          .limit(3)
       ]);
 
       if (accountsResult.error) {
@@ -65,12 +88,17 @@ const Dashboard = () => {
         console.error('Transactions error:', transactionsResult.error);
         throw transactionsResult.error;
       }
+      if (loanPaymentsResult.error) {
+        console.error('Loan payments error:', loanPaymentsResult.error);
+        throw loanPaymentsResult.error;
+      }
 
       console.log('Fetched accounts:', accountsResult.data);
       console.log('Fetched transactions:', transactionsResult.data);
 
       setAccounts(accountsResult.data || []);
       setTransactions(transactionsResult.data || []);
+      setPendingLoanPayments(loanPaymentsResult.data || []);
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
     } finally {
@@ -270,9 +298,51 @@ const Dashboard = () => {
                     View All Transactions
                   </Button>
                 </CardContent>
-              </Card>
+                </Card>
 
-              {/* Quick Actions */}
+                {/* Pending Loan Payments */}
+                {pendingLoanPayments.length > 0 && (
+                  <Card className="shadow-banking">
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 text-primary">
+                        <Calendar className="h-5 w-5" />
+                        Upcoming Loan Payments
+                      </CardTitle>
+                      <CardDescription>Payments due soon</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3">
+                        {pendingLoanPayments.map((payment) => (
+                          <div key={payment.id} className="flex items-center justify-between p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                            <div>
+                              <p className="font-medium text-sm">Payment Due</p>
+                              <p className="text-xs text-muted-foreground">
+                                {new Date(payment.due_date).toLocaleDateString()}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="font-semibold text-sm">
+                                ${payment.payment_amount?.toFixed(2)}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                Principal: ${payment.principal_amount?.toFixed(2)}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <Button 
+                        variant="outline" 
+                        className="w-full mt-4" 
+                        onClick={() => setActiveSection('loans')}
+                      >
+                        View All Loans
+                      </Button>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Quick Actions */}
               <Card className="shadow-banking">
                 <CardHeader>
                   <CardTitle className="text-primary">Quick Actions</CardTitle>

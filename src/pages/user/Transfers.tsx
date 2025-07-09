@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { ForeignRemittance } from "@/components/transfers/ForeignRemittance";
+import { InternationalTransfer } from "@/components/transfers/InternationalTransfer";
 import { InternalTransferForm } from "@/components/transfers/InternalTransferForm";
 import { ExternalTransferForm } from "@/components/transfers/ExternalTransferForm";
 import { TransferHistory } from "@/components/transfers/TransferHistory";
@@ -75,7 +75,7 @@ export const Transfers = () => {
       <Tabs defaultValue="transfer" className="space-y-6">
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="transfer">Domestic Transfer</TabsTrigger>
-          <TabsTrigger value="foreign">Foreign Remittance</TabsTrigger>
+          <TabsTrigger value="foreign">International Transfer</TabsTrigger>
           <TabsTrigger value="history">Transfer History</TabsTrigger>
         </TabsList>
 
@@ -103,7 +103,7 @@ export const Transfers = () => {
         </TabsContent>
 
         <TabsContent value="foreign">
-          <ForeignRemittance />
+          <InternationalTransfer />
         </TabsContent>
 
         <TabsContent value="history">
