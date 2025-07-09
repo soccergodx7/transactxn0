@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Vault, Lock, CreditCard, AlertCircle, UserPlus } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Vault, Lock, CreditCard, AlertCircle, UserPlus, Ban } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { useAuth } from "@/hooks/useAuth";
@@ -26,6 +27,7 @@ const Auth = () => {
   });
   const [errors, setErrors] = useState<string[]>([]);
   const [successMessage, setSuccessMessage] = useState("");
+  const [showFrozenAccountDialog, setShowFrozenAccountDialog] = useState(false);
   useEffect(() => {
     // Redirect if already logged in
     if (user) {
@@ -65,7 +67,9 @@ const Auth = () => {
     try {
       const { error } = await signIn(formData.email, formData.password);
       if (error) {
-        if (error.message.includes('Invalid login credentials')) {
+        if (error.message === 'ACCOUNT_FROZEN') {
+          setShowFrozenAccountDialog(true);
+        } else if (error.message.includes('Invalid login credentials')) {
           setErrors(["Invalid email or password. Please try again."]);
         } else {
           setErrors([error.message]);
@@ -210,6 +214,43 @@ const Auth = () => {
       </section>
 
       <Footer />
+
+      {/* Frozen Account Dialog */}
+      <Dialog open={showFrozenAccountDialog} onOpenChange={setShowFrozenAccountDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full">
+              <Ban className="w-8 h-8 text-red-600" />
+            </div>
+            <DialogTitle className="text-center text-xl font-bold text-red-600">
+              Account Temporarily Frozen
+            </DialogTitle>
+            <DialogDescription className="text-center">
+              Your account has been temporarily frozen for security reasons. 
+              Please contact our support team for immediate assistance.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+              <h4 className="font-semibold text-red-800 mb-2">Contact Support</h4>
+              <div className="space-y-1 text-sm text-red-700">
+                <p>📞 Phone: 1-800-STARBANK</p>
+                <p>✉️ Email: support@starbank.com</p>
+                <p>🕒 Available 24/7 for urgent matters</p>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              onClick={() => setShowFrozenAccountDialog(false)} 
+              className="w-full"
+              variant="outline"
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>;
 };
 export default Auth;

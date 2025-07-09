@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { AdminForeignRemittances } from "@/components/admin/AdminForeignRemittances";
 
 interface AdminUser {
@@ -79,6 +80,7 @@ interface AdminSupportTicket {
 
 export const AdminUserManagement = () => {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [transactions, setTransactions] = useState<AdminTransaction[]>([]);
   const [kycDocuments, setKycDocuments] = useState<AdminKYCDocument[]>([]);
@@ -136,6 +138,12 @@ export const AdminUserManagement = () => {
   const [selectedUserForFreeze, setSelectedUserForFreeze] = useState<AdminUser | null>(null);
   const [freezeReason, setFreezeReason] = useState('');
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [selectedTicket, setSelectedTicket] = useState<any>(null);
+  const [ticketResponse, setTicketResponse] = useState("");
+  const [loanToApprove, setLoanToApprove] = useState<any>(null);
+  const [userAccounts, setUserAccounts] = useState<any[]>([]);
+  const [ticketMessages, setTicketMessages] = useState<any[]>([]);
+  const [newTicketMessage, setNewTicketMessage] = useState("");
 
   useEffect(() => {
     fetchData();
@@ -772,6 +780,197 @@ export const AdminUserManagement = () => {
     }
   };
 
+  const fetchUserAccounts = async (userId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('accounts')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('status', 'active');
+
+      if (error) throw error;
+      setUserAccounts(data || []);
+    } catch (error) {
+      console.error('Error fetching user accounts:', error);
+      setUserAccounts([]);
+    }
+  };
+
+  const fetchTicketMessages = async (ticketId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('support_ticket_messages')
+        .select(`
+          *,
+          profiles:sender_id (full_name)
+        `)
+        .eq('ticket_id', ticketId)
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+      setTicketMessages(data || []);
+    } catch (error) {
+      console.error('Error fetching ticket messages:', error);
+      setTicketMessages([]);
+    }
+  };
+
+  const handleSendTicketMessage = async () => {
+    if (!selectedTicket || !newTicketMessage.trim()) return;
+
+    try {
+      const { error } = await supabase
+        .from('support_ticket_messages')
+        .insert({
+          ticket_id: selectedTicket.id,
+          sender_id: user?.id,
+          message: newTicketMessage,
+          is_admin_message: true
+        });
+
+      if (error) throw error;
+
+      setNewTicketMessage("");
+      await fetchTicketMessages(selectedTicket.id);
+      
+      toast({
+        title: "Success",
+        description: "Message sent successfully.",
+      });
+    } catch (error) {
+      console.error('Error sending message:', error);
+      toast({
+        title: "Error",
+        description: "Failed to send message.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleApproveLoan = async () => {
+    if (!loanToApprove || !selectedAccount) {
+      toast({
+        title: "Error",
+        description: "Please select an account for loan disbursement.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      // First approve the loan application
+      const { error: loanError } = await supabase
+        .from('loan_applications')
+        .update({ 
+          status: 'approved',
+          reviewed_by: user?.id,
+          reviewed_at: new Date().toISOString(),
+          admin_notes: 'Loan approved by admin'
+        })
+        .eq('id', loanToApprove.id);
+
+      if (loanError) throw loanError;
+
+      // Get account details for balance update
+      const { data: accountData, error: accountFetchError } = await supabase
+        .from('accounts')
+        .select('balance')
+        .eq('id', selectedAccount)
+        .single();
+
+      if (accountFetchError) throw accountFetchError;
+
+      // Create the loan record
+      const { data: loanData, error: createLoanError } = await supabase
+        .from('loans')
+        .insert({
+          user_id: loanToApprove.user_id,
+          application_id: loanToApprove.id,
+          loan_type: loanToApprove.loan_type,
+          principal_amount: loanToApprove.requested_amount,
+          remaining_balance: loanToApprove.requested_amount,
+          interest_rate: 8.5, // Default rate
+          term_months: 12, // Default term
+          monthly_payment: loanToApprove.requested_amount / 12, // Simplified calculation
+          status: 'active',
+          disbursement_date: new Date().toISOString()
+        })
+        .select()
+        .single();
+
+      if (createLoanError) throw createLoanError;
+
+      // Update account balance
+      const { error: balanceError } = await supabase
+        .from('accounts')
+        .update({ 
+          balance: accountData.balance + loanToApprove.requested_amount 
+        })
+        .eq('id', selectedAccount);
+
+      if (balanceError) throw balanceError;
+
+      // Create transaction record
+      const { error: transactionError } = await supabase
+        .from('transactions')
+        .insert({
+          account_id: selectedAccount,
+          transaction_type: 'deposit',
+          amount: loanToApprove.requested_amount,
+          description: `Loan disbursement - ${loanToApprove.loan_type} loan`,
+          status: 'completed',
+          reference_number: `LOAN-${loanData.id.slice(0, 8)}`
+        });
+
+      if (transactionError) throw transactionError;
+
+      setLoanToApprove(null);
+      setSelectedAccount("");
+      setUserAccounts([]);
+      await fetchData();
+      
+      toast({
+        title: "Success",
+        description: "Loan approved and funds disbursed successfully.",
+      });
+    } catch (error) {
+      console.error('Error approving loan:', error);
+      toast({
+        title: "Error",
+        description: "Failed to approve loan application.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDeleteLoan = async (loanId: string) => {
+    if (!confirm("Are you sure you want to delete this loan? This will also delete all associated payment records.")) {
+      return;
+    }
+
+    try {
+      const { error } = await supabase
+        .from('loans')
+        .delete()
+        .eq('id', loanId);
+
+      if (error) throw error;
+
+      await fetchData();
+      toast({
+        title: "Success",
+        description: "Loan deleted successfully.",
+      });
+    } catch (error) {
+      console.error('Error deleting loan:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete loan.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const filteredUsers = users.filter(user =>
     user.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     user.email.toLowerCase().includes(searchTerm.toLowerCase())
@@ -1161,13 +1360,22 @@ export const AdminUserManagement = () => {
                         </div>
                       </div>
 
-                      {loan.maturity_date && (
-                        <div className="mt-3 pt-3 border-t">
+                      <div className="mt-3 pt-3 border-t flex items-center justify-between">
+                        {loan.maturity_date && (
                           <p className="text-xs text-muted-foreground">
                             Maturity Date: {new Date(loan.maturity_date).toLocaleDateString()}
                           </p>
-                        </div>
-                      )}
+                        )}
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => handleDeleteLoan(loan.id)}
+                          className="ml-auto"
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Delete Loan
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1880,6 +2088,154 @@ export const AdminUserManagement = () => {
               Freeze Account
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Loan Approval Dialog */}
+      <Dialog open={!!loanToApprove} onOpenChange={() => {
+        setLoanToApprove(null);
+        setSelectedAccount("");
+        setUserAccounts([]);
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Approve Loan</DialogTitle>
+            <DialogDescription>
+              Select an account to receive the loan disbursement
+            </DialogDescription>
+          </DialogHeader>
+          {loanToApprove && (
+            <div className="space-y-4">
+              <div className="bg-muted/50 p-4 rounded-lg">
+                <h4 className="font-semibold mb-2">Loan Details</h4>
+                <div className="space-y-1 text-sm">
+                  <p><strong>Amount:</strong> ${formatAmount(loanToApprove.requested_amount)}</p>
+                  <p><strong>Type:</strong> {loanToApprove.loan_type}</p>
+                  <p><strong>Purpose:</strong> {loanToApprove.loan_purpose}</p>
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="account-select">Disbursement Account</Label>
+                <Select 
+                  value={selectedAccount} 
+                  onValueChange={(value) => {
+                    setSelectedAccount(value);
+                    if (value && userAccounts.length === 0) {
+                      fetchUserAccounts(loanToApprove.user_id);
+                    }
+                  }}
+                  onOpenChange={(open) => {
+                    if (open && userAccounts.length === 0) {
+                      fetchUserAccounts(loanToApprove.user_id);
+                    }
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select account for disbursement" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {userAccounts.map((account) => (
+                      <SelectItem key={account.id} value={account.id}>
+                        {account.account_type} - {account.account_number} (${formatAmount(account.balance)})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setLoanToApprove(null)}>
+              Cancel
+            </Button>
+            <Button onClick={handleApproveLoan} disabled={!selectedAccount}>
+              Approve & Disburse
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Support Ticket Messages Dialog */}
+      <Dialog open={!!selectedTicket} onOpenChange={() => {
+        setSelectedTicket(null);
+        setTicketMessages([]);
+        setNewTicketMessage("");
+      }}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Support Ticket: {selectedTicket?.subject}</DialogTitle>
+            <DialogDescription>
+              Ticket conversation with {selectedTicket?.user_name}
+            </DialogDescription>
+          </DialogHeader>
+          {selectedTicket && (
+            <div className="space-y-4">
+              {/* Original ticket */}
+              <div className="border rounded-lg p-4 bg-muted/30">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-semibold text-sm">{selectedTicket.user_name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {new Date(selectedTicket.created_at).toLocaleString()}
+                  </span>
+                </div>
+                <p className="text-sm">{selectedTicket.message}</p>
+              </div>
+
+              {/* Messages */}
+              <div className="space-y-3 max-h-60 overflow-y-auto">
+                {ticketMessages.map((message) => (
+                  <div 
+                    key={message.id} 
+                    className={`border rounded-lg p-3 ${
+                      message.is_admin_message 
+                        ? 'bg-blue-50 border-blue-200 ml-8' 
+                        : 'bg-green-50 border-green-200 mr-8'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-semibold text-xs">
+                        {message.is_admin_message ? 'Support Team' : selectedTicket.user_name}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(message.created_at).toLocaleString()}
+                      </span>
+                    </div>
+                    <p className="text-sm">{message.message}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* New message form - only show if ticket is not closed */}
+              {selectedTicket.status !== 'closed' && (
+                <div className="space-y-2">
+                  <Label htmlFor="new-message">Reply to Customer</Label>
+                  <Textarea
+                    id="new-message"
+                    placeholder="Type your response..."
+                    value={newTicketMessage}
+                    onChange={(e) => setNewTicketMessage(e.target.value)}
+                    rows={3}
+                  />
+                  <div className="flex gap-2">
+                    <Button 
+                      onClick={handleSendTicketMessage}
+                      disabled={!newTicketMessage.trim()}
+                      size="sm"
+                    >
+                      Send Reply
+                    </Button>
+                    <Button 
+                      onClick={() => handleCloseTicket(selectedTicket.id)}
+                      variant="outline"
+                      size="sm"
+                    >
+                      Close Ticket
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

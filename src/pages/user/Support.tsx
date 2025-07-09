@@ -17,7 +17,8 @@ import {
   Phone,
   Mail,
   MessageSquare,
-  HelpCircle
+  HelpCircle,
+  Send
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -34,6 +35,14 @@ interface SupportTicket {
   admin_response?: string;
 }
 
+interface TicketMessage {
+  id: string;
+  message: string;
+  is_admin_message: boolean;
+  created_at: string;
+  profiles?: { full_name: string };
+}
+
 export const Support = () => {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -46,6 +55,9 @@ export const Support = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingTickets, setLoadingTickets] = useState(true);
+  const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
+  const [ticketMessages, setTicketMessages] = useState<TicketMessage[]>([]);
+  const [newReply, setNewReply] = useState("");
 
   // Fetch tickets on component mount
   useEffect(() => {
@@ -73,7 +85,6 @@ export const Support = () => {
             ticket.id === payload.new.id ? payload.new as SupportTicket : ticket
           ));
           
-          // Show toast if admin responded
           if (payload.old.admin_response === null && payload.new.admin_response) {
             toast({
               title: "Support Ticket Response",
@@ -108,6 +119,57 @@ export const Support = () => {
       });
     } finally {
       setLoadingTickets(false);
+    }
+  };
+
+  const fetchTicketMessages = async (ticketId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('support_ticket_messages')
+        .select(`
+          *,
+          profiles:sender_id (full_name)
+        `)
+        .eq('ticket_id', ticketId)
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+      setTicketMessages(data || []);
+    } catch (error) {
+      console.error('Error fetching ticket messages:', error);
+      setTicketMessages([]);
+    }
+  };
+
+  const handleReplyToTicket = async () => {
+    if (!selectedTicket || !newReply.trim()) return;
+
+    try {
+      const { error } = await supabase
+        .from('support_ticket_messages')
+        .insert({
+          ticket_id: selectedTicket.id,
+          sender_id: user?.id,
+          message: newReply,
+          is_admin_message: false
+        });
+
+      if (error) throw error;
+
+      setNewReply("");
+      await fetchTicketMessages(selectedTicket.id);
+      
+      toast({
+        title: "Success",
+        description: "Reply sent successfully.",
+      });
+    } catch (error) {
+      console.error('Error sending reply:', error);
+      toast({
+        title: "Error",
+        description: "Failed to send reply.",
+        variant: "destructive",
+      });
     }
   };
 
