@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,8 +11,12 @@ import { AdminOverview } from "@/components/admin/AdminOverview";
 import { AdminSettings } from "@/components/admin/AdminSettings";
 import { AdminSettingsPage } from "@/components/admin/AdminSettingsPage";
 import { AdminFooter } from "@/components/admin/AdminFooter";
-import { AdminUserManagement } from "@/components/admin/AdminUserManagement";
-import { LazyAdminSection } from "@/components/admin/LazyAdminSections";
+import { RefactoredAdminUserManagement } from "@/components/admin/users/RefactoredAdminUserManagement";
+import { AdminTransactions } from "@/components/admin/AdminTransactions";
+import { AdminReports } from "@/components/admin/AdminReports";
+import { AdminAuditLogs } from "@/components/admin/AdminAuditLogs";
+import { AdminDatabaseStats } from "@/components/admin/AdminDatabaseStats";
+import { AdminSecurityCenter } from "@/components/admin/AdminSecurityCenter";
 
 const AdminDashboard = () => {
   const { user, profile, signOut } = useAuth();
@@ -75,13 +80,17 @@ const AdminDashboard = () => {
   const renderSectionContent = () => {
     switch (activeSection) {
       case "users":
-        return <AdminUserManagement />;
+        return <RefactoredAdminUserManagement />;
       case "transactions":
+        return <AdminTransactions />;
       case "reports":
+        return <AdminReports />;
       case "audit":
+        return <AdminAuditLogs />;
       case "database":
+        return <AdminDatabaseStats />;
       case "security":
-        return <LazyAdminSection section={activeSection} />;
+        return <AdminSecurityCenter />;
       case "settings":
         return <AdminSettingsPage />;
       case "system-settings":
