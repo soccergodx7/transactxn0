@@ -47,7 +47,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         setUser(session?.user ?? null);
         
         if (session?.user) {
-          // Fetch user profile
+          // Fetch user profile and check if account is locked
           setTimeout(async () => {
             try {
               const { data: profileData } = await (supabase as any)
@@ -55,6 +55,15 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
                 .select('*')
                 .eq('id', session.user.id)
                 .single();
+              
+              // If account is locked, sign out the user
+              if (profileData?.account_locked) {
+                await supabase.auth.signOut();
+                setProfile(null);
+                setSession(null);
+                setUser(null);
+                return;
+              }
               
               setProfile(profileData);
             } catch (error) {
@@ -117,11 +126,29 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password
     });
-    
+
+    // If login successful, check if account is locked
+    if (data.user && !error) {
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('account_locked')
+        .eq('id', data.user.id)
+        .single();
+
+      if (profileData?.account_locked) {
+        await supabase.auth.signOut();
+        return { 
+          error: { 
+            message: "Your account has been temporarily frozen. Please contact support for assistance." 
+          } 
+        };
+      }
+    }
+
     return { error };
   };
 

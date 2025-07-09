@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
 interface SupportTicket {
   id: string;
@@ -30,32 +31,13 @@ interface SupportTicket {
   priority: 'low' | 'medium' | 'high' | 'urgent';
   created_at: string;
   updated_at: string;
+  admin_response?: string;
 }
 
 export const Support = () => {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [tickets, setTickets] = useState<SupportTicket[]>([
-    {
-      id: "1",
-      subject: "Unable to access mobile banking",
-      message: "I'm having trouble logging into the mobile app. The app crashes when I enter my credentials.",
-      status: "in_progress",
-      priority: "high",
-      created_at: "2024-01-20T10:30:00Z",
-      updated_at: "2024-01-20T14:30:00Z"
-    },
-    {
-      id: "2", 
-      subject: "Question about transfer limits",
-      message: "What are the daily transfer limits for my account type?",
-      status: "resolved",
-      priority: "low",
-      created_at: "2024-01-18T09:15:00Z",
-      updated_at: "2024-01-18T16:45:00Z"
-    }
-  ]);
-  
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [newTicket, setNewTicket] = useState({
     subject: "",
     message: "",
@@ -63,6 +45,71 @@ export const Support = () => {
   });
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loadingTickets, setLoadingTickets] = useState(true);
+
+  // Fetch tickets on component mount
+  useEffect(() => {
+    if (user) {
+      fetchTickets();
+    }
+  }, [user]);
+
+  // Set up real-time subscription for ticket updates
+  useEffect(() => {
+    if (!user) return;
+
+    const channel = supabase
+      .channel('support_tickets_changes')
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'support_tickets',
+          filter: `user_id=eq.${user.id}`
+        },
+        (payload) => {
+          setTickets(prev => prev.map(ticket => 
+            ticket.id === payload.new.id ? payload.new as SupportTicket : ticket
+          ));
+          
+          // Show toast if admin responded
+          if (payload.old.admin_response === null && payload.new.admin_response) {
+            toast({
+              title: "Support Ticket Response",
+              description: `Your ticket "${payload.new.subject}" has received a response from our support team.`,
+            });
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, toast]);
+
+  const fetchTickets = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('support_tickets')
+        .select('*')
+        .eq('user_id', user?.id)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setTickets((data || []) as SupportTicket[]);
+    } catch (error) {
+      console.error('Error fetching tickets:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load support tickets.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingTickets(false);
+    }
+  };
 
   const filteredTickets = tickets.filter(ticket =>
     ticket.subject.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -113,27 +160,38 @@ export const Support = () => {
 
     setLoading(true);
 
-    // Simulate API call
-    setTimeout(() => {
-      const ticket: SupportTicket = {
-        id: Date.now().toString(),
-        subject: newTicket.subject,
-        message: newTicket.message,
-        status: 'open',
-        priority: newTicket.priority,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };
+    try {
+      const { data, error } = await supabase
+        .from('support_tickets')
+        .insert({
+          user_id: user?.id,
+          subject: newTicket.subject,
+          message: newTicket.message,
+          priority: newTicket.priority,
+          status: 'open'
+        })
+        .select()
+        .single();
 
-      setTickets(prev => [ticket, ...prev]);
+      if (error) throw error;
+
+      setTickets(prev => [data as SupportTicket, ...prev]);
       setNewTicket({ subject: "", message: "", priority: "medium" });
-      setLoading(false);
 
       toast({
         title: "Ticket Created",
         description: "Your support ticket has been submitted successfully. We'll get back to you soon!",
       });
-    }, 1500);
+    } catch (error) {
+      console.error('Error creating ticket:', error);
+      toast({
+        title: "Error",
+        description: "Failed to create support ticket. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const faqItems = [
@@ -194,7 +252,12 @@ export const Support = () => {
                 />
               </div>
 
-              {filteredTickets.length === 0 ? (
+              {loadingTickets ? (
+                <div className="text-center py-8">
+                  <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+                  <p className="text-muted-foreground">Loading tickets...</p>
+                </div>
+              ) : filteredTickets.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <MessageCircle className="h-8 w-8 mx-auto mb-2" />
                   <p>No support tickets found</p>
@@ -217,8 +280,14 @@ export const Support = () => {
                           <p className="text-sm text-muted-foreground line-clamp-2">
                             {ticket.message}
                           </p>
+                          {ticket.admin_response && (
+                            <div className="mt-2 p-3 bg-muted/50 rounded border-l-4 border-primary">
+                              <p className="text-sm font-medium text-primary mb-1">Support Response:</p>
+                              <p className="text-sm text-muted-foreground">{ticket.admin_response}</p>
+                            </div>
+                          )}
                           <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                            <span>Ticket #{ticket.id}</span>
+                            <span>Ticket #{ticket.id.slice(0, 8)}</span>
                             <span>Created: {new Date(ticket.created_at).toLocaleDateString()}</span>
                             <span>Updated: {new Date(ticket.updated_at).toLocaleDateString()}</span>
                           </div>

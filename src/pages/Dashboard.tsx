@@ -22,6 +22,7 @@ import { Support } from "@/pages/user/Support";
 import { Statements } from "@/pages/user/Statements";
 import { PayBills } from "@/pages/user/PayBills";
 import { Loans } from "@/pages/user/Loans";
+import { NotificationDropdown } from "@/components/NotificationDropdown";
 const Dashboard = () => {
   const {
     user,
@@ -503,10 +504,7 @@ const Dashboard = () => {
                 <span className="hidden md:inline">Verified Account</span>
                 <span className="md:hidden">Verified</span>
               </Badge>
-              <Button variant="outline" size="sm">
-                <Bell className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">Notifications</span>
-              </Button>
+              <NotificationDropdown />
             </div>
           </div>
         </div>
