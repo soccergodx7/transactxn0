@@ -187,7 +187,7 @@ const AdminAuth = () => {
                       </div>
                       
                       <div className="space-y-2">
-                        <Label htmlFor="admin-password">Administrator Password</Label>
+                        <Label htmlFor="admin-password">Admin Password</Label>
                         <Input id="admin-password" type="password" value={formData.password} onChange={e => handleInputChange("password", e.target.value)} placeholder="Enter your secure password" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20 border-2" autoComplete="current-password" />
                       </div>
 
