@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -38,39 +39,19 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { AdminForeignRemittances } from "@/components/admin/AdminForeignRemittances";
 
-interface AdminUser {
+interface User {
   id: string;
   email: string;
   full_name: string;
   role: string;
   created_at: string;
-  account_count: number;
-  total_balance: number;
-  status: string;
   account_locked?: boolean;
   phone?: string;
   address?: string;
   date_of_birth?: string;
 }
 
-interface PaginatedUserData {
-  users: AdminUser[];
-  total_count: number;
-}
-
-interface AdminTransaction {
-  id: string;
-  amount: number;
-  transaction_type: string;
-  description: string;
-  status: string;
-  created_at: string;
-  user_name: string;
-  account_number: string;
-  reference_number: string;
-}
-
-interface AdminAccount {
+interface Account {
   id: string;
   account_number: string;
   account_type: string;
@@ -84,7 +65,7 @@ interface AdminAccount {
   };
 }
 
-interface AdminLoan {
+interface Loan {
   id: string;
   user_id: string;
   loan_type: string;
@@ -100,7 +81,7 @@ interface AdminLoan {
   };
 }
 
-interface AdminLoanApplication {
+interface LoanApplication {
   id: string;
   user_id: string;
   loan_type: string;
@@ -116,7 +97,19 @@ interface AdminLoanApplication {
   };
 }
 
-interface AdminKYCDocument {
+interface Transaction {
+  id: string;
+  amount: number;
+  transaction_type: string;
+  description: string;
+  status: string;
+  created_at: string;
+  user_name: string;
+  account_number: string;
+  reference_number: string;
+}
+
+interface KYCDocument {
   id: string;
   user_name: string;
   user_email: string;
@@ -126,7 +119,7 @@ interface AdminKYCDocument {
   admin_notes?: string;
 }
 
-interface AdminSupportTicket {
+interface SupportTicket {
   id: string;
   user_name: string;
   user_email: string;
@@ -142,19 +135,14 @@ export const AdminUserManagement = () => {
   const { toast } = useToast();
   const { user } = useAuth();
   
-  // User management state (optimized)
-  const [userData, setUserData] = useState<PaginatedUserData>({ users: [], total_count: 0 });
-  const [currentPage, setCurrentPage] = useState(0);
-  const [searchTerm, setSearchTerm] = useState("");
-  const PAGE_SIZE = 25;
-  
-  // Other data states
-  const [accounts, setAccounts] = useState<AdminAccount[]>([]);
-  const [loans, setLoans] = useState<AdminLoan[]>([]);
-  const [loanApplications, setLoanApplications] = useState<AdminLoanApplication[]>([]);
-  const [transactions, setTransactions] = useState<AdminTransaction[]>([]);
-  const [kycDocuments, setKycDocuments] = useState<AdminKYCDocument[]>([]);
-  const [supportTickets, setSupportTickets] = useState<AdminSupportTicket[]>([]);
+  // State
+  const [users, setUsers] = useState<User[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [loans, setLoans] = useState<Loan[]>([]);
+  const [loanApplications, setLoanApplications] = useState<LoanApplication[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [kycDocuments, setKycDocuments] = useState<KYCDocument[]>([]);
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
   
   // Loading states
   const [loading, setLoading] = useState(true);
@@ -165,41 +153,27 @@ export const AdminUserManagement = () => {
   const [supportLoading, setSupportLoading] = useState(false);
   
   // Dialog states
-  const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
-  const [selectedAccount, setSelectedAccount] = useState<AdminAccount | null>(null);
-  const [selectedLoanApplication, setSelectedLoanApplication] = useState<AdminLoanApplication | null>(null);
-  const [selectedTicket, setSelectedTicket] = useState<AdminSupportTicket | null>(null);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
+  const [selectedLoanApplication, setSelectedLoanApplication] = useState<LoanApplication | null>(null);
+  const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
   
   // Form states
+  const [searchTerm, setSearchTerm] = useState("");
   const [adminNotes, setAdminNotes] = useState('');
   const [ticketResponse, setTicketResponse] = useState("");
 
-  // Debounced search function
-  const debouncedSearch = useMemo(() => {
-    let timeoutId: NodeJS.Timeout;
-    return (term: string) => {
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        setCurrentPage(0);
-        fetchUsers(0, term);
-      }, 300);
-    };
-  }, []);
-
-  const fetchUsers = useCallback(async (page: number = 0, search: string = "") => {
+  const fetchUsers = async () => {
     try {
       setLoading(true);
       
-      // Use optimized database function with pagination
-      const { data, error } = await supabase.rpc('get_admin_users_paginated', {
-        p_offset: page * PAGE_SIZE,
-        p_limit: PAGE_SIZE,
-        p_search: search || null
-      });
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: false });
 
       if (error) throw error;
-
-      setUserData((data as unknown as PaginatedUserData) || { users: [], total_count: 0 });
+      setUsers(data || []);
     } catch (error) {
       console.error('Error fetching users:', error);
       toast({
@@ -210,9 +184,9 @@ export const AdminUserManagement = () => {
     } finally {
       setLoading(false);
     }
-  }, [toast, PAGE_SIZE]);
+  };
 
-  const fetchAccounts = useCallback(async () => {
+  const fetchAccounts = async () => {
     try {
       setAccountsLoading(true);
       
@@ -236,9 +210,9 @@ export const AdminUserManagement = () => {
     } finally {
       setAccountsLoading(false);
     }
-  }, [toast]);
+  };
 
-  const fetchLoans = useCallback(async () => {
+  const fetchLoans = async () => {
     try {
       setLoansLoading(true);
       
@@ -275,9 +249,9 @@ export const AdminUserManagement = () => {
     } finally {
       setLoansLoading(false);
     }
-  }, [toast]);
+  };
 
-  const fetchTransactions = useCallback(async () => {
+  const fetchTransactions = async () => {
     try {
       setTransactionsLoading(true);
       
@@ -318,9 +292,9 @@ export const AdminUserManagement = () => {
     } finally {
       setTransactionsLoading(false);
     }
-  }, [toast]);
+  };
 
-  const fetchKYC = useCallback(async () => {
+  const fetchKYC = async () => {
     try {
       setKycLoading(true);
       
@@ -355,9 +329,9 @@ export const AdminUserManagement = () => {
     } finally {
       setKycLoading(false);
     }
-  }, [toast]);
+  };
 
-  const fetchSupport = useCallback(async () => {
+  const fetchSupport = async () => {
     try {
       setSupportLoading(true);
       
@@ -394,15 +368,11 @@ export const AdminUserManagement = () => {
     } finally {
       setSupportLoading(false);
     }
-  }, [toast]);
+  };
 
   useEffect(() => {
     fetchUsers();
-  }, [fetchUsers]);
-
-  useEffect(() => {
-    debouncedSearch(searchTerm);
-  }, [searchTerm, debouncedSearch]);
+  }, []);
 
   const handleUserStatusToggle = async (userId: string, currentlyLocked: boolean) => {
     try {
@@ -418,7 +388,7 @@ export const AdminUserManagement = () => {
         description: `User account ${!currentlyLocked ? 'frozen' : 'unfrozen'} successfully`,
       });
 
-      fetchUsers(currentPage, searchTerm);
+      fetchUsers();
     } catch (error) {
       console.error('Error updating user status:', error);
       toast({
@@ -577,72 +547,86 @@ export const AdminUserManagement = () => {
     }
   };
 
-  const totalPages = Math.ceil(userData.total_count / PAGE_SIZE);
-
-  const LoadingSkeleton = () => (
-    <Card>
-      <CardContent className="p-6">
-        <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-gray-200 rounded w-1/3"></div>
-          <div className="space-y-3">
-            {[...Array(5)].map((_, i) => (
-              <div key={i} className="h-16 bg-gray-200 rounded"></div>
-            ))}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+  const filteredUsers = users.filter(user =>
+    user.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    user.email.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Users className="h-6 w-6 text-primary" />
-          <h2 className="text-xl font-semibold">User Management</h2>
+      <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+        <div>
+          <div className="flex items-center gap-3 mb-2">
+            <Users className="h-8 w-8 text-primary" />
+            <h1 className="text-3xl font-bold">User Management</h1>
+          </div>
+          <p className="text-muted-foreground">
+            Manage user accounts, permissions, and system access
+          </p>
         </div>
       </div>
 
-      {/* Main Tabs */}
+      {/* Main Content */}
       <Tabs defaultValue="users" className="space-y-6">
         <TabsList className="grid w-full grid-cols-7">
-          <TabsTrigger value="users">Users</TabsTrigger>
-          <TabsTrigger value="accounts">Accounts</TabsTrigger>
-          <TabsTrigger value="loans">Loans</TabsTrigger>
-          <TabsTrigger value="remittances">Remittances</TabsTrigger>
-          <TabsTrigger value="transactions">Transactions</TabsTrigger>
-          <TabsTrigger value="kyc">KYC</TabsTrigger>
-          <TabsTrigger value="support">Support</TabsTrigger>
+          <TabsTrigger value="users" className="flex items-center gap-2">
+            <Users className="h-4 w-4" />
+            <span className="hidden sm:inline">Users</span>
+          </TabsTrigger>
+          <TabsTrigger value="accounts" className="flex items-center gap-2">
+            <CreditCard className="h-4 w-4" />
+            <span className="hidden sm:inline">Accounts</span>
+          </TabsTrigger>
+          <TabsTrigger value="loans" className="flex items-center gap-2">
+            <DollarSign className="h-4 w-4" />
+            <span className="hidden sm:inline">Loans</span>
+          </TabsTrigger>
+          <TabsTrigger value="remittances" className="flex items-center gap-2">
+            <Globe className="h-4 w-4" />
+            <span className="hidden sm:inline">Remittances</span>
+          </TabsTrigger>
+          <TabsTrigger value="transactions" className="flex items-center gap-2">
+            <Activity className="h-4 w-4" />
+            <span className="hidden sm:inline">Transactions</span>
+          </TabsTrigger>
+          <TabsTrigger value="kyc" className="flex items-center gap-2">
+            <Shield className="h-4 w-4" />
+            <span className="hidden sm:inline">KYC</span>
+          </TabsTrigger>
+          <TabsTrigger value="support" className="flex items-center gap-2">
+            <MessageSquare className="h-4 w-4" />
+            <span className="hidden sm:inline">Support</span>
+          </TabsTrigger>
         </TabsList>
 
         {/* Users Tab */}
         <TabsContent value="users">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-5 w-5" />
-                User Management
-              </CardTitle>
-              <CardDescription>
-                Manage user accounts and permissions
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {/* Search and Controls */}
-              <div className="flex gap-4 items-center justify-between mb-6">
-                <div className="flex items-center gap-3">
-                  <Badge variant="secondary">{userData.total_count} total users</Badge>
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-xl">System Users</CardTitle>
+                    <CardDescription>
+                      Manage user accounts and access permissions
+                    </CardDescription>
+                  </div>
+                  <Badge variant="secondary" className="text-sm">
+                    {users.length} total users
+                  </Badge>
                 </div>
-                
-                <div className="flex gap-3 items-center">
-                  <div className="relative">
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {/* Search Bar */}
+                <div className="flex gap-4 items-center">
+                  <div className="relative flex-1 max-w-sm">
                     <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                     <Input
                       placeholder="Search users..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10 w-64"
+                      className="pl-10"
                     />
                   </div>
                   <Button>
@@ -650,96 +634,75 @@ export const AdminUserManagement = () => {
                     Add User
                   </Button>
                 </div>
-              </div>
 
-              {/* Users List */}
-              {loading && userData.users.length === 0 ? (
-                <LoadingSkeleton />
-              ) : (
-                <div className="space-y-4">
-                  {userData.users.map((user) => (
-                    <Card key={user.id} className="hover:shadow-md transition-shadow">
-                      <CardContent className="p-4">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-4">
-                            <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
-                              <Users className="h-5 w-5 text-primary" />
+                {/* Users List */}
+                {loading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                  </div>
+                ) : (
+                  <div className="grid gap-4">
+                    {filteredUsers.map((user) => (
+                      <Card key={user.id} className="hover:shadow-md transition-shadow">
+                        <CardContent className="p-6">
+                          <div className="flex items-start justify-between">
+                            <div className="flex items-start gap-4">
+                              <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
+                                <Users className="h-6 w-6 text-primary" />
+                              </div>
+                              <div className="space-y-1">
+                                <h3 className="font-semibold text-lg">{user.full_name}</h3>
+                                <p className="text-muted-foreground">{user.email}</p>
+                                <div className="flex items-center gap-2">
+                                  <Badge variant="outline" className="capitalize">
+                                    {user.role}
+                                  </Badge>
+                                  <Badge className={user.account_locked ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}>
+                                    {user.account_locked ? 'Frozen' : 'Active'}
+                                  </Badge>
+                                </div>
+                                <p className="text-sm text-muted-foreground">
+                                  Joined {new Date(user.created_at).toLocaleDateString()}
+                                </p>
+                              </div>
                             </div>
-                            <div>
-                              <h3 className="font-medium">{user.full_name}</h3>
-                              <p className="text-sm text-muted-foreground">{user.email}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {user.account_count} accounts • ${formatAmount(user.total_balance)} total
-                              </p>
-                            </div>
-                          </div>
-                          
-                          <div className="flex items-center gap-3">
-                            <Badge className={getStatusColor(user.status)}>
-                              {user.status}
-                            </Badge>
                             
-                            <Button
-                              variant={user.account_locked ? "destructive" : "outline"}
-                              size="sm"
-                              onClick={() => handleUserStatusToggle(user.id, user.account_locked || false)}
-                            >
-                              {user.account_locked ? (
-                                <>
-                                  <UserX className="h-4 w-4 mr-1" />
-                                  Unfreeze
-                                </>
-                              ) : (
-                                <>
-                                  <UserX className="h-4 w-4 mr-1" />
-                                  Freeze
-                                </>
-                              )}
-                            </Button>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setSelectedUser(user)}
+                              >
+                                <Eye className="h-4 w-4 mr-1" />
+                                View
+                              </Button>
+                              <Button
+                                variant={user.account_locked ? "default" : "destructive"}
+                                size="sm"
+                                onClick={() => handleUserStatusToggle(user.id, user.account_locked || false)}
+                              >
+                                {user.account_locked ? (
+                                  <>
+                                    <CheckCircle className="h-4 w-4 mr-1" />
+                                    Unfreeze
+                                  </>
+                                ) : (
+                                  <>
+                                    <Lock className="h-4 w-4 mr-1" />
+                                    Freeze
+                                  </>
+                                )}
+                              </Button>
+                            </div>
                           </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
-
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 mt-6">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const newPage = currentPage - 1;
-                      setCurrentPage(newPage);
-                      fetchUsers(newPage, searchTerm);
-                    }}
-                    disabled={currentPage === 0}
-                  >
-                    Previous
-                  </Button>
-                  
-                  <span className="text-sm text-muted-foreground">
-                    Page {currentPage + 1} of {totalPages}
-                  </span>
-                  
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const newPage = currentPage + 1;
-                      setCurrentPage(newPage);
-                      fetchUsers(newPage, searchTerm);
-                    }}
-                    disabled={currentPage >= totalPages - 1}
-                  >
-                    Next
-                  </Button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
 
         {/* Accounts Tab */}
@@ -751,216 +714,253 @@ export const AdminUserManagement = () => {
                 Account Management
               </CardTitle>
               <CardDescription>
-                Manage all user accounts and balances
+                View and manage all user accounts
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button 
-                onClick={fetchAccounts} 
-                className="mb-4"
-                disabled={accountsLoading}
-              >
-                {accountsLoading ? "Loading..." : "Load Accounts"}
-              </Button>
-              
-              {accountsLoading ? (
-                <LoadingSkeleton />
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Account Number</TableHead>
-                        <TableHead>User</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Balance</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {accounts.map((account) => (
-                        <TableRow key={account.id}>
-                          <TableCell className="font-mono">{account.account_number}</TableCell>
-                          <TableCell>
-                            <div>
-                              <div className="font-medium">{account.profiles.full_name}</div>
-                              <div className="text-sm text-muted-foreground">{account.profiles.email}</div>
-                            </div>
-                          </TableCell>
-                          <TableCell>{account.account_type}</TableCell>
-                          <TableCell className="font-medium">${formatAmount(account.balance)}</TableCell>
-                          <TableCell>
-                            <Badge className={getStatusColor(account.status)}>
-                              {account.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Select onValueChange={(value) => handleAccountStatusUpdate(account.id, value)}>
-                              <SelectTrigger className="w-32">
-                                <SelectValue placeholder="Update" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="active">Active</SelectItem>
-                                <SelectItem value="suspended">Suspended</SelectItem>
-                                <SelectItem value="closed">Closed</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
+              <div className="space-y-4">
+                <Button 
+                  onClick={fetchAccounts}
+                  disabled={accountsLoading}
+                >
+                  {accountsLoading ? "Loading..." : "Load Accounts"}
+                </Button>
+                
+                {accountsLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                  </div>
+                ) : (
+                  <div className="rounded-md border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Account Number</TableHead>
+                          <TableHead>Account Holder</TableHead>
+                          <TableHead>Type</TableHead>
+                          <TableHead>Balance</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Created</TableHead>
+                          <TableHead>Actions</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
+                      </TableHeader>
+                      <TableBody>
+                        {accounts.map((account) => (
+                          <TableRow key={account.id}>
+                            <TableCell className="font-mono text-sm">
+                              {account.account_number}
+                            </TableCell>
+                            <TableCell>
+                              <div>
+                                <div className="font-medium">{account.profiles.full_name}</div>
+                                <div className="text-sm text-muted-foreground">{account.profiles.email}</div>
+                              </div>
+                            </TableCell>
+                            <TableCell className="capitalize">{account.account_type}</TableCell>
+                            <TableCell className="font-medium">
+                              ${formatAmount(account.balance)}
+                            </TableCell>
+                            <TableCell>
+                              <Badge className={getStatusColor(account.status)}>
+                                {account.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              {new Date(account.created_at).toLocaleDateString()}
+                            </TableCell>
+                            <TableCell>
+                              <Select onValueChange={(value) => handleAccountStatusUpdate(account.id, value)}>
+                                <SelectTrigger className="w-32">
+                                  <SelectValue placeholder="Update" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="active">Active</SelectItem>
+                                  <SelectItem value="frozen">Frozen</SelectItem>
+                                  <SelectItem value="closed">Closed</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
 
         {/* Loans Tab */}
         <TabsContent value="loans">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <DollarSign className="h-5 w-5" />
-                Loan Management
-              </CardTitle>
-              <CardDescription>
-                Review loan applications and manage active loans
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button 
-                onClick={fetchLoans} 
-                className="mb-4"
-                disabled={loansLoading}
-              >
-                {loansLoading ? "Loading..." : "Load Loans"}
-              </Button>
-              
-              {loansLoading ? (
-                <LoadingSkeleton />
-              ) : (
-                <Tabs defaultValue="applications" className="space-y-4">
-                  <TabsList>
-                    <TabsTrigger value="applications">Applications ({loanApplications.length})</TabsTrigger>
-                    <TabsTrigger value="active">Active Loans ({loans.length})</TabsTrigger>
-                  </TabsList>
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <DollarSign className="h-5 w-5" />
+                  Loan Management
+                </CardTitle>
+                <CardDescription>
+                  Review loan applications and manage active loans
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <Button 
+                    onClick={fetchLoans}
+                    disabled={loansLoading}
+                  >
+                    {loansLoading ? "Loading..." : "Load Loans"}
+                  </Button>
                   
-                  <TabsContent value="applications">
-                    <div className="space-y-4">
-                      {loanApplications.map((application) => (
-                        <Card key={application.id}>
-                          <CardContent className="p-4">
-                            <div className="flex items-center justify-between">
-                              <div>
-                                <h3 className="font-medium">{application.profiles?.full_name}</h3>
-                                <p className="text-sm text-muted-foreground">{application.profiles?.email}</p>
-                                <p className="text-sm">
-                                  {application.loan_type} • ${formatAmount(application.requested_amount)}
-                                </p>
-                              </div>
-                              <div className="flex items-center gap-3">
-                                <Badge className={getStatusColor(application.status)}>
-                                  {application.status}
-                                </Badge>
-                                {application.status === 'pending' && (
-                                  <Dialog>
-                                    <DialogTrigger asChild>
-                                      <Button 
-                                        size="sm" 
-                                        onClick={() => setSelectedLoanApplication(application)}
-                                      >
-                                        Review
-                                      </Button>
-                                    </DialogTrigger>
-                                    <DialogContent>
-                                      <DialogHeader>
-                                        <DialogTitle>Review Loan Application</DialogTitle>
-                                        <DialogDescription>
-                                          Application for {selectedLoanApplication?.profiles?.full_name}
-                                        </DialogDescription>
-                                      </DialogHeader>
-                                      <div className="space-y-4">
-                                        <div>
-                                          <Label htmlFor="adminNotes">Admin Notes</Label>
-                                          <Textarea
-                                            id="adminNotes"
-                                            value={adminNotes}
-                                            onChange={(e) => setAdminNotes(e.target.value)}
-                                            placeholder="Add notes for approval/rejection..."
-                                          />
-                                        </div>
-                                        <div className="flex gap-2">
-                                          <Button
-                                            onClick={() => selectedLoanApplication && handleLoanApplicationDecision(selectedLoanApplication.id, 'approve', adminNotes)}
-                                            className="flex-1"
-                                          >
-                                            <Check className="h-4 w-4 mr-1" />
-                                            Approve
-                                          </Button>
-                                          <Button
-                                            variant="destructive"
-                                            onClick={() => selectedLoanApplication && handleLoanApplicationDecision(selectedLoanApplication.id, 'deny', adminNotes)}
-                                            className="flex-1"
-                                          >
-                                            <X className="h-4 w-4 mr-1" />
-                                            Deny
-                                          </Button>
-                                        </div>
-                                      </div>
-                                    </DialogContent>
-                                  </Dialog>
-                                )}
-                              </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      ))}
+                  {loansLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
                     </div>
-                  </TabsContent>
-                  
-                  <TabsContent value="active">
-                    <div className="overflow-x-auto">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Borrower</TableHead>
-                            <TableHead>Type</TableHead>
-                            <TableHead>Principal</TableHead>
-                            <TableHead>Remaining</TableHead>
-                            <TableHead>Rate</TableHead>
-                            <TableHead>Status</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {loans.map((loan) => (
-                            <TableRow key={loan.id}>
-                              <TableCell>
-                                <div>
-                                  <div className="font-medium">{loan.profiles?.full_name}</div>
-                                  <div className="text-sm text-muted-foreground">{loan.profiles?.email}</div>
+                  ) : (
+                    <Tabs defaultValue="applications" className="space-y-4">
+                      <TabsList>
+                        <TabsTrigger value="applications">
+                          Loan Applications ({loanApplications.length})
+                        </TabsTrigger>
+                        <TabsTrigger value="active">
+                          Active Loans ({loans.length})
+                        </TabsTrigger>
+                      </TabsList>
+                      
+                      <TabsContent value="applications">
+                        <div className="space-y-4">
+                          {loanApplications.map((application) => (
+                            <Card key={application.id}>
+                              <CardContent className="p-6">
+                                <div className="flex items-center justify-between">
+                                  <div className="space-y-2">
+                                    <h3 className="font-semibold text-lg">
+                                      {application.profiles?.full_name}
+                                    </h3>
+                                    <p className="text-sm text-muted-foreground">
+                                      {application.profiles?.email}
+                                    </p>
+                                    <div className="flex items-center gap-4">
+                                      <Badge variant="outline" className="capitalize">
+                                        {application.loan_type}
+                                      </Badge>
+                                      <span className="font-medium">
+                                        ${formatAmount(application.requested_amount)}
+                                      </span>
+                                      <Badge className={getStatusColor(application.status)}>
+                                        {application.status}
+                                      </Badge>
+                                    </div>
+                                    <p className="text-sm text-muted-foreground">
+                                      Applied {new Date(application.created_at).toLocaleDateString()}
+                                    </p>
+                                  </div>
+                                  
+                                  {application.status === 'pending' && (
+                                    <div className="flex gap-2">
+                                      <Dialog>
+                                        <DialogTrigger asChild>
+                                          <Button 
+                                            size="sm" 
+                                            onClick={() => setSelectedLoanApplication(application)}
+                                          >
+                                            Review
+                                          </Button>
+                                        </DialogTrigger>
+                                        <DialogContent>
+                                          <DialogHeader>
+                                            <DialogTitle>Review Loan Application</DialogTitle>
+                                            <DialogDescription>
+                                              Application for {selectedLoanApplication?.profiles?.full_name}
+                                            </DialogDescription>
+                                          </DialogHeader>
+                                          <div className="space-y-4">
+                                            <div>
+                                              <Label htmlFor="adminNotes">Admin Notes</Label>
+                                              <Textarea
+                                                id="adminNotes"
+                                                value={adminNotes}
+                                                onChange={(e) => setAdminNotes(e.target.value)}
+                                                placeholder="Add notes for approval/rejection..."
+                                              />
+                                            </div>
+                                            <div className="flex gap-2">
+                                              <Button
+                                                onClick={() => selectedLoanApplication && handleLoanApplicationDecision(selectedLoanApplication.id, 'approve', adminNotes)}
+                                                className="flex-1"
+                                              >
+                                                <Check className="h-4 w-4 mr-1" />
+                                                Approve
+                                              </Button>
+                                              <Button
+                                                variant="destructive"
+                                                onClick={() => selectedLoanApplication && handleLoanApplicationDecision(selectedLoanApplication.id, 'deny', adminNotes)}
+                                                className="flex-1"
+                                              >
+                                                <X className="h-4 w-4 mr-1" />
+                                                Deny
+                                              </Button>
+                                            </div>
+                                          </div>
+                                        </DialogContent>
+                                      </Dialog>
+                                    </div>
+                                  )}
                                 </div>
-                              </TableCell>
-                              <TableCell>{loan.loan_type}</TableCell>
-                              <TableCell>${formatAmount(loan.principal_amount)}</TableCell>
-                              <TableCell>${formatAmount(loan.remaining_balance)}</TableCell>
-                              <TableCell>{loan.interest_rate}%</TableCell>
-                              <TableCell>
-                                <Badge className={getStatusColor(loan.status)}>
-                                  {loan.status}
-                                </Badge>
-                              </TableCell>
-                            </TableRow>
+                              </CardContent>
+                            </Card>
                           ))}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  </TabsContent>
-                </Tabs>
-              )}
-            </CardContent>
-          </Card>
+                        </div>
+                      </TabsContent>
+                      
+                      <TabsContent value="active">
+                        <div className="rounded-md border">
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Borrower</TableHead>
+                                <TableHead>Loan Type</TableHead>
+                                <TableHead>Principal</TableHead>
+                                <TableHead>Remaining</TableHead>
+                                <TableHead>Interest Rate</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead>Created</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {loans.map((loan) => (
+                                <TableRow key={loan.id}>
+                                  <TableCell>
+                                    <div>
+                                      <div className="font-medium">{loan.profiles?.full_name}</div>
+                                      <div className="text-sm text-muted-foreground">{loan.profiles?.email}</div>
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="capitalize">{loan.loan_type}</TableCell>
+                                  <TableCell>${formatAmount(loan.principal_amount)}</TableCell>
+                                  <TableCell>${formatAmount(loan.remaining_balance)}</TableCell>
+                                  <TableCell>{loan.interest_rate}%</TableCell>
+                                  <TableCell>
+                                    <Badge className={getStatusColor(loan.status)}>
+                                      {loan.status}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell>
+                                    {new Date(loan.created_at).toLocaleDateString()}
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      </TabsContent>
+                    </Tabs>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
 
         {/* Remittances Tab */}
@@ -981,57 +981,72 @@ export const AdminUserManagement = () => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button 
-                onClick={fetchTransactions} 
-                className="mb-4"
-                disabled={transactionsLoading}
-              >
-                {transactionsLoading ? "Loading..." : "Load Transactions"}
-              </Button>
-              
-              {transactionsLoading ? (
-                <LoadingSkeleton />
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Type</TableHead>
-                        <TableHead>User</TableHead>
-                        <TableHead>Amount</TableHead>
-                        <TableHead>Description</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Date</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {transactions.map((transaction) => (
-                        <TableRow key={transaction.id}>
-                          <TableCell>
-                            <Badge className={getStatusColor(transaction.transaction_type)}>
-                              {transaction.transaction_type}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <div>
-                              <div className="font-medium">{transaction.user_name}</div>
-                              <div className="text-sm text-muted-foreground">{transaction.account_number}</div>
-                            </div>
-                          </TableCell>
-                          <TableCell className="font-medium">${formatAmount(transaction.amount)}</TableCell>
-                          <TableCell className="max-w-xs truncate">{transaction.description}</TableCell>
-                          <TableCell>
-                            <Badge className={getStatusColor(transaction.status)}>
-                              {transaction.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>{new Date(transaction.created_at).toLocaleDateString()}</TableCell>
+              <div className="space-y-4">
+                <Button 
+                  onClick={fetchTransactions}
+                  disabled={transactionsLoading}
+                >
+                  {transactionsLoading ? "Loading..." : "Load Transactions"}
+                </Button>
+                
+                {transactionsLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                  </div>
+                ) : (
+                  <div className="rounded-md border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Type</TableHead>
+                          <TableHead>User</TableHead>
+                          <TableHead>Amount</TableHead>
+                          <TableHead>Description</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Date</TableHead>
+                          <TableHead>Reference</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
+                      </TableHeader>
+                      <TableBody>
+                        {transactions.map((transaction) => (
+                          <TableRow key={transaction.id}>
+                            <TableCell>
+                              <Badge variant="outline" className="capitalize">
+                                {transaction.transaction_type}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <div>
+                                <div className="font-medium">{transaction.user_name}</div>
+                                <div className="text-sm text-muted-foreground font-mono">
+                                  {transaction.account_number}
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell className="font-medium">
+                              ${formatAmount(transaction.amount)}
+                            </TableCell>
+                            <TableCell className="max-w-xs truncate">
+                              {transaction.description}
+                            </TableCell>
+                            <TableCell>
+                              <Badge className={getStatusColor(transaction.status)}>
+                                {transaction.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              {new Date(transaction.created_at).toLocaleDateString()}
+                            </TableCell>
+                            <TableCell className="font-mono text-sm">
+                              {transaction.reference_number}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -1042,38 +1057,47 @@ export const AdminUserManagement = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Shield className="h-5 w-5" />
-                KYC Management
+                KYC Document Management
               </CardTitle>
               <CardDescription>
-                Review and manage KYC document verifications
+                Review and manage Know Your Customer documents
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button 
-                onClick={fetchKYC} 
-                className="mb-4"
-                disabled={kycLoading}
-              >
-                {kycLoading ? "Loading..." : "Load KYC Documents"}
-              </Button>
-              
-              {kycLoading ? (
-                <LoadingSkeleton />
-              ) : (
-                <div className="space-y-4">
-                  {kycDocuments.map((kyc) => (
-                    <Card key={kyc.id}>
-                      <CardContent className="p-4">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <h3 className="font-medium">{kyc.user_name}</h3>
-                            <p className="text-sm text-muted-foreground">{kyc.user_email}</p>
-                            <p className="text-sm">{kyc.document_type}</p>
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <Badge className={getStatusColor(kyc.verification_status)}>
-                              {kyc.verification_status}
-                            </Badge>
+              <div className="space-y-4">
+                <Button 
+                  onClick={fetchKYC}
+                  disabled={kycLoading}
+                >
+                  {kycLoading ? "Loading..." : "Load KYC Documents"}
+                </Button>
+                
+                {kycLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {kycDocuments.map((kyc) => (
+                      <Card key={kyc.id}>
+                        <CardContent className="p-6">
+                          <div className="flex items-center justify-between">
+                            <div className="space-y-2">
+                              <h3 className="font-semibold text-lg">{kyc.user_name}</h3>
+                              <p className="text-sm text-muted-foreground">{kyc.user_email}</p>
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline" className="capitalize">
+                                  {kyc.document_type?.replace('_', ' ')}
+                                </Badge>
+                                <Badge className={getStatusColor(kyc.verification_status)}>
+                                  {kyc.verification_status}
+                                </Badge>
+                              </div>
+                              <p className="text-sm text-muted-foreground">
+                                Uploaded {new Date(kyc.uploaded_at).toLocaleDateString()}
+                              </p>
+                            </div>
+                            
                             {kyc.verification_status === 'pending' && (
                               <div className="flex gap-2">
                                 <Button
@@ -1094,18 +1118,19 @@ export const AdminUserManagement = () => {
                               </div>
                             )}
                           </div>
-                        </div>
-                        {kyc.admin_notes && (
-                          <div className="mt-2 p-2 bg-muted rounded">
-                            <p className="text-sm text-muted-foreground">Admin Notes:</p>
-                            <p className="text-sm">{kyc.admin_notes}</p>
-                          </div>
-                        )}
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
+                          
+                          {kyc.admin_notes && (
+                            <div className="mt-4 p-3 bg-muted rounded-lg">
+                              <p className="text-sm font-medium text-muted-foreground mb-1">Admin Notes:</p>
+                              <p className="text-sm">{kyc.admin_notes}</p>
+                            </div>
+                          )}
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -1116,102 +1141,122 @@ export const AdminUserManagement = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <MessageSquare className="h-5 w-5" />
-                Support Management
+                Support Ticket Management
               </CardTitle>
               <CardDescription>
-                Manage customer support tickets and responses
+                Manage customer support requests and responses
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button 
-                onClick={fetchSupport} 
-                className="mb-4"
-                disabled={supportLoading}
-              >
-                {supportLoading ? "Loading..." : "Load Support Tickets"}
-              </Button>
-              
-              {supportLoading ? (
-                <LoadingSkeleton />
-              ) : (
-                <div className="space-y-4">
-                  {supportTickets.map((ticket) => (
-                    <Card key={ticket.id}>
-                      <CardContent className="p-4">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-2">
-                              <h3 className="font-medium">{ticket.subject}</h3>
-                              <Badge className={getStatusColor(ticket.status)}>
-                                {ticket.status}
-                              </Badge>
-                              <Badge className={getPriorityColor(ticket.priority)}>
-                                {ticket.priority}
-                              </Badge>
+              <div className="space-y-4">
+                <Button 
+                  onClick={fetchSupport}
+                  disabled={supportLoading}
+                >
+                  {supportLoading ? "Loading..." : "Load Support Tickets"}
+                </Button>
+                
+                {supportLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {supportTickets.map((ticket) => (
+                      <Card key={ticket.id}>
+                        <CardContent className="p-6">
+                          <div className="space-y-4">
+                            <div className="flex items-start justify-between">
+                              <div className="space-y-2">
+                                <div className="flex items-center gap-2">
+                                  <h3 className="font-semibold text-lg">{ticket.subject}</h3>
+                                  <Badge className={getStatusColor(ticket.status)}>
+                                    {ticket.status}
+                                  </Badge>
+                                  <Badge className={getPriorityColor(ticket.priority)}>
+                                    {ticket.priority}
+                                  </Badge>
+                                </div>
+                                <p className="text-sm text-muted-foreground">
+                                  {ticket.user_name} - {ticket.user_email}
+                                </p>
+                                <p className="text-sm text-muted-foreground">
+                                  Created {new Date(ticket.created_at).toLocaleDateString()}
+                                </p>
+                              </div>
+                              
+                              {ticket.status !== 'closed' && (
+                                <Dialog>
+                                  <DialogTrigger asChild>
+                                    <Button 
+                                      size="sm" 
+                                      onClick={() => setSelectedTicket(ticket)}
+                                    >
+                                      <MessageSquare className="h-4 w-4 mr-1" />
+                                      Respond
+                                    </Button>
+                                  </DialogTrigger>
+                                  <DialogContent className="max-w-2xl">
+                                    <DialogHeader>
+                                      <DialogTitle>Respond to Support Ticket</DialogTitle>
+                                      <DialogDescription>
+                                        Ticket from {selectedTicket?.user_name}
+                                      </DialogDescription>
+                                    </DialogHeader>
+                                    <div className="space-y-4">
+                                      <div className="p-4 bg-muted rounded-lg">
+                                        <p className="text-sm font-medium mb-2">Original Message:</p>
+                                        <p className="text-sm">{selectedTicket?.message}</p>
+                                      </div>
+                                      <div>
+                                        <Label htmlFor="ticketResponse">Your Response</Label>
+                                        <Textarea
+                                          id="ticketResponse"
+                                          value={ticketResponse}
+                                          onChange={(e) => setTicketResponse(e.target.value)}
+                                          placeholder="Enter your response..."
+                                          rows={4}
+                                        />
+                                      </div>
+                                      <div className="flex gap-2">
+                                        <Button
+                                          onClick={() => selectedTicket && handleTicketResponse(selectedTicket.id, ticketResponse, 'resolved')}
+                                          className="flex-1"
+                                        >
+                                          Send & Close Ticket
+                                        </Button>
+                                        <Button
+                                          variant="outline"
+                                          onClick={() => selectedTicket && handleTicketResponse(selectedTicket.id, ticketResponse, 'in_progress')}
+                                          className="flex-1"
+                                        >
+                                          Send & Keep Open
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  </DialogContent>
+                                </Dialog>
+                              )}
                             </div>
-                            <p className="text-sm text-muted-foreground">{ticket.user_name} - {ticket.user_email}</p>
-                            <p className="text-sm mt-2">{ticket.message}</p>
+                            
+                            <div className="p-4 bg-muted/50 rounded-lg">
+                              <p className="text-sm font-medium mb-2">Customer Message:</p>
+                              <p className="text-sm">{ticket.message}</p>
+                            </div>
+                            
                             {ticket.admin_response && (
-                              <div className="mt-2 p-2 bg-muted rounded">
-                                <p className="text-sm text-muted-foreground">Admin Response:</p>
+                              <div className="p-4 bg-primary/5 rounded-lg border-l-4 border-primary">
+                                <p className="text-sm font-medium mb-2">Admin Response:</p>
                                 <p className="text-sm">{ticket.admin_response}</p>
                               </div>
                             )}
                           </div>
-                          <div className="flex gap-2">
-                            {ticket.status !== 'closed' && (
-                              <Dialog>
-                                <DialogTrigger asChild>
-                                  <Button 
-                                    size="sm" 
-                                    onClick={() => setSelectedTicket(ticket)}
-                                  >
-                                    Respond
-                                  </Button>
-                                </DialogTrigger>
-                                <DialogContent>
-                                  <DialogHeader>
-                                    <DialogTitle>Respond to Support Ticket</DialogTitle>
-                                    <DialogDescription>
-                                      Ticket from {selectedTicket?.user_name}
-                                    </DialogDescription>
-                                  </DialogHeader>
-                                  <div className="space-y-4">
-                                    <div>
-                                      <Label htmlFor="ticketResponse">Response</Label>
-                                      <Textarea
-                                        id="ticketResponse"
-                                        value={ticketResponse}
-                                        onChange={(e) => setTicketResponse(e.target.value)}
-                                        placeholder="Enter your response..."
-                                      />
-                                    </div>
-                                    <div className="flex gap-2">
-                                      <Button
-                                        onClick={() => selectedTicket && handleTicketResponse(selectedTicket.id, ticketResponse, 'resolved')}
-                                        className="flex-1"
-                                      >
-                                        Send & Close
-                                      </Button>
-                                      <Button
-                                        variant="outline"
-                                        onClick={() => selectedTicket && handleTicketResponse(selectedTicket.id, ticketResponse, 'in_progress')}
-                                        className="flex-1"
-                                      >
-                                        Send & Keep Open
-                                      </Button>
-                                    </div>
-                                  </div>
-                                </DialogContent>
-                              </Dialog>
-                            )}
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
