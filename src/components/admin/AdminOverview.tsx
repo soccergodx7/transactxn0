@@ -13,8 +13,15 @@ import {
   FileText 
 } from "lucide-react";
 import { AdminStatistics } from "./AdminStatistics";
+import { useAdminActivities } from "@/hooks/useAdminActivities";
 
-export const AdminOverview = () => {
+interface AdminOverviewProps {
+  onSectionChange: (section: string) => void;
+}
+
+export const AdminOverview = ({ onSectionChange }: AdminOverviewProps) => {
+  const { activities, isLoading: activitiesLoading } = useAdminActivities();
+
   return (
     <div className="space-y-6">
       {/* System Status Alert */}
@@ -40,57 +47,43 @@ export const AdminOverview = () => {
             <CardDescription>Latest administrative actions and system events</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              {[
-                { 
-                  action: "User account verification completed", 
-                  user: "john.doe@example.com", 
-                  time: "2 minutes ago",
-                  status: "success"
-                },
-                { 
-                  action: "Failed login attempt blocked", 
-                  user: "suspicious.user@email.com", 
-                  time: "5 minutes ago",
-                  status: "warning"
-                },
-                { 
-                  action: "Database backup completed", 
-                  user: "System", 
-                  time: "1 hour ago",
-                  status: "success"
-                },
-                { 
-                  action: "New admin user created", 
-                  user: "hr@starbank.com", 
-                  time: "3 hours ago",
-                  status: "info"
-                },
-                { 
-                  action: "Security policy updated", 
-                  user: "security@starbank.com", 
-                  time: "1 day ago",
-                  status: "info"
-                }
-              ].map((activity, index) => (
-                <div key={index} className="flex items-start justify-between p-3 bg-card rounded-lg border">
-                  <div className="flex items-start space-x-3">
-                    <div className={`w-2 h-2 rounded-full mt-2 ${
-                      activity.status === 'success' ? 'bg-green-500' :
-                      activity.status === 'warning' ? 'bg-yellow-500' :
-                      'bg-blue-500'
-                    }`} />
-                    <div>
-                      <p className="font-medium text-sm">{activity.action}</p>
-                      <p className="text-xs text-muted-foreground">{activity.user}</p>
+            {activitiesLoading ? (
+              <div className="space-y-4">
+                {[...Array(5)].map((_, i) => (
+                  <div key={i} className="flex items-start justify-between p-3 bg-card rounded-lg border">
+                    <div className="flex items-start space-x-3">
+                      <div className="w-2 h-2 rounded-full mt-2 bg-gray-200 animate-pulse" />
+                      <div className="space-y-2">
+                        <div className="h-4 bg-gray-200 rounded w-40 animate-pulse"></div>
+                        <div className="h-3 bg-gray-200 rounded w-24 animate-pulse"></div>
+                      </div>
                     </div>
+                    <div className="h-3 bg-gray-200 rounded w-16 animate-pulse"></div>
                   </div>
-                  <span className="text-xs text-muted-foreground">{activity.time}</span>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {activities.map((activity) => (
+                  <div key={activity.id} className="flex items-start justify-between p-3 bg-card rounded-lg border">
+                    <div className="flex items-start space-x-3">
+                      <div className={`w-2 h-2 rounded-full mt-2 ${
+                        activity.status === 'success' ? 'bg-green-500' :
+                        activity.status === 'warning' ? 'bg-yellow-500' :
+                        'bg-blue-500'
+                      }`} />
+                      <div>
+                        <p className="font-medium text-sm">{activity.action}</p>
+                        <p className="text-xs text-muted-foreground">{activity.user}</p>
+                      </div>
+                    </div>
+                    <span className="text-xs text-muted-foreground">{activity.time}</span>
+                  </div>
+                ))}
+              </div>
+            )}
             <Separator className="my-4" />
-            <Button variant="outline" className="w-full">
+            <Button variant="outline" className="w-full" onClick={() => onSectionChange('audit')}>
               View Full Activity Log
             </Button>
           </CardContent>
@@ -107,19 +100,35 @@ export const AdminOverview = () => {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+              <Button 
+                variant="outline" 
+                className="h-16 sm:h-20 flex-col hover-lift"
+                onClick={() => onSectionChange('users')}
+              >
                 <Users className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
                 <span className="text-sm">User Management</span>
               </Button>
-              <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+              <Button 
+                variant="outline" 
+                className="h-16 sm:h-20 flex-col hover-lift"
+                onClick={() => onSectionChange('database')}
+              >
                 <Database className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
                 <span className="text-sm">Database Admin</span>
               </Button>
-              <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+              <Button 
+                variant="outline" 
+                className="h-16 sm:h-20 flex-col hover-lift"
+                onClick={() => onSectionChange('security')}
+              >
                 <Shield className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
                 <span className="text-sm">Security Center</span>
               </Button>
-              <Button variant="outline" className="h-16 sm:h-20 flex-col hover-lift">
+              <Button 
+                variant="outline" 
+                className="h-16 sm:h-20 flex-col hover-lift"
+                onClick={() => onSectionChange('reports')}
+              >
                 <FileText className="h-5 w-5 sm:h-6 sm:w-6 mb-2" />
                 <span className="text-sm">Reports</span>
               </Button>

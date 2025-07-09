@@ -10,6 +10,11 @@ import { AdminOverview } from "@/components/admin/AdminOverview";
 import { AdminSettings } from "@/components/admin/AdminSettings";
 import { AdminFooter } from "@/components/admin/AdminFooter";
 import { AdminUserManagement } from "@/components/admin/AdminUserManagement";
+import { AdminTransactions } from "@/components/admin/AdminTransactions";
+import { AdminReports } from "@/components/admin/AdminReports";
+import { AdminAuditLogs } from "@/components/admin/AdminAuditLogs";
+import { AdminDatabaseStats } from "@/components/admin/AdminDatabaseStats";
+import { AdminSecurityCenter } from "@/components/admin/AdminSecurityCenter";
 
 const AdminDashboard = () => {
   const { user, profile, signOut } = useAuth();
@@ -74,6 +79,16 @@ const AdminDashboard = () => {
     switch (activeSection) {
       case "users":
         return <AdminUserManagement />;
+      case "transactions":
+        return <AdminTransactions />;
+      case "reports":
+        return <AdminReports />;
+      case "audit":
+        return <AdminAuditLogs />;
+      case "database":
+        return <AdminDatabaseStats />;
+      case "security":
+        return <AdminSecurityCenter />;
       case "settings":
         return (
           <AdminSettings
@@ -89,7 +104,7 @@ const AdminDashboard = () => {
           />
         );
       default:
-        return <AdminOverview />;
+        return <AdminOverview onSectionChange={setActiveSection} />;
     }
   };
 

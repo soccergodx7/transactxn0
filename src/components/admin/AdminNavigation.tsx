@@ -17,8 +17,8 @@ const navigationItems: NavigationItem[] = [
   { id: "transactions", label: "Transactions", icon: Activity },
   { id: "reports", label: "Reports", icon: FileText },
   { id: "audit", label: "Audit Logs", icon: Archive },
-  { id: "settings", label: "System Settings", icon: Settings },
-  { id: "freeze", label: "Freeze History", icon: Lock }
+  { id: "database", label: "Database Admin", icon: Settings },
+  { id: "security", label: "Security Center", icon: Lock }
 ];
 
 export const AdminNavigation = ({ activeSection, onSectionChange }: AdminNavigationProps) => {
