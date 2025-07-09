@@ -10,7 +10,7 @@ import { AdminOverview } from "@/components/admin/AdminOverview";
 import { AdminSettings } from "@/components/admin/AdminSettings";
 import { AdminSettingsPage } from "@/components/admin/AdminSettingsPage";
 import { AdminFooter } from "@/components/admin/AdminFooter";
-import { OptimizedUserManagement } from "@/components/admin/OptimizedUserManagement";
+import { AdminUserManagement } from "@/components/admin/AdminUserManagement";
 import { LazyAdminSection } from "@/components/admin/LazyAdminSections";
 
 const AdminDashboard = () => {
@@ -75,7 +75,7 @@ const AdminDashboard = () => {
   const renderSectionContent = () => {
     switch (activeSection) {
       case "users":
-        return <OptimizedUserManagement />;
+        return <AdminUserManagement />;
       case "transactions":
       case "reports":
       case "audit":
