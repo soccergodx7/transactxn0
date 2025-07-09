@@ -47,7 +47,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         setUser(session?.user ?? null);
         
         if (session?.user) {
-          // Fetch user profile and check if account is locked
+          // Only fetch profile - freeze check is handled in signIn
           setTimeout(async () => {
             try {
               const { data: profileData } = await (supabase as any)
@@ -55,15 +55,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
                 .select('*')
                 .eq('id', session.user.id)
                 .single();
-              
-              // If account is locked, sign out the user
-              if (profileData?.account_locked) {
-                await supabase.auth.signOut();
-                setProfile(null);
-                setSession(null);
-                setUser(null);
-                return;
-              }
               
               setProfile(profileData);
             } catch (error) {

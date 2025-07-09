@@ -354,13 +354,101 @@ export const Support = () => {
                             <span>Updated: {new Date(ticket.updated_at).toLocaleDateString()}</span>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
+                         <div className="flex items-center gap-2">
                           {getStatusIcon(ticket.status)}
                           <Badge className={getStatusColor(ticket.status)}>
                             {ticket.status.replace('_', ' ')}
                           </Badge>
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            onClick={() => {
+                              setSelectedTicket(ticket);
+                              fetchTicketMessages(ticket.id);
+                            }}
+                          >
+                            <MessageSquare className="h-4 w-4 mr-1" />
+                            View
+                          </Button>
                         </div>
                       </div>
+                      
+                      {/* Ticket Messages Thread */}
+                      {selectedTicket?.id === ticket.id && (
+                        <div className="mt-4 border-t pt-4">
+                          <div className="space-y-3 max-h-96 overflow-y-auto">
+                            {/* Original ticket message */}
+                            <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                              <div className="flex items-center gap-2 mb-2">
+                                <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center">
+                                  <span className="text-xs font-medium text-blue-600">U</span>
+                                </div>
+                                <span className="text-sm font-medium">You</span>
+                                <span className="text-xs text-muted-foreground">
+                                  {new Date(ticket.created_at).toLocaleString()}
+                                </span>
+                              </div>
+                              <p className="text-sm">{ticket.message}</p>
+                            </div>
+                            
+                            {/* Conversation messages */}
+                            {ticketMessages.map((message) => (
+                              <div key={message.id} className={`p-3 rounded-lg border ${
+                                message.is_admin_message 
+                                  ? 'bg-green-50 border-green-200 ml-4' 
+                                  : 'bg-blue-50 border-blue-200 mr-4'
+                              }`}>
+                                <div className="flex items-center gap-2 mb-2">
+                                  <div className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                                    message.is_admin_message 
+                                      ? 'bg-green-100' 
+                                      : 'bg-blue-100'
+                                  }`}>
+                                    <span className={`text-xs font-medium ${
+                                      message.is_admin_message 
+                                        ? 'text-green-600' 
+                                        : 'text-blue-600'
+                                    }`}>
+                                      {message.is_admin_message ? 'S' : 'U'}
+                                    </span>
+                                  </div>
+                                  <span className="text-sm font-medium">
+                                    {message.is_admin_message ? 'Support Team' : 'You'}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {new Date(message.created_at).toLocaleString()}
+                                  </span>
+                                </div>
+                                <p className="text-sm">{message.message}</p>
+                              </div>
+                            ))}
+                          </div>
+                          
+                          {/* Reply form - only show if ticket is not closed */}
+                          {ticket.status !== 'closed' && (
+                            <div className="mt-4 p-4 bg-muted/30 rounded-lg">
+                              <Label htmlFor="reply">Reply to Support Team</Label>
+                              <div className="flex gap-2 mt-2">
+                                <Textarea
+                                  id="reply"
+                                  placeholder="Type your reply..."
+                                  value={newReply}
+                                  onChange={(e) => setNewReply(e.target.value)}
+                                  className="flex-1"
+                                  rows={3}
+                                />
+                                <Button 
+                                  onClick={handleReplyToTicket}
+                                  disabled={!newReply.trim()}
+                                  className="self-end"
+                                >
+                                  <Send className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

@@ -647,13 +647,20 @@ export const AdminUserManagement = () => {
     if (!selectedUserForAccount) return;
 
     try {
+      console.log('Creating account for user:', selectedUserForAccount.id);
+      
       const accountType = newAccountForm.accountType === 'custom' ? newAccountForm.customAccountType : newAccountForm.accountType;
+      console.log('Account type:', accountType);
       
       // Generate account number
       const { data: accountNumberData, error: accountNumberError } = await supabase
         .rpc('generate_account_number', { account_type: accountType });
 
-      if (accountNumberError) throw accountNumberError;
+      console.log('Account number result:', accountNumberData, accountNumberError);
+      if (accountNumberError) {
+        console.error('Account number generation error:', accountNumberError);
+        throw accountNumberError;
+      }
 
       // Create account
       const { error: accountError } = await supabase
@@ -666,7 +673,11 @@ export const AdminUserManagement = () => {
           status: 'active'
         }]);
 
-      if (accountError) throw accountError;
+      console.log('Account creation error:', accountError);
+      if (accountError) {
+        console.error('Account creation error details:', accountError);
+        throw accountError;
+      }
 
       toast({
         title: "Account Added",
@@ -686,7 +697,7 @@ export const AdminUserManagement = () => {
       console.error('Error adding account:', error);
       toast({
         title: "Error",
-        description: "Failed to add account. Please try again.",
+        description: `Failed to add account: ${error.message || 'Please try again.'}`,
         variant: "destructive",
       });
     }
@@ -949,14 +960,26 @@ export const AdminUserManagement = () => {
     }
 
     try {
+      console.log('Deleting loan with ID:', loanId);
+      
       const { error } = await supabase
         .from('loans')
         .delete()
         .eq('id', loanId);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Delete loan error:', error);
+        throw error;
+      }
 
+      console.log('Loan deleted successfully, refreshing data...');
+      
+      // Force refresh loans data immediately
+      setLoans(prevLoans => prevLoans.filter(loan => loan.id !== loanId));
+      
+      // Also refresh all data to ensure consistency
       await fetchData();
+      
       toast({
         title: "Success",
         description: "Loan deleted successfully.",
@@ -965,7 +988,7 @@ export const AdminUserManagement = () => {
       console.error('Error deleting loan:', error);
       toast({
         title: "Error",
-        description: "Failed to delete loan.",
+        description: `Failed to delete loan: ${error.message || 'Unknown error'}`,
         variant: "destructive",
       });
     }
