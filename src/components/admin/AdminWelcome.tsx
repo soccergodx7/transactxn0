@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Shield, Bell, Settings, LogOut } from "lucide-react";
-import { useAdminNotifications } from "@/hooks/useAdminNotifications";
+import { useOptimizedAdminNotifications } from "@/hooks/useOptimizedAdminNotifications";
 
 interface AdminData {
   email: string;
@@ -18,7 +18,7 @@ interface AdminWelcomeProps {
 }
 
 export const AdminWelcome = ({ admin, onLogout, isLoggingOut, onSettingsClick }: AdminWelcomeProps) => {
-  const { counts } = useAdminNotifications();
+  const { counts } = useOptimizedAdminNotifications();
   
   const getInitials = (name: string) => {
     return name.split(' ').map(n => n[0]).join('').toUpperCase();

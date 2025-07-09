@@ -10,12 +10,8 @@ import { AdminOverview } from "@/components/admin/AdminOverview";
 import { AdminSettings } from "@/components/admin/AdminSettings";
 import { AdminSettingsPage } from "@/components/admin/AdminSettingsPage";
 import { AdminFooter } from "@/components/admin/AdminFooter";
-import { AdminUserManagement } from "@/components/admin/AdminUserManagement";
-import { AdminTransactions } from "@/components/admin/AdminTransactions";
-import { AdminReports } from "@/components/admin/AdminReports";
-import { AdminAuditLogs } from "@/components/admin/AdminAuditLogs";
-import { AdminDatabaseStats } from "@/components/admin/AdminDatabaseStats";
-import { AdminSecurityCenter } from "@/components/admin/AdminSecurityCenter";
+import { OptimizedUserManagement } from "@/components/admin/OptimizedUserManagement";
+import { LazyAdminSection } from "@/components/admin/LazyAdminSections";
 
 const AdminDashboard = () => {
   const { user, profile, signOut } = useAuth();
@@ -79,17 +75,13 @@ const AdminDashboard = () => {
   const renderSectionContent = () => {
     switch (activeSection) {
       case "users":
-        return <AdminUserManagement />;
+        return <OptimizedUserManagement />;
       case "transactions":
-        return <AdminTransactions />;
       case "reports":
-        return <AdminReports />;
       case "audit":
-        return <AdminAuditLogs />;
       case "database":
-        return <AdminDatabaseStats />;
       case "security":
-        return <AdminSecurityCenter />;
+        return <LazyAdminSection section={activeSection} />;
       case "settings":
         return <AdminSettingsPage />;
       case "system-settings":

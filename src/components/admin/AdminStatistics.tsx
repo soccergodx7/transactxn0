@@ -1,10 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, Activity, DollarSign, AlertTriangle } from "lucide-react";
-import { useAdminStatistics } from "@/hooks/useAdminStatistics";
+import { useOptimizedAdminStatistics } from "@/hooks/useOptimizedAdminStatistics";
 import { formatAmount } from "@/lib/utils";
 
 export const AdminStatistics = () => {
-  const { totalUsers, userGrowth, transactionsToday, totalBalance, openTickets, isLoading } = useAdminStatistics();
+  const { totalUsers, userGrowth, transactionsToday, totalBalance, openTickets, isLoading } = useOptimizedAdminStatistics();
 
   if (isLoading) {
     return (

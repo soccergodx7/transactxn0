@@ -888,7 +888,19 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      admin_stats_view: {
+        Row: {
+          new_users_today: number | null
+          open_tickets: number | null
+          pending_kyc: number | null
+          pending_loans: number | null
+          pending_transfers: number | null
+          total_balance: number | null
+          total_users: number | null
+          transactions_today: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       create_notification: {
@@ -911,6 +923,14 @@ export type Database = {
       generate_monthly_statement: {
         Args: { p_account_id: string; p_year: number; p_month: number }
         Returns: string
+      }
+      get_admin_notification_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_admin_users_paginated: {
+        Args: { p_offset?: number; p_limit?: number; p_search?: string }
+        Returns: Json
       }
       get_current_user_role: {
         Args: Record<PropertyKey, never>
@@ -945,6 +965,10 @@ export type Database = {
           p_description?: string
         }
         Returns: Json
+      }
+      refresh_admin_stats: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       seed_user_data: {
         Args: { user_id: string; user_email: string }

@@ -1,0 +1,98 @@
+import { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+
+interface AdminNotificationCount {
+  supportTickets: number;
+  pendingTransfers: number;
+  pendingLoans: number;
+  pendingKYC: number;
+  total: number;
+}
+
+export const useOptimizedAdminNotifications = () => {
+  const { user, profile } = useAuth();
+  const [counts, setCounts] = useState<AdminNotificationCount>({
+    supportTickets: 0,
+    pendingTransfers: 0,
+    pendingLoans: 0,
+    pendingKYC: 0,
+    total: 0
+  });
+  const [loading, setLoading] = useState(true);
+
+  const fetchCounts = async () => {
+    if (!user || profile?.role !== 'admin') {
+      setLoading(false);
+      return;
+    }
+
+    try {
+      // Use optimized database function for single query
+      const { data: countsData } = await supabase.rpc('get_admin_notification_counts');
+
+      if (countsData && typeof countsData === 'object') {
+        const counts = countsData as any;
+        const newCounts = {
+          supportTickets: counts.supportTickets || 0,
+          pendingTransfers: counts.pendingTransfers || 0,
+          pendingLoans: counts.pendingLoans || 0,
+          pendingKYC: counts.pendingKYC || 0,
+          total: (counts.supportTickets || 0) + (counts.pendingTransfers || 0) + 
+                 (counts.pendingLoans || 0) + (counts.pendingKYC || 0)
+        };
+
+        setCounts(newCounts);
+      }
+    } catch (error) {
+      console.error('Error fetching admin notification counts:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCounts();
+
+    // Single consolidated real-time subscription for better performance
+    if (user && profile?.role === 'admin') {
+      const channel = supabase
+        .channel('admin-notifications')
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'support_tickets',
+          filter: 'status=eq.open'
+        }, fetchCounts)
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'foreign_remittances',
+          filter: 'status=eq.pending'
+        }, fetchCounts)
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'loan_applications',
+          filter: 'status=eq.pending'
+        }, fetchCounts)
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'kyc_documents',
+          filter: 'verification_status=eq.pending'
+        }, fetchCounts)
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    }
+  }, [user, profile?.role]);
+
+  return {
+    counts,
+    loading,
+    refresh: fetchCounts
+  };
+};
