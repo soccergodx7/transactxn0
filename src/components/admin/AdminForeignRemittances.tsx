@@ -11,7 +11,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { formatAmount } from "@/lib/utils";
-
 interface ForeignRemittance {
   id: string;
   user_id: string;
@@ -37,73 +36,69 @@ interface ForeignRemittance {
     email: string;
   } | null;
 }
-
 export const AdminForeignRemittances = () => {
-  const { user } = useAuth();
-  const { toast } = useToast();
+  const {
+    user
+  } = useAuth();
+  const {
+    toast
+  } = useToast();
   const [remittances, setRemittances] = useState<ForeignRemittance[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedRemittance, setSelectedRemittance] = useState<ForeignRemittance | null>(null);
   const [adminNotes, setAdminNotes] = useState("");
-
   useEffect(() => {
     fetchRemittances();
   }, []);
-
   const fetchRemittances = async () => {
     try {
-      const { data, error } = await supabase
-        .from('foreign_remittances')
-        .select(`
+      const {
+        data,
+        error
+      } = await supabase.from('foreign_remittances').select(`
           *,
           profiles!user_id (
             full_name,
             email
           )
-        `)
-        .order('created_at', { ascending: false });
-
+        `).order('created_at', {
+        ascending: false
+      });
       if (error) throw error;
-      setRemittances((data as any) || []);
+      setRemittances(data as any || []);
     } catch (error) {
       console.error('Error fetching foreign remittances:', error);
       toast({
         title: "Error",
         description: "Failed to fetch foreign remittances.",
-        variant: "destructive",
+        variant: "destructive"
       });
     }
   };
-
   const handleApproval = async (remittanceId: string, action: 'approved' | 'rejected') => {
     if (!adminNotes.trim() && action === 'rejected') {
       toast({
         title: "Error",
         description: "Admin notes are required for rejecting transfers.",
-        variant: "destructive",
+        variant: "destructive"
       });
       return;
     }
-
     setLoading(true);
     try {
-      const { error } = await supabase
-        .from('foreign_remittances')
-        .update({
-          status: action,
-          approved_by: user?.id,
-          approved_at: new Date().toISOString(),
-          admin_notes: adminNotes.trim() || null
-        })
-        .eq('id', remittanceId);
-
+      const {
+        error
+      } = await supabase.from('foreign_remittances').update({
+        status: action,
+        approved_by: user?.id,
+        approved_at: new Date().toISOString(),
+        admin_notes: adminNotes.trim() || null
+      }).eq('id', remittanceId);
       if (error) throw error;
-
       toast({
         title: `Transfer ${action}`,
-        description: `Foreign remittance has been ${action} successfully.`,
+        description: `Foreign remittance has been ${action} successfully.`
       });
-
       setAdminNotes("");
       setSelectedRemittance(null);
       fetchRemittances();
@@ -112,46 +107,55 @@ export const AdminForeignRemittances = () => {
       toast({
         title: "Error",
         description: `Failed to ${action} remittance.`,
-        variant: "destructive",
+        variant: "destructive"
       });
     } finally {
       setLoading(false);
     }
   };
-
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'approved': return 'bg-green-100 text-green-800';
-      case 'pending': return 'bg-yellow-100 text-yellow-800';
-      case 'rejected': return 'bg-red-100 text-red-800';
-      case 'completed': return 'bg-blue-100 text-blue-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'approved':
+        return 'bg-green-100 text-green-800';
+      case 'pending':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'rejected':
+        return 'bg-red-100 text-red-800';
+      case 'completed':
+        return 'bg-blue-100 text-blue-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
     }
   };
-
   const getPriorityIcon = (priority: string) => {
     switch (priority) {
-      case 'urgent': return <AlertTriangle className="w-4 h-4 text-red-600" />;
-      case 'express': return <Clock className="w-4 h-4 text-yellow-600" />;
-      default: return <Clock className="w-4 h-4 text-green-600" />;
+      case 'urgent':
+        return <AlertTriangle className="w-4 h-4 text-red-600" />;
+      case 'express':
+        return <Clock className="w-4 h-4 text-yellow-600" />;
+      default:
+        return <Clock className="w-4 h-4 text-green-600" />;
     }
   };
-
   const getPriorityText = (priority: string) => {
     switch (priority) {
-      case 'urgent': return 'Urgent';
-      case 'express': return 'Express';
-      default: return 'Normal';
+      case 'urgent':
+        return 'Urgent';
+      case 'express':
+        return 'Express';
+      default:
+        return 'Normal';
     }
   };
-
   const filterRemittances = (status: string) => {
     if (status === 'all') return remittances;
     return remittances.filter(r => r.status === status);
   };
-
-  const RemittanceCard = ({ remittance }: { remittance: ForeignRemittance }) => (
-    <div className="border rounded-lg p-4 space-y-4">
+  const RemittanceCard = ({
+    remittance
+  }: {
+    remittance: ForeignRemittance;
+  }) => <div className="border rounded-lg p-4 space-y-4">
       <div className="flex items-start justify-between">
         <div className="flex-1">
           <div className="flex items-center gap-2 mb-2">
@@ -190,12 +194,10 @@ export const AdminForeignRemittances = () => {
             </div>
           </div>
 
-          {remittance.admin_notes && (
-            <div className="mt-2 p-2 bg-muted rounded">
+          {remittance.admin_notes && <div className="mt-2 p-2 bg-muted rounded">
               <p className="text-sm text-muted-foreground">Admin Notes:</p>
               <p className="text-sm">{remittance.admin_notes}</p>
-            </div>
-          )}
+            </div>}
         </div>
 
         <div className="flex gap-2">
@@ -243,81 +245,51 @@ export const AdminForeignRemittances = () => {
                     <p><strong>Bank Address:</strong> {remittance.bank_address}</p>
                     <p><strong>SWIFT:</strong> {remittance.swift_code}</p>
                     {remittance.iban && <p><strong>IBAN:</strong> {remittance.iban}</p>}
-                    {remittance.correspondent_bank && (
-                      <p><strong>Correspondent Bank:</strong> {remittance.correspondent_bank}</p>
-                    )}
+                    {remittance.correspondent_bank && <p><strong>Correspondent Bank:</strong> {remittance.correspondent_bank}</p>}
                   </div>
                 </div>
               </div>
 
-              {remittance.status === 'pending' && (
-                <div className="mt-6 space-y-4">
+              {remittance.status === 'pending' && <div className="mt-6 space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="adminNotes">Admin Notes</Label>
-                    <Textarea
-                      id="adminNotes"
-                      placeholder="Add notes for approval/rejection..."
-                      value={adminNotes}
-                      onChange={(e) => setAdminNotes(e.target.value)}
-                    />
+                    <Textarea id="adminNotes" placeholder="Add notes for approval/rejection..." value={adminNotes} onChange={e => setAdminNotes(e.target.value)} />
                   </div>
                   
                   <div className="flex gap-2">
-                    <Button
-                      onClick={() => handleApproval(remittance.id, 'approved')}
-                      disabled={loading}
-                      className="flex-1"
-                    >
+                    <Button onClick={() => handleApproval(remittance.id, 'approved')} disabled={loading} className="flex-1">
                       <Check className="w-4 h-4 mr-1" />
                       Approve Transfer
                     </Button>
-                    <Button
-                      variant="destructive"
-                      onClick={() => handleApproval(remittance.id, 'rejected')}
-                      disabled={loading}
-                      className="flex-1"
-                    >
+                    <Button variant="destructive" onClick={() => handleApproval(remittance.id, 'rejected')} disabled={loading} className="flex-1">
                       <X className="w-4 h-4 mr-1" />
                       Reject Transfer
                     </Button>
                   </div>
-                </div>
-              )}
+                </div>}
             </DialogContent>
           </Dialog>
 
-          {remittance.status === 'pending' && (
-            <>
-              <Button
-                size="sm"
-                onClick={() => {
-                  setSelectedRemittance(remittance);
-                  setAdminNotes("");
-                }}
-              >
+          {remittance.status === 'pending' && <>
+              <Button size="sm" onClick={() => {
+            setSelectedRemittance(remittance);
+            setAdminNotes("");
+          }}>
                 <Check className="w-4 h-4" />
               </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => {
-                  setSelectedRemittance(remittance);
-                  setAdminNotes("");
-                }}
-              >
+              <Button variant="destructive" size="sm" onClick={() => {
+            setSelectedRemittance(remittance);
+            setAdminNotes("");
+          }}>
                 <X className="w-4 h-4" />
               </Button>
-            </>
-          )}
+            </>}
         </div>
       </div>
-    </div>
-  );
-
-  return (
-    <div className="space-y-6">
+    </div>;
+  return <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-primary">Foreign Remittances Management</h2>
+        <h2 className="text-2xl font-bold text-primary">International Transfer Management</h2>
         <p className="text-muted-foreground">Review and manage international transfer requests</p>
       </div>
 
@@ -337,8 +309,7 @@ export const AdminForeignRemittances = () => {
           </TabsTrigger>
         </TabsList>
 
-        {(['pending', 'approved', 'rejected', 'all'] as const).map((status) => (
-          <TabsContent key={status} value={status}>
+        {(['pending', 'approved', 'rejected', 'all'] as const).map(status => <TabsContent key={status} value={status}>
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -354,21 +325,13 @@ export const AdminForeignRemittances = () => {
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  {filterRemittances(status).length === 0 ? (
-                    <div className="text-center py-8 text-muted-foreground">
+                  {filterRemittances(status).length === 0 ? <div className="text-center py-8 text-muted-foreground">
                       No {status === 'all' ? '' : status} foreign remittances found
-                    </div>
-                  ) : (
-                    filterRemittances(status).map((remittance) => (
-                      <RemittanceCard key={remittance.id} remittance={remittance} />
-                    ))
-                  )}
+                    </div> : filterRemittances(status).map(remittance => <RemittanceCard key={remittance.id} remittance={remittance} />)}
                 </div>
               </CardContent>
             </Card>
-          </TabsContent>
-        ))}
+          </TabsContent>)}
       </Tabs>
-    </div>
-  );
+    </div>;
 };
