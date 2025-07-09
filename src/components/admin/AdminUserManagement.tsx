@@ -98,6 +98,38 @@ export const AdminUserManagement = () => {
   const [adminNotes, setAdminNotes] = useState('');
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deletingUser, setDeletingUser] = useState<AdminUser | null>(null);
+  const [showCreateUserDialog, setShowCreateUserDialog] = useState(false);
+  const [showAddAccountDialog, setShowAddAccountDialog] = useState(false);
+  const [selectedUserForAccount, setSelectedUserForAccount] = useState<AdminUser | null>(null);
+  const [newUserForm, setNewUserForm] = useState({
+    firstName: '',
+    middleName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    dateOfBirth: '',
+    streetAddress: '',
+    aptSuite: '',
+    city: '',
+    zipCode: '',
+    stateRegion: '',
+    country: '',
+    currency: 'USD',
+    accountType: 'checking',
+    customAccountType: '',
+    initialBalance: '0',
+    nextOfKin: {
+      fullName: '',
+      phoneNumber: '',
+      email: ''
+    }
+  });
+  const [newAccountForm, setNewAccountForm] = useState({
+    accountType: 'checking',
+    customAccountType: '',
+    initialBalance: '0',
+    currency: 'USD'
+  });
   const [showUserDialog, setShowUserDialog] = useState(false);
   const [selectedUserForView, setSelectedUserForView] = useState<AdminUser | null>(null);
   const [showFreezeDialog, setShowFreezeDialog] = useState(false);
@@ -335,6 +367,34 @@ export const AdminUserManagement = () => {
     }
   };
 
+  const handleCloseTicket = async (ticketId: string) => {
+    try {
+      const { error } = await supabase
+        .from('support_tickets')
+        .update({
+          status: 'closed',
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', ticketId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Ticket Closed",
+        description: "Support ticket has been closed successfully.",
+      });
+
+      fetchData(); // Refresh data
+    } catch (error) {
+      console.error('Error closing support ticket:', error);
+      toast({
+        title: "Error",
+        description: "Failed to close support ticket.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'approved':
@@ -454,6 +514,171 @@ export const AdminUserManagement = () => {
       toast({
         title: "Error",
         description: "Failed to update loan application.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleCreateUser = async () => {
+    try {
+      const fullName = `${newUserForm.firstName} ${newUserForm.middleName ? newUserForm.middleName + ' ' : ''}${newUserForm.lastName}`.trim();
+      
+      // Generate a temporary password
+      const tempPassword = Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-8);
+      
+      // Create auth user
+      const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+        email: newUserForm.email,
+        password: tempPassword,
+        email_confirm: true,
+        user_metadata: {
+          full_name: fullName
+        }
+      });
+
+      if (authError) throw authError;
+
+      // Create profile
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .insert([{
+          id: authData.user.id,
+          email: newUserForm.email,
+          full_name: fullName,
+          middle_name: newUserForm.middleName,
+          phone: newUserForm.phone,
+          date_of_birth: newUserForm.dateOfBirth,
+          street_address: newUserForm.streetAddress,
+          apt_suite: newUserForm.aptSuite,
+          city: newUserForm.city,
+          zip_code: newUserForm.zipCode,
+          state_region: newUserForm.stateRegion,
+          country: newUserForm.country,
+          currency: newUserForm.currency,
+          role: 'user'
+        }]);
+
+      if (profileError) throw profileError;
+
+      // Generate account number
+      const accountType = newUserForm.accountType === 'custom' ? newUserForm.customAccountType : newUserForm.accountType;
+      const { data: accountNumberData, error: accountNumberError } = await supabase
+        .rpc('generate_account_number', { account_type: accountType });
+
+      if (accountNumberError) throw accountNumberError;
+
+      // Create account
+      const { error: accountError } = await supabase
+        .from('accounts')
+        .insert([{
+          user_id: authData.user.id,
+          account_type: accountType,
+          account_number: accountNumberData,
+          balance: parseFloat(newUserForm.initialBalance),
+          status: 'active'
+        }]);
+
+      if (accountError) throw accountError;
+
+      // Create next of kin if provided
+      if (newUserForm.nextOfKin.fullName) {
+        const { error: nextOfKinError } = await supabase
+          .from('next_of_kin')
+          .insert([{
+            user_id: authData.user.id,
+            full_name: newUserForm.nextOfKin.fullName,
+            phone_number: newUserForm.nextOfKin.phoneNumber,
+            email: newUserForm.nextOfKin.email,
+            relationship: 'Emergency Contact'
+          }]);
+
+        if (nextOfKinError) throw nextOfKinError;
+      }
+
+      toast({
+        title: "User Created",
+        description: `User ${fullName} created successfully with temporary password: ${tempPassword}`,
+      });
+
+      setShowCreateUserDialog(false);
+      setNewUserForm({
+        firstName: '',
+        middleName: '',
+        lastName: '',
+        email: '',
+        phone: '',
+        dateOfBirth: '',
+        streetAddress: '',
+        aptSuite: '',
+        city: '',
+        zipCode: '',
+        stateRegion: '',
+        country: '',
+        currency: 'USD',
+        accountType: 'checking',
+        customAccountType: '',
+        initialBalance: '0',
+        nextOfKin: {
+          fullName: '',
+          phoneNumber: '',
+          email: ''
+        }
+      });
+      fetchData();
+    } catch (error) {
+      console.error('Error creating user:', error);
+      toast({
+        title: "Error",
+        description: "Failed to create user. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleAddBankAccount = async () => {
+    if (!selectedUserForAccount) return;
+
+    try {
+      const accountType = newAccountForm.accountType === 'custom' ? newAccountForm.customAccountType : newAccountForm.accountType;
+      
+      // Generate account number
+      const { data: accountNumberData, error: accountNumberError } = await supabase
+        .rpc('generate_account_number', { account_type: accountType });
+
+      if (accountNumberError) throw accountNumberError;
+
+      // Create account
+      const { error: accountError } = await supabase
+        .from('accounts')
+        .insert([{
+          user_id: selectedUserForAccount.id,
+          account_type: accountType,
+          account_number: accountNumberData,
+          balance: parseFloat(newAccountForm.initialBalance),
+          status: 'active'
+        }]);
+
+      if (accountError) throw accountError;
+
+      toast({
+        title: "Account Added",
+        description: `New ${accountType} account created for ${selectedUserForAccount.full_name}`,
+      });
+
+      setShowAddAccountDialog(false);
+      setSelectedUserForAccount(null);
+      setNewAccountForm({
+        accountType: 'checking',
+        customAccountType: '',
+        initialBalance: '0',
+        currency: 'USD'
+      });
+      fetchData();
+    } catch (error) {
+      console.error('Error adding account:', error);
+      toast({
+        title: "Error",
+        description: "Failed to add account. Please try again.",
         variant: "destructive",
       });
     }
@@ -643,6 +868,17 @@ export const AdminUserManagement = () => {
                         >
                           <Eye className="h-4 w-4 mr-1" />
                           View
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSelectedUserForAccount(user);
+                            setShowAddAccountDialog(true);
+                          }}
+                        >
+                          <DollarSign className="h-4 w-4 mr-1" />
+                          Add Account
                         </Button>
                         <Button 
                           variant="outline" 
@@ -1134,9 +1370,20 @@ export const AdminUserManagement = () => {
                     </div>
 
                     {ticket.admin_response ? (
-                      <div className="bg-blue-50 p-3 rounded border-l-4 border-blue-500">
-                        <p className="text-sm font-medium text-blue-900">Admin Response:</p>
-                        <p className="text-sm text-blue-800">{ticket.admin_response}</p>
+                      <div className="space-y-3">
+                        <div className="bg-blue-50 p-3 rounded border-l-4 border-blue-500">
+                          <p className="text-sm font-medium text-blue-900">Admin Response:</p>
+                          <p className="text-sm text-blue-800">{ticket.admin_response}</p>
+                        </div>
+                        {ticket.status !== 'closed' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleCloseTicket(ticket.id)}
+                          >
+                            Close Ticket
+                          </Button>
+                        )}
                       </div>
                     ) : ticket.status === 'open' && (
                       <div className="space-y-2">
@@ -1174,6 +1421,344 @@ export const AdminUserManagement = () => {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Create User Dialog */}
+      <Dialog open={showCreateUserDialog} onOpenChange={setShowCreateUserDialog}>
+        <DialogContent className="max-w-4xl max-h-screen overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Create New User</DialogTitle>
+            <DialogDescription>Create a new user account with complete profile information</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-6">
+            {/* Personal Information */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-semibold">Personal Information</h3>
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <Label htmlFor="firstName">First Name *</Label>
+                  <Input
+                    id="firstName"
+                    value={newUserForm.firstName}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, firstName: e.target.value }))}
+                    placeholder="John"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="middleName">Middle Name</Label>
+                  <Input
+                    id="middleName"
+                    value={newUserForm.middleName}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, middleName: e.target.value }))}
+                    placeholder="Michael"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="lastName">Last Name *</Label>
+                  <Input
+                    id="lastName"
+                    value={newUserForm.lastName}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, lastName: e.target.value }))}
+                    placeholder="Doe"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="email">Email *</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={newUserForm.email}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, email: e.target.value }))}
+                    placeholder="john.doe@example.com"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="phone">Phone Number</Label>
+                  <Input
+                    id="phone"
+                    value={newUserForm.phone}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, phone: e.target.value }))}
+                    placeholder="+1 (555) 123-4567"
+                  />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="dateOfBirth">Date of Birth</Label>
+                <Input
+                  id="dateOfBirth"
+                  type="date"
+                  value={newUserForm.dateOfBirth}
+                  onChange={(e) => setNewUserForm(prev => ({ ...prev, dateOfBirth: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            {/* Address Information */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-semibold">Residential Address</h3>
+              <div>
+                <Label htmlFor="streetAddress">Street Address</Label>
+                <Input
+                  id="streetAddress"
+                  value={newUserForm.streetAddress}
+                  onChange={(e) => setNewUserForm(prev => ({ ...prev, streetAddress: e.target.value }))}
+                  placeholder="123 Main Street"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="aptSuite">Suite/Apartment</Label>
+                  <Input
+                    id="aptSuite"
+                    value={newUserForm.aptSuite}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, aptSuite: e.target.value }))}
+                    placeholder="Apt 101"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="city">City/Town</Label>
+                  <Input
+                    id="city"
+                    value={newUserForm.city}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, city: e.target.value }))}
+                    placeholder="New York"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <Label htmlFor="zipCode">Zip/Postcode</Label>
+                  <Input
+                    id="zipCode"
+                    value={newUserForm.zipCode}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, zipCode: e.target.value }))}
+                    placeholder="10001"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="stateRegion">State/Region</Label>
+                  <Input
+                    id="stateRegion"
+                    value={newUserForm.stateRegion}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, stateRegion: e.target.value }))}
+                    placeholder="NY"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="country">Country</Label>
+                  <Input
+                    id="country"
+                    value={newUserForm.country}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, country: e.target.value }))}
+                    placeholder="United States"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Account Information */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-semibold">Account Setup</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="currency">Currency</Label>
+                  <Select value={newUserForm.currency} onValueChange={(value) => setNewUserForm(prev => ({ ...prev, currency: value }))}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="USD">USD - US Dollar</SelectItem>
+                      <SelectItem value="GBP">GBP - British Pound</SelectItem>
+                      <SelectItem value="EUR">EUR - Euro</SelectItem>
+                      <SelectItem value="CAD">CAD - Canadian Dollar</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="initialBalance">Initial Balance</Label>
+                  <Input
+                    id="initialBalance"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={newUserForm.initialBalance}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, initialBalance: e.target.value }))}
+                    placeholder="0.00"
+                  />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="accountType">Account Type</Label>
+                <Select value={newUserForm.accountType} onValueChange={(value) => setNewUserForm(prev => ({ ...prev, accountType: value }))}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="checking">Checking</SelectItem>
+                    <SelectItem value="savings">Savings</SelectItem>
+                    <SelectItem value="premium checking">Premium Checking</SelectItem>
+                    <SelectItem value="premium savings">Premium Savings</SelectItem>
+                    <SelectItem value="high yield savings">High Yield Savings</SelectItem>
+                    <SelectItem value="escrow account">Escrow Account</SelectItem>
+                    <SelectItem value="call account">Call Account</SelectItem>
+                    <SelectItem value="investment account">Investment Account</SelectItem>
+                    <SelectItem value="trust account">Trust Account</SelectItem>
+                    <SelectItem value="custom">Custom</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {newUserForm.accountType === 'custom' && (
+                <div>
+                  <Label htmlFor="customAccountType">Custom Account Type</Label>
+                  <Input
+                    id="customAccountType"
+                    value={newUserForm.customAccountType}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, customAccountType: e.target.value }))}
+                    placeholder="Enter custom account type"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Next of Kin Information */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-semibold">Next of Kin (Optional)</h3>
+              <div>
+                <Label htmlFor="nokFullName">Full Name</Label>
+                <Input
+                  id="nokFullName"
+                  value={newUserForm.nextOfKin.fullName}
+                  onChange={(e) => setNewUserForm(prev => ({ 
+                    ...prev, 
+                    nextOfKin: { ...prev.nextOfKin, fullName: e.target.value }
+                  }))}
+                  placeholder="Jane Doe"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="nokPhone">Phone Number</Label>
+                  <Input
+                    id="nokPhone"
+                    value={newUserForm.nextOfKin.phoneNumber}
+                    onChange={(e) => setNewUserForm(prev => ({ 
+                      ...prev, 
+                      nextOfKin: { ...prev.nextOfKin, phoneNumber: e.target.value }
+                    }))}
+                    placeholder="+1 (555) 987-6543"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="nokEmail">Email</Label>
+                  <Input
+                    id="nokEmail"
+                    type="email"
+                    value={newUserForm.nextOfKin.email}
+                    onChange={(e) => setNewUserForm(prev => ({ 
+                      ...prev, 
+                      nextOfKin: { ...prev.nextOfKin, email: e.target.value }
+                    }))}
+                    placeholder="jane.doe@example.com"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowCreateUserDialog(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleCreateUser}
+              disabled={!newUserForm.firstName || !newUserForm.lastName || !newUserForm.email}
+            >
+              Create User
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Bank Account Dialog */}
+      <Dialog open={showAddAccountDialog} onOpenChange={setShowAddAccountDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Bank Account</DialogTitle>
+            <DialogDescription>
+              Add a new bank account for {selectedUserForAccount?.full_name}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="newAccountType">Account Type</Label>
+              <Select value={newAccountForm.accountType} onValueChange={(value) => setNewAccountForm(prev => ({ ...prev, accountType: value }))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="checking">Checking</SelectItem>
+                  <SelectItem value="savings">Savings</SelectItem>
+                  <SelectItem value="premium checking">Premium Checking</SelectItem>
+                  <SelectItem value="premium savings">Premium Savings</SelectItem>
+                  <SelectItem value="high yield savings">High Yield Savings</SelectItem>
+                  <SelectItem value="escrow account">Escrow Account</SelectItem>
+                  <SelectItem value="call account">Call Account</SelectItem>
+                  <SelectItem value="investment account">Investment Account</SelectItem>
+                  <SelectItem value="trust account">Trust Account</SelectItem>
+                  <SelectItem value="custom">Custom</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {newAccountForm.accountType === 'custom' && (
+              <div>
+                <Label htmlFor="customNewAccountType">Custom Account Type</Label>
+                <Input
+                  id="customNewAccountType"
+                  value={newAccountForm.customAccountType}
+                  onChange={(e) => setNewAccountForm(prev => ({ ...prev, customAccountType: e.target.value }))}
+                  placeholder="Enter custom account type"
+                />
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="newInitialBalance">Initial Balance</Label>
+                <Input
+                  id="newInitialBalance"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={newAccountForm.initialBalance}
+                  onChange={(e) => setNewAccountForm(prev => ({ ...prev, initialBalance: e.target.value }))}
+                  placeholder="0.00"
+                />
+              </div>
+              <div>
+                <Label htmlFor="newCurrency">Currency</Label>
+                <Select value={newAccountForm.currency} onValueChange={(value) => setNewAccountForm(prev => ({ ...prev, currency: value }))}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="USD">USD</SelectItem>
+                    <SelectItem value="GBP">GBP</SelectItem>
+                    <SelectItem value="EUR">EUR</SelectItem>
+                    <SelectItem value="CAD">CAD</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddAccountDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleAddBankAccount}>
+              Add Account
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* User Deletion Dialog */}
       <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>

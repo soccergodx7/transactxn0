@@ -590,41 +590,65 @@ export type Database = {
         Row: {
           account_locked: boolean | null
           address: string | null
+          apt_suite: string | null
           avatar_url: string | null
+          city: string | null
+          country: string | null
           created_at: string | null
+          currency: string | null
           date_of_birth: string | null
           email: string
           full_name: string
           id: string
+          middle_name: string | null
           phone: string | null
           role: string | null
+          state_region: string | null
+          street_address: string | null
           updated_at: string | null
+          zip_code: string | null
         }
         Insert: {
           account_locked?: boolean | null
           address?: string | null
+          apt_suite?: string | null
           avatar_url?: string | null
+          city?: string | null
+          country?: string | null
           created_at?: string | null
+          currency?: string | null
           date_of_birth?: string | null
           email: string
           full_name: string
           id: string
+          middle_name?: string | null
           phone?: string | null
           role?: string | null
+          state_region?: string | null
+          street_address?: string | null
           updated_at?: string | null
+          zip_code?: string | null
         }
         Update: {
           account_locked?: boolean | null
           address?: string | null
+          apt_suite?: string | null
           avatar_url?: string | null
+          city?: string | null
+          country?: string | null
           created_at?: string | null
+          currency?: string | null
           date_of_birth?: string | null
           email?: string
           full_name?: string
           id?: string
+          middle_name?: string | null
           phone?: string | null
           role?: string | null
+          state_region?: string | null
+          street_address?: string | null
           updated_at?: string | null
+          zip_code?: string | null
         }
         Relationships: []
       }
@@ -829,6 +853,10 @@ export type Database = {
           p_message: string
           p_type?: string
         }
+        Returns: string
+      }
+      generate_account_number: {
+        Args: { account_type: string }
         Returns: string
       }
       generate_custom_statement: {
