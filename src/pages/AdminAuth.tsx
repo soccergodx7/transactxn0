@@ -182,7 +182,7 @@ const AdminAuth = () => {
 
                     <form onSubmit={handleSubmit} className="space-y-6">
                       <div className="space-y-2">
-                        <Label htmlFor="admin-email">Administrator Email</Label>
+                        <Label htmlFor="admin-email">Admin Email</Label>
                         <Input id="admin-email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="admin@starbank.com" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20 border-2" autoComplete="email" />
                       </div>
                       
