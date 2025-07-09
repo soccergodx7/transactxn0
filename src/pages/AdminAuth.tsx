@@ -155,7 +155,7 @@ const AdminAuth = () => {
                   <CardHeader className="text-center">
                     <CardTitle className="text-primary text-2xl flex items-center justify-center space-x-2">
                       <Shield className="h-6 w-6" />
-                      <span>Administrative Login</span>
+                      <span>Admin Login</span>
                     </CardTitle>
                     <CardDescription>
                       Enter your administrative credentials to access the system
