@@ -18,6 +18,7 @@ import {
   XCircle, 
   AlertCircle,
   Eye,
+  EyeOff,
   UserX,
   DollarSign,
   MessageSquare,
@@ -103,6 +104,7 @@ export const AdminUserManagement = () => {
   const [showCreateUserDialog, setShowCreateUserDialog] = useState(false);
   const [showAddAccountDialog, setShowAddAccountDialog] = useState(false);
   const [selectedUserForAccount, setSelectedUserForAccount] = useState<AdminUser | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const [newUserForm, setNewUserForm] = useState({
     firstName: '',
     middleName: '',
@@ -536,23 +538,38 @@ export const AdminUserManagement = () => {
       // Use the provided password or generate a temporary one
       const password = newUserForm.password || Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-8);
       
-      // Create auth user
-      const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-        email: newUserForm.email,
-        password: password,
-        email_confirm: true,
-        user_metadata: {
-          full_name: fullName
-        }
+      // Create auth user using the service role key for admin operations
+      const response = await fetch(`https://szmzrrrazerbxmwawhevc.supabase.co/auth/v1/admin/users`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN6bXNycmF6ZXJxeG13YXdoZXZjIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1MTk2MzI2NiwiZXhwIjoyMDY3NTM5MjY2fQ.GG_mgjbJI3eWa-srtbdj-cYMNQ3eDjDZM4G5PQXj4dQ`,
+          'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN6bXNycmF6ZXJxeG13YXdoZXZjIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1MTk2MzI2NiwiZXhwIjoyMDY3NTM5MjY2fQ.GG_mgjbJI3eWa-srtbdj-cYMNQ3eDjDZM4G5PQXj4dQ'
+        },
+        body: JSON.stringify({
+          email: newUserForm.email,
+          password: password,
+          email_confirm: true,
+          user_metadata: {
+            full_name: fullName
+          }
+        })
       });
 
-      if (authError) throw authError;
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.msg || 'Failed to create user');
+      }
+
+      const authData = await response.json();
+
+      // No need to check authError since we're handling the response above
 
       // Create profile
       const { error: profileError } = await supabase
         .from('profiles')
         .insert([{
-          id: authData.user.id,
+          id: authData.id,
           email: newUserForm.email,
           full_name: fullName,
           middle_name: newUserForm.middleName,
@@ -581,7 +598,7 @@ export const AdminUserManagement = () => {
       const { error: accountError } = await supabase
         .from('accounts')
         .insert([{
-          user_id: authData.user.id,
+          user_id: authData.id,
           account_type: accountType,
           account_number: accountNumberData,
           balance: parseFloat(newUserForm.initialBalance),
@@ -595,7 +612,7 @@ export const AdminUserManagement = () => {
         const { error: nextOfKinError } = await supabase
           .from('next_of_kin')
           .insert([{
-            user_id: authData.user.id,
+            user_id: authData.id,
             full_name: newUserForm.nextOfKin.fullName,
             phone_number: newUserForm.nextOfKin.phoneNumber,
             email: newUserForm.nextOfKin.email,
@@ -611,6 +628,7 @@ export const AdminUserManagement = () => {
       });
 
       setShowCreateUserDialog(false);
+      setShowPassword(false);
       setNewUserForm({
         firstName: '',
         middleName: '',
@@ -1791,12 +1809,78 @@ export const AdminUserManagement = () => {
                 </div>
                 <div>
                   <Label htmlFor="country">Country</Label>
-                  <Input
-                    id="country"
-                    value={newUserForm.country}
-                    onChange={(e) => setNewUserForm(prev => ({ ...prev, country: e.target.value }))}
-                    placeholder="United States"
-                  />
+                  <Select value={newUserForm.country} onValueChange={(value) => setNewUserForm(prev => ({ ...prev, country: value }))}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select country" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-60">
+                      <SelectItem value="United States">United States</SelectItem>
+                      <SelectItem value="Canada">Canada</SelectItem>
+                      <SelectItem value="United Kingdom">United Kingdom</SelectItem>
+                      <SelectItem value="Australia">Australia</SelectItem>
+                      <SelectItem value="Germany">Germany</SelectItem>
+                      <SelectItem value="France">France</SelectItem>
+                      <SelectItem value="Italy">Italy</SelectItem>
+                      <SelectItem value="Spain">Spain</SelectItem>
+                      <SelectItem value="Netherlands">Netherlands</SelectItem>
+                      <SelectItem value="Belgium">Belgium</SelectItem>
+                      <SelectItem value="Switzerland">Switzerland</SelectItem>
+                      <SelectItem value="Austria">Austria</SelectItem>
+                      <SelectItem value="Sweden">Sweden</SelectItem>
+                      <SelectItem value="Norway">Norway</SelectItem>
+                      <SelectItem value="Denmark">Denmark</SelectItem>
+                      <SelectItem value="Finland">Finland</SelectItem>
+                      <SelectItem value="Japan">Japan</SelectItem>
+                      <SelectItem value="South Korea">South Korea</SelectItem>
+                      <SelectItem value="Singapore">Singapore</SelectItem>
+                      <SelectItem value="Hong Kong">Hong Kong</SelectItem>
+                      <SelectItem value="New Zealand">New Zealand</SelectItem>
+                      <SelectItem value="Ireland">Ireland</SelectItem>
+                      <SelectItem value="Portugal">Portugal</SelectItem>
+                      <SelectItem value="Greece">Greece</SelectItem>
+                      <SelectItem value="Poland">Poland</SelectItem>
+                      <SelectItem value="Czech Republic">Czech Republic</SelectItem>
+                      <SelectItem value="Hungary">Hungary</SelectItem>
+                      <SelectItem value="Brazil">Brazil</SelectItem>
+                      <SelectItem value="Mexico">Mexico</SelectItem>
+                      <SelectItem value="Argentina">Argentina</SelectItem>
+                      <SelectItem value="Chile">Chile</SelectItem>
+                      <SelectItem value="Colombia">Colombia</SelectItem>
+                      <SelectItem value="Peru">Peru</SelectItem>
+                      <SelectItem value="India">India</SelectItem>
+                      <SelectItem value="China">China</SelectItem>
+                      <SelectItem value="Thailand">Thailand</SelectItem>
+                      <SelectItem value="Malaysia">Malaysia</SelectItem>
+                      <SelectItem value="Philippines">Philippines</SelectItem>
+                      <SelectItem value="Indonesia">Indonesia</SelectItem>
+                      <SelectItem value="Vietnam">Vietnam</SelectItem>
+                      <SelectItem value="South Africa">South Africa</SelectItem>
+                      <SelectItem value="Nigeria">Nigeria</SelectItem>
+                      <SelectItem value="Kenya">Kenya</SelectItem>
+                      <SelectItem value="Ghana">Ghana</SelectItem>
+                      <SelectItem value="Egypt">Egypt</SelectItem>
+                      <SelectItem value="Morocco">Morocco</SelectItem>
+                      <SelectItem value="Israel">Israel</SelectItem>
+                      <SelectItem value="United Arab Emirates">United Arab Emirates</SelectItem>
+                      <SelectItem value="Saudi Arabia">Saudi Arabia</SelectItem>
+                      <SelectItem value="Turkey">Turkey</SelectItem>
+                      <SelectItem value="Russia">Russia</SelectItem>
+                      <SelectItem value="Ukraine">Ukraine</SelectItem>
+                      <SelectItem value="Romania">Romania</SelectItem>
+                      <SelectItem value="Bulgaria">Bulgaria</SelectItem>
+                      <SelectItem value="Croatia">Croatia</SelectItem>
+                      <SelectItem value="Serbia">Serbia</SelectItem>
+                      <SelectItem value="Slovenia">Slovenia</SelectItem>
+                      <SelectItem value="Slovakia">Slovakia</SelectItem>
+                      <SelectItem value="Lithuania">Lithuania</SelectItem>
+                      <SelectItem value="Latvia">Latvia</SelectItem>
+                      <SelectItem value="Estonia">Estonia</SelectItem>
+                      <SelectItem value="Iceland">Iceland</SelectItem>
+                      <SelectItem value="Luxembourg">Luxembourg</SelectItem>
+                      <SelectItem value="Cyprus">Cyprus</SelectItem>
+                      <SelectItem value="Malta">Malta</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </div>
@@ -1804,6 +1888,32 @@ export const AdminUserManagement = () => {
             {/* Account Information */}
             <div className="space-y-4">
               <h3 className="text-lg font-semibold">Account Setup</h3>
+              <div>
+                <Label htmlFor="password">Password *</Label>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    value={newUserForm.password}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, password: e.target.value }))}
+                    placeholder="Enter user password"
+                    className="pr-10"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="currency">Currency</Label>
@@ -1919,18 +2029,6 @@ export const AdminUserManagement = () => {
                   placeholder="Mother, Father, Spouse, Sibling, etc."
                 />
               </div>
-              <div>
-                <Label htmlFor="nokRelationship">Relationship</Label>
-                <Input
-                  id="nokRelationship"
-                  value={newUserForm.nextOfKin.relationship}
-                  onChange={(e) => setNewUserForm(prev => ({ 
-                    ...prev, 
-                    nextOfKin: { ...prev.nextOfKin, relationship: e.target.value }
-                  }))}
-                  placeholder="Mother, Father, Spouse, Sibling, etc."
-                />
-              </div>
             </div>
           </div>
           <DialogFooter>
@@ -1939,7 +2037,7 @@ export const AdminUserManagement = () => {
             </Button>
             <Button 
               onClick={handleCreateUser}
-              disabled={!newUserForm.firstName || !newUserForm.lastName || !newUserForm.email}
+              disabled={!newUserForm.firstName || !newUserForm.lastName || !newUserForm.email || !newUserForm.password}
             >
               Create User
             </Button>
