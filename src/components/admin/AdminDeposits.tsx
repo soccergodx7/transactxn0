@@ -262,6 +262,7 @@ export const AdminDeposits = () => {
   };
 
   const getImageUrl = (path: string) => {
+    if (!path) return '';
     const { data } = supabase.storage.from("deposits").getPublicUrl(path);
     return data.publicUrl;
   };
@@ -323,19 +324,39 @@ export const AdminDeposits = () => {
                               <div className="grid grid-cols-2 gap-4">
                                 <div>
                                   <Label>Front of Check</Label>
-                                  <img 
-                                    src={getImageUrl(deposit.front_image_url)} 
-                                    alt="Front of check" 
-                                    className="w-full border rounded"
-                                  />
+                                  {deposit.front_image_url ? (
+                                    <img 
+                                      src={getImageUrl(deposit.front_image_url)} 
+                                      alt="Front of check" 
+                                      className="w-full border rounded"
+                                      onError={(e) => {
+                                        console.error("Failed to load front image:", deposit.front_image_url);
+                                        e.currentTarget.src = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZjNmNGY2Ii8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNHB4IiBmaWxsPSIjOWNhM2FmIj5JbWFnZSBub3QgZm91bmQ8L3RleHQ+PC9zdmc+";
+                                      }}
+                                    />
+                                  ) : (
+                                    <div className="w-full h-32 border rounded flex items-center justify-center text-muted-foreground">
+                                      No front image uploaded
+                                    </div>
+                                  )}
                                 </div>
                                 <div>
                                   <Label>Back of Check</Label>
-                                  <img 
-                                    src={getImageUrl(deposit.back_image_url)} 
-                                    alt="Back of check" 
-                                    className="w-full border rounded"
-                                  />
+                                  {deposit.back_image_url ? (
+                                    <img 
+                                      src={getImageUrl(deposit.back_image_url)} 
+                                      alt="Back of check" 
+                                      className="w-full border rounded"
+                                      onError={(e) => {
+                                        console.error("Failed to load back image:", deposit.back_image_url);
+                                        e.currentTarget.src = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZjNmNGY2Ii8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNHB4IiBmaWxsPSIjOWNhM2FmIj5JbWFnZSBub3QgZm91bmQ8L3RleHQ+PC9zdmc+";
+                                      }}
+                                    />
+                                  ) : (
+                                    <div className="w-full h-32 border rounded flex items-center justify-center text-muted-foreground">
+                                      No back image uploaded
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                               <div className="space-y-2">
@@ -485,8 +506,20 @@ export const AdminDeposits = () => {
                         <div className="space-y-2">
                           <Label>QR Code</Label>
                           <div className="flex items-center space-x-4">
-                            {config.qr_code_url && (
-                              <img src={config.qr_code_url} alt="QR Code" className="w-16 h-16 border rounded" />
+                            {config.qr_code_url ? (
+                              <img 
+                                src={config.qr_code_url} 
+                                alt="QR Code" 
+                                className="w-16 h-16 border rounded object-cover" 
+                                onError={(e) => {
+                                  console.error("Failed to load QR code:", config.qr_code_url);
+                                  e.currentTarget.src = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSIjRjNGNEY2Ii8+CjxwYXRoIGQ9Ik0yMCAyMEg0NFY0NEgyMFYyMFoiIHN0cm9rZT0iIzlDQTNBRiIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+CjxwYXRoIGQ9Ik0yNCAyNEg0MFY0MEgyNFYyNFoiIHN0cm9rZT0iIzlDQTNBRiIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIi8+Cjx0ZXh0IHg9IjMyIiB5PSI1NCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTBweCIgZmlsbD0iIzlDQTNBRiI+UVIgRXJyb3I8L3RleHQ+Cjwvc3ZnPgo=";
+                                }}
+                              />
+                            ) : (
+                              <div className="w-16 h-16 border rounded flex items-center justify-center text-muted-foreground">
+                                <QrCode className="h-8 w-8" />
+                              </div>
                             )}
                             <Input
                               type="file"

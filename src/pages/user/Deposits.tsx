@@ -411,10 +411,12 @@ export const Deposits = () => {
                           <img 
                             src={selectedCryptoConfig.qr_code_url} 
                             alt="QR Code" 
-                            className="w-32 h-32 border rounded"
+                            className="w-32 h-32 border rounded object-cover"
                             onError={(e) => {
                               console.error("QR Code failed to load:", selectedCryptoConfig.qr_code_url);
-                              e.currentTarget.style.display = 'none';
+                              const target = e.currentTarget;
+                              target.src = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgdmlld0JveD0iMCAwIDEyOCAxMjgiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiBmaWxsPSIjRjNGNEY2Ii8+CjxwYXRoIGQ9Ik0zMiAzMkg5NlY5NkgzMlYzMloiIHN0cm9rZT0iIzlDQTNBRiIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+CjxwYXRoIGQ9Ik00MCA0MEg4OFY4OEg0MFY0MFoiIHN0cm9rZT0iIzlDQTNBRiIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIi8+Cjx0ZXh0IHg9IjY0IiB5PSIxMTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjEycHgiIGZpbGw9IiM5Q0EzQUYiPlFSIENvZGUgTm90IEF2YWlsYWJsZTwvdGV4dD4KPHN2Zz4K";
+                              target.alt = "QR Code not available";
                             }}
                           />
                         </div>
