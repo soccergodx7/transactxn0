@@ -266,7 +266,7 @@ export const AdminUsersTab = () => {
                               {user.role}
                             </Badge>
                             <Badge className={user.account_locked ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}>
-                              {user.account_locked ? 'Frozen' : 'Active'}
+                              {user.account_locked ? 'Locked' : 'Active'}
                             </Badge>
                           </div>
                           <p className="text-sm text-muted-foreground">
