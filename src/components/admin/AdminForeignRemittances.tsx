@@ -155,138 +155,185 @@ export const AdminForeignRemittances = () => {
     remittance
   }: {
     remittance: ForeignRemittance;
-  }) => <div className="border rounded-lg p-4 space-y-4">
-      <div className="flex items-start justify-between">
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-2">
-            <Globe className="w-4 h-4 text-primary" />
-            <span className="font-semibold">{remittance.reference_number}</span>
-            <Badge className={getStatusColor(remittance.status)}>
-              {remittance.status}
-            </Badge>
-            <div className="flex items-center gap-1">
-              {getPriorityIcon(remittance.priority)}
-              <span className="text-sm">{getPriorityText(remittance.priority)}</span>
-            </div>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <p className="text-sm text-muted-foreground">Customer</p>
-              <p className="font-medium">{remittance.profiles?.full_name}</p>
-              <p className="text-sm text-muted-foreground">{remittance.profiles?.email}</p>
+  }) => {
+    const [detailsOpen, setDetailsOpen] = useState(false);
+    
+    return (
+      <div className="border rounded-lg p-4 space-y-4">
+        <div className="flex items-start justify-between">
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-2">
+              <Globe className="w-4 h-4 text-primary" />
+              <span className="font-semibold">{remittance.reference_number}</span>
+              <Badge className={getStatusColor(remittance.status)}>
+                {remittance.status}
+              </Badge>
+              <div className="flex items-center gap-1">
+                {getPriorityIcon(remittance.priority)}
+                <span className="text-sm">{getPriorityText(remittance.priority)}</span>
+              </div>
             </div>
             
-            <div>
-              <p className="text-sm text-muted-foreground">Recipient</p>
-              <p className="font-medium">{remittance.recipient_name}</p>
-              <p className="text-sm text-muted-foreground">{remittance.bank_name}</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <p className="text-sm text-muted-foreground">Customer</p>
+                <p className="font-medium">{remittance.profiles?.full_name}</p>
+                <p className="text-sm text-muted-foreground">{remittance.profiles?.email}</p>
+              </div>
+              
+              <div>
+                <p className="text-sm text-muted-foreground">Recipient</p>
+                <p className="font-medium">{remittance.recipient_name}</p>
+                <p className="text-sm text-muted-foreground">{remittance.bank_name}</p>
+              </div>
+              
+              <div>
+                <p className="text-sm text-muted-foreground">Amount</p>
+                <p className="font-bold text-lg">${formatAmount(remittance.amount)}</p>
+              </div>
+              
+              <div>
+                <p className="text-sm text-muted-foreground">Created</p>
+                <p className="text-sm">{new Date(remittance.created_at).toLocaleDateString()}</p>
+              </div>
             </div>
-            
-            <div>
-              <p className="text-sm text-muted-foreground">Amount</p>
-              <p className="font-bold text-lg">${formatAmount(remittance.amount)}</p>
-            </div>
-            
-            <div>
-              <p className="text-sm text-muted-foreground">Created</p>
-              <p className="text-sm">{new Date(remittance.created_at).toLocaleDateString()}</p>
-            </div>
+
+            {remittance.admin_notes && (
+              <div className="mt-2 p-2 bg-muted rounded">
+                <p className="text-sm text-muted-foreground">Admin Notes:</p>
+                <p className="text-sm">{remittance.admin_notes}</p>
+              </div>
+            )}
           </div>
 
-          {remittance.admin_notes && <div className="mt-2 p-2 bg-muted rounded">
-              <p className="text-sm text-muted-foreground">Admin Notes:</p>
-              <p className="text-sm">{remittance.admin_notes}</p>
-            </div>}
+          <div className="flex gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setDetailsOpen(true)}
+            >
+              <Eye className="w-4 h-4 mr-1" />
+              View Details
+            </Button>
+
+            {remittance.status === 'pending' && (
+              <>
+                <Button 
+                  size="sm" 
+                  onClick={() => {
+                    setSelectedRemittance(remittance);
+                    setAdminNotes("");
+                    handleApproval(remittance.id, 'approved');
+                  }}
+                  disabled={loading}
+                >
+                  <Check className="w-4 h-4" />
+                </Button>
+                <Button 
+                  variant="destructive" 
+                  size="sm" 
+                  onClick={() => {
+                    setSelectedRemittance(remittance);
+                    setAdminNotes("");
+                    handleApproval(remittance.id, 'rejected');
+                  }}
+                  disabled={loading}
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </>
+            )}
+          </div>
         </div>
 
-        <div className="flex gap-2">
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button variant="outline" size="sm" onClick={() => setSelectedRemittance(remittance)}>
-                <Eye className="w-4 h-4 mr-1" />
-                View Details
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>Foreign Remittance Details</DialogTitle>
-                <DialogDescription>
-                  Reference: {remittance.reference_number}
-                </DialogDescription>
-              </DialogHeader>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-4">
-                  <div>
-                    <h4 className="font-semibold mb-2">Customer Information</h4>
-                    <p><strong>Name:</strong> {remittance.profiles?.full_name}</p>
-                    <p><strong>Email:</strong> {remittance.profiles?.email}</p>
-                  </div>
-                  
-                  <div>
-                    <h4 className="font-semibold mb-2">Transfer Details</h4>
-                    <p><strong>Amount:</strong> ${formatAmount(remittance.amount)}</p>
-                    <p><strong>Priority:</strong> {getPriorityText(remittance.priority)}</p>
-                    <p><strong>Purpose:</strong> {remittance.purpose_of_transfer}</p>
-                  </div>
+        {/* Details Dialog */}
+        <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
+          <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Foreign Remittance Details</DialogTitle>
+              <DialogDescription>
+                Reference: {remittance.reference_number}
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-4">
+                <div>
+                  <h4 className="font-semibold mb-2">Customer Information</h4>
+                  <p><strong>Name:</strong> {remittance.profiles?.full_name}</p>
+                  <p><strong>Email:</strong> {remittance.profiles?.email}</p>
                 </div>
                 
-                <div className="space-y-4">
-                  <div>
-                    <h4 className="font-semibold mb-2">Recipient Information</h4>
-                    <p><strong>Name:</strong> {remittance.recipient_name}</p>
-                    <p><strong>Address:</strong> {remittance.recipient_address}</p>
-                  </div>
-                  
-                  <div>
-                    <h4 className="font-semibold mb-2">Banking Details</h4>
-                    <p><strong>Bank:</strong> {remittance.bank_name}</p>
-                    <p><strong>Bank Address:</strong> {remittance.bank_address}</p>
-                    <p><strong>SWIFT:</strong> {remittance.swift_code}</p>
-                    {remittance.iban && <p><strong>IBAN:</strong> {remittance.iban}</p>}
-                    {remittance.correspondent_bank && <p><strong>Correspondent Bank:</strong> {remittance.correspondent_bank}</p>}
-                  </div>
+                <div>
+                  <h4 className="font-semibold mb-2">Transfer Details</h4>
+                  <p><strong>Amount:</strong> ${formatAmount(remittance.amount)}</p>
+                  <p><strong>Priority:</strong> {getPriorityText(remittance.priority)}</p>
+                  <p><strong>Purpose:</strong> {remittance.purpose_of_transfer}</p>
                 </div>
               </div>
+              
+              <div className="space-y-4">
+                <div>
+                  <h4 className="font-semibold mb-2">Recipient Information</h4>
+                  <p><strong>Name:</strong> {remittance.recipient_name}</p>
+                  <p><strong>Address:</strong> {remittance.recipient_address}</p>
+                </div>
+                
+                <div>
+                  <h4 className="font-semibold mb-2">Banking Details</h4>
+                  <p><strong>Bank:</strong> {remittance.bank_name}</p>
+                  <p><strong>Bank Address:</strong> {remittance.bank_address}</p>
+                  <p><strong>SWIFT:</strong> {remittance.swift_code}</p>
+                  {remittance.iban && <p><strong>IBAN:</strong> {remittance.iban}</p>}
+                  {remittance.correspondent_bank && <p><strong>Correspondent Bank:</strong> {remittance.correspondent_bank}</p>}
+                </div>
+              </div>
+            </div>
 
-              {remittance.status === 'pending' && <div className="mt-6 space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="adminNotes">Admin Notes</Label>
-                    <Textarea id="adminNotes" placeholder="Add notes for approval/rejection..." value={adminNotes} onChange={e => setAdminNotes(e.target.value)} />
-                  </div>
-                  
-                  <div className="flex gap-2">
-                    <Button onClick={() => handleApproval(remittance.id, 'approved')} disabled={loading} className="flex-1">
-                      <Check className="w-4 h-4 mr-1" />
-                      Approve Transfer
-                    </Button>
-                    <Button variant="destructive" onClick={() => handleApproval(remittance.id, 'rejected')} disabled={loading} className="flex-1">
-                      <X className="w-4 h-4 mr-1" />
-                      Reject Transfer
-                    </Button>
-                  </div>
-                </div>}
-            </DialogContent>
-          </Dialog>
-
-          {remittance.status === 'pending' && <>
-              <Button size="sm" onClick={() => {
-            setSelectedRemittance(remittance);
-            setAdminNotes("");
-          }}>
-                <Check className="w-4 h-4" />
-              </Button>
-              <Button variant="destructive" size="sm" onClick={() => {
-            setSelectedRemittance(remittance);
-            setAdminNotes("");
-          }}>
-                <X className="w-4 h-4" />
-              </Button>
-            </>}
-        </div>
+            {remittance.status === 'pending' && (
+              <div className="mt-6 space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="dialogAdminNotes">Admin Notes</Label>
+                  <Textarea 
+                    id="dialogAdminNotes" 
+                    placeholder="Add notes for approval/rejection..." 
+                    value={adminNotes} 
+                    onChange={(e) => setAdminNotes(e.target.value)} 
+                  />
+                </div>
+                
+                <div className="flex gap-2">
+                  <Button 
+                    onClick={() => {
+                      handleApproval(remittance.id, 'approved');
+                      setDetailsOpen(false);
+                    }} 
+                    disabled={loading} 
+                    className="flex-1"
+                  >
+                    <Check className="w-4 h-4 mr-1" />
+                    Approve Transfer
+                  </Button>
+                  <Button 
+                    variant="destructive" 
+                    onClick={() => {
+                      handleApproval(remittance.id, 'rejected');
+                      setDetailsOpen(false);
+                    }} 
+                    disabled={loading} 
+                    className="flex-1"
+                  >
+                    <X className="w-4 h-4 mr-1" />
+                    Reject Transfer
+                  </Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
-    </div>;
+    );
+  };
   return <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold text-primary">International Transfer Management</h2>

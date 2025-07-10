@@ -160,7 +160,9 @@ export const AdminUsersTab = () => {
     }
 
     try {
-      // First create auth user
+      console.log('Creating user with:', { email: newUserForm.email, full_name: newUserForm.full_name });
+      
+      // First create auth user using Service Role
       const { data: authData, error: authError } = await supabase.auth.admin.createUser({
         email: newUserForm.email,
         password: newUserForm.password,
@@ -170,7 +172,12 @@ export const AdminUsersTab = () => {
         }
       });
 
-      if (authError) throw authError;
+      if (authError) {
+        console.error('Auth creation error:', authError);
+        throw authError;
+      }
+
+      console.log('Auth user created:', authData.user.id);
 
       // Then create profile
       const { error: profileError } = await supabase
@@ -419,14 +426,14 @@ export const AdminUsersTab = () => {
 
       {/* Add User Dialog */}
       <Dialog open={addUserDialogOpen} onOpenChange={setAddUserDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+          <DialogHeader className="flex-shrink-0">
             <DialogTitle>Add New User</DialogTitle>
             <DialogDescription>
               Create a new user account in the system.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="flex-1 overflow-y-auto space-y-4 pr-2">
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="email">Email *</Label>
@@ -581,7 +588,7 @@ export const AdminUsersTab = () => {
               </div>
             </div>
           </div>
-          <div className="flex gap-2 justify-end">
+          <div className="flex gap-2 justify-end flex-shrink-0 pt-4 border-t">
             <Button variant="outline" onClick={() => setAddUserDialogOpen(false)}>
               Cancel
             </Button>

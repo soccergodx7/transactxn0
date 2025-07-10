@@ -80,6 +80,7 @@ export type Database = {
           account_type: string | null
           balance: number | null
           created_at: string | null
+          hidden: boolean
           id: string
           status: string | null
           updated_at: string | null
@@ -90,6 +91,7 @@ export type Database = {
           account_type?: string | null
           balance?: number | null
           created_at?: string | null
+          hidden?: boolean
           id?: string
           status?: string | null
           updated_at?: string | null
@@ -100,6 +102,7 @@ export type Database = {
           account_type?: string | null
           balance?: number | null
           created_at?: string | null
+          hidden?: boolean
           id?: string
           status?: string | null
           updated_at?: string | null

@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatAmount } from "@/lib/utils";
-import { CreditCard, Trash2, Search, Users, ChevronDown, ChevronUp } from "lucide-react";
+import { CreditCard, EyeOff, Search, Users, ChevronDown, ChevronUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -41,8 +41,8 @@ export const AdminAccountsTab = () => {
   const [accountsLoading, setAccountsLoading] = useState(false);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
+  const [hideDialogOpen, setHideDialogOpen] = useState(false);
+  const [accountToHide, setAccountToHide] = useState<Account | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
   const fetchAccounts = async () => {
@@ -144,28 +144,28 @@ export const AdminAccountsTab = () => {
     }
   };
 
-  const handleDeleteAccount = async (accountId: string) => {
+  const handleHideAccount = async (accountId: string) => {
     try {
       const { error } = await supabase
         .from('accounts')
-        .delete()
+        .update({ hidden: true })
         .eq('id', accountId);
 
       if (error) throw error;
 
       toast({
         title: "Success",
-        description: "Account deleted successfully",
+        description: "Account hidden successfully",
       });
 
       fetchAccounts();
-      setDeleteDialogOpen(false);
-      setAccountToDelete(null);
+      setHideDialogOpen(false);
+      setAccountToHide(null);
     } catch (error) {
-      console.error('Error deleting account:', error);
+      console.error('Error hiding account:', error);
       toast({
         title: "Error",
-        description: "Failed to delete account",
+        description: "Failed to hide account",
         variant: "destructive",
       });
     }
@@ -299,16 +299,17 @@ export const AdminAccountsTab = () => {
                                     >
                                       Change Status
                                     </Button>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => {
-                                        setAccountToDelete(account);
-                                        setDeleteDialogOpen(true);
-                                      }}
-                                    >
-                                      <Trash2 className="h-4 w-4" />
-                                    </Button>
+                                     <Button
+                                       variant="outline"
+                                       size="sm"
+                                       onClick={() => {
+                                         setAccountToHide(account);
+                                         setHideDialogOpen(true);
+                                       }}
+                                     >
+                                       <EyeOff className="h-4 w-4" />
+                                       Hide
+                                     </Button>
                                   </div>
                                 </TableCell>
                               </TableRow>
@@ -386,24 +387,24 @@ export const AdminAccountsTab = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+      {/* Hide Confirmation Dialog */}
+      <Dialog open={hideDialogOpen} onOpenChange={setHideDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Account</DialogTitle>
+            <DialogTitle>Hide Account</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete account {accountToDelete?.account_number}? This action cannot be undone.
+              Are you sure you want to hide account {accountToHide?.account_number}? The user will no longer see this account in their dashboard, but it will remain accessible to admins.
             </DialogDescription>
           </DialogHeader>
           <div className="flex gap-2 justify-end">
-            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setHideDialogOpen(false)}>
               Cancel
             </Button>
             <Button 
               variant="destructive" 
-              onClick={() => accountToDelete && handleDeleteAccount(accountToDelete.id)}
+              onClick={() => accountToHide && handleHideAccount(accountToHide.id)}
             >
-              Delete Account
+              Hide Account
             </Button>
           </div>
         </DialogContent>
