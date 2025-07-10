@@ -162,44 +162,48 @@ export const AdminUsersTab = () => {
     try {
       console.log('Creating user with:', { email: newUserForm.email, full_name: newUserForm.full_name });
       
-      // First create auth user using Service Role
-      const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-        email: newUserForm.email,
-        password: newUserForm.password,
-        email_confirm: true,
-        user_metadata: {
+      // Call the edge function to create user
+      const { data, error } = await supabase.functions.invoke('admin-create-user', {
+        body: {
+          email: newUserForm.email,
+          password: newUserForm.password,
           full_name: newUserForm.full_name,
-        }
+          role: newUserForm.role || 'user',
+        },
       });
 
-      if (authError) {
-        console.error('Auth creation error:', authError);
-        throw authError;
+      if (error || !data?.success) {
+        console.error('Error creating user:', error || data);
+        throw new Error(data?.error || error?.message || "Failed to create user");
       }
 
-      console.log('Auth user created:', authData.user.id);
+      const userId = data.user?.id;
+      if (!userId) {
+        throw new Error("Failed to create user - no user ID returned");
+      }
 
-      // Then create profile
+      console.log('User created via edge function:', userId);
+
+      // Update additional profile data
       const { error: profileError } = await supabase
         .from('profiles')
-        .insert({
-          id: authData.user.id,
-          email: newUserForm.email,
-          full_name: newUserForm.full_name,
-          role: newUserForm.role,
+        .update({
           phone: newUserForm.phone || null,
           date_of_birth: newUserForm.date_of_birth || null,
           address: newUserForm.address || null,
-        });
+        })
+        .eq('id', userId);
 
-      if (profileError) throw profileError;
+      if (profileError) {
+        console.error('Error updating profile:', profileError);
+      }
 
       // Create Next-Of-Kin record if data is provided
       if (newUserForm.nok_full_name) {
         const { error: nokError } = await supabase
           .from('next_of_kin')
           .insert({
-            user_id: authData.user.id,
+            user_id: userId,
             full_name: newUserForm.nok_full_name,
             relationship: newUserForm.nok_relationship || null,
             phone_number: newUserForm.nok_phone_number || null,
@@ -237,7 +241,7 @@ export const AdminUsersTab = () => {
       console.error('Error creating user:', error);
       toast({
         title: "Error",
-        description: "Failed to create user",
+        description: error instanceof Error ? error.message : "Failed to create user",
         variant: "destructive",
       });
     }
