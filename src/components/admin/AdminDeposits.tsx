@@ -86,8 +86,8 @@ export const AdminDeposits = () => {
       .from("check_deposits")
       .select(`
         *,
-        profiles!check_deposits_user_id_fkey (full_name, email),
-        accounts!check_deposits_account_id_fkey (account_number, account_type)
+        profiles!fk_check_deposits_user (full_name, email),
+        accounts (account_number, account_type)
       `)
       .order("created_at", { ascending: false });
 
@@ -104,8 +104,8 @@ export const AdminDeposits = () => {
       .from("crypto_deposits")
       .select(`
         *,
-        profiles!crypto_deposits_user_id_fkey (full_name, email),
-        accounts!crypto_deposits_account_id_fkey (account_number, account_type)
+        profiles!fk_crypto_deposits_user (full_name, email),
+        accounts (account_number, account_type)
       `)
       .order("created_at", { ascending: false });
 
