@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { AccountLockedDialog } from "@/components/AccountLockedDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -37,6 +38,7 @@ const Dashboard = () => {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [pendingLoanPayments, setPendingLoanPayments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showAccountLockedDialog, setShowAccountLockedDialog] = useState(false);
   const navigate = useNavigate();
 
   // Auto-logout functionality
@@ -52,10 +54,15 @@ const Dashboard = () => {
     // Redirect to auth if not logged in
     if (!user) {
       navigate("/auth");
-    } else if (user.id) {
+    } else if (user.id && profile) {
+      // Check if account is locked immediately when profile loads
+      if (profile.account_locked) {
+        setShowAccountLockedDialog(true);
+        return;
+      }
       fetchDashboardData();
     }
-  }, [user, navigate]);
+  }, [user, profile, navigate]);
 
   const fetchDashboardData = async () => {
     try {
@@ -120,6 +127,11 @@ const Dashboard = () => {
     } finally {
       setIsLoggingOut(false);
     }
+  };
+
+  const handleAccountLockedClose = async () => {
+    setShowAccountLockedDialog(false);
+    await handleLogout();
   };
   const navigationItems = [{
     id: "overview",
@@ -526,6 +538,12 @@ const Dashboard = () => {
           </div>
         </main>
       </div>
+      
+      {/* Account Locked Dialog */}
+      <AccountLockedDialog 
+        open={showAccountLockedDialog} 
+        onClose={handleAccountLockedClose} 
+      />
     </div>;
 };
 export default Dashboard;

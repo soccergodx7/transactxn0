@@ -1,8 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Shield, Bell, Settings, LogOut } from "lucide-react";
-import { useOptimizedAdminNotifications } from "@/hooks/useOptimizedAdminNotifications";
+import { Shield, Settings, LogOut } from "lucide-react";
+import { AdminNotificationDropdown } from "./AdminNotificationDropdown";
 
 interface AdminData {
   email: string;
@@ -19,7 +19,6 @@ interface AdminWelcomeProps {
 }
 
 export const AdminWelcome = ({ admin, onLogout, isLoggingOut, onSettingsClick }: AdminWelcomeProps) => {
-  const { counts } = useOptimizedAdminNotifications();
   
   const getInitials = (name: string) => {
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
@@ -55,18 +54,7 @@ export const AdminWelcome = ({ admin, onLogout, isLoggingOut, onSettingsClick }:
         </div>
         
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center space-y-2 sm:space-y-0 sm:space-x-2 flex-shrink-0">
-          <Button variant="outline" size="sm" className="flex-1 sm:flex-none relative">
-            <Bell className="h-4 w-4 sm:mr-2" />
-            <span className="hidden sm:inline">Alerts</span>
-            {counts.total > 0 && (
-              <Badge 
-                variant="destructive" 
-                className="absolute -top-1 -right-1 h-5 w-5 rounded-full p-0 flex items-center justify-center text-xs"
-              >
-                {counts.total > 99 ? '99+' : counts.total}
-              </Badge>
-            )}
-          </Button>
+          <AdminNotificationDropdown />
           <Button 
             variant="outline" 
             size="sm" 

@@ -1,0 +1,64 @@
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogDescription, 
+  DialogHeader, 
+  DialogTitle 
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { AlertTriangle, Phone } from "lucide-react";
+
+interface AccountLockedDialogProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export const AccountLockedDialog = ({ open, onClose }: AccountLockedDialogProps) => {
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-md"
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
+      >
+        <DialogHeader className="text-center space-y-4">
+          <div className="mx-auto w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
+            <AlertTriangle className="h-8 w-8 text-red-600" />
+          </div>
+          <DialogTitle className="text-xl font-bold text-red-600">
+            Account Locked
+          </DialogTitle>
+          <DialogDescription className="text-center space-y-4">
+            <p className="text-base">
+              Your account has been temporarily locked for security reasons.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Please contact StarBank customer service for immediate assistance and to unlock your account.
+            </p>
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="space-y-4 mt-6">
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-center">
+            <Phone className="h-6 w-6 text-blue-600 mx-auto mb-2" />
+            <p className="font-semibold text-blue-800">Contact Customer Service</p>
+            <p className="text-2xl font-bold text-blue-600 mt-1">1-800-STARBANK</p>
+            <p className="text-sm text-blue-600">(1-800-782-7226)</p>
+          </div>
+          
+          <div className="text-center text-xs text-muted-foreground space-y-1">
+            <p>Available 24/7 for your convenience</p>
+            <p>Have your account information ready when you call</p>
+          </div>
+          
+          <Button 
+            variant="outline" 
+            className="w-full" 
+            onClick={onClose}
+          >
+            Close
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
