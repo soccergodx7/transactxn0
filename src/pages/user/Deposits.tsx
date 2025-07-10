@@ -34,12 +34,23 @@ interface CheckDeposit {
   account_id: string;
 }
 
+interface CryptoDeposit {
+  id: string;
+  amount: number;
+  status: string;
+  created_at: string;
+  account_id: string;
+  crypto_type: string;
+  transaction_hash: string | null;
+}
+
 export const Deposits = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [cryptoConfigs, setCryptoConfigs] = useState<CryptoConfig[]>([]);
   const [checkDeposits, setCheckDeposits] = useState<CheckDeposit[]>([]);
+  const [cryptoDepositsHistory, setCryptoDepositsHistory] = useState<CryptoDeposit[]>([]);
   const [loading, setLoading] = useState(false);
 
   // Check deposit form state
@@ -65,6 +76,7 @@ export const Deposits = () => {
       fetchAccounts();
       fetchCryptoConfigs();
       fetchCheckDeposits();
+      fetchCryptoDepositsHistory();
     }
   }, [user]);
 
@@ -105,6 +117,20 @@ export const Deposits = () => {
       toast({ title: "Error", description: "Failed to fetch check deposits", variant: "destructive" });
     } else {
       setCheckDeposits(data || []);
+    }
+  };
+
+  const fetchCryptoDepositsHistory = async () => {
+    const { data, error } = await supabase
+      .from("crypto_deposits")
+      .select("*")
+      .eq("user_id", user?.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      toast({ title: "Error", description: "Failed to fetch crypto deposits", variant: "destructive" });
+    } else {
+      setCryptoDepositsHistory(data || []);
     }
   };
 
@@ -194,6 +220,7 @@ export const Deposits = () => {
 
       toast({ title: "Success", description: "Crypto deposit recorded successfully" });
       setCryptoForm({ account_id: "", crypto_type: "", amount: "", transaction_hash: "" });
+      fetchCryptoDepositsHistory();
     } catch (error) {
       toast({ title: "Error", description: "Failed to record crypto deposit", variant: "destructive" });
     } finally {
@@ -448,20 +475,39 @@ export const Deposits = () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {checkDeposits.length === 0 ? (
+                {checkDeposits.length === 0 && cryptoDepositsHistory.length === 0 ? (
                   <p className="text-center text-muted-foreground py-8">No deposits found</p>
                 ) : (
-                  checkDeposits.map((deposit) => (
-                    <div key={deposit.id} className="flex items-center justify-between p-4 border rounded-lg">
-                      <div>
-                        <p className="font-medium">${deposit.amount.toFixed(2)}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {new Date(deposit.created_at).toLocaleDateString()}
-                        </p>
+                  <>
+                    {/* Check Deposits */}
+                    {checkDeposits.map((deposit) => (
+                      <div key={`check-${deposit.id}`} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div>
+                          <p className="font-medium">Check Deposit - ${deposit.amount.toFixed(2)}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {new Date(deposit.created_at).toLocaleDateString()}
+                          </p>
+                        </div>
+                        {getStatusBadge(deposit.status)}
                       </div>
-                      {getStatusBadge(deposit.status)}
-                    </div>
-                  ))
+                    ))}
+                    
+                    {/* Crypto Deposits */}
+                    {cryptoDepositsHistory.map((deposit) => (
+                      <div key={`crypto-${deposit.id}`} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div>
+                          <p className="font-medium">{deposit.crypto_type} Deposit - ${deposit.amount.toFixed(2)}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {new Date(deposit.created_at).toLocaleDateString()}
+                            {deposit.transaction_hash && (
+                              <> • Hash: {deposit.transaction_hash.substring(0, 8)}...</>
+                            )}
+                          </p>
+                        </div>
+                        {getStatusBadge(deposit.status)}
+                      </div>
+                    ))}
+                  </>
                 )}
               </div>
             </CardContent>
