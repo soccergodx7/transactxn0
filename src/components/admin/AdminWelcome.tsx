@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Shield, Bell, Settings, LogOut } from "lucide-react";
 import { useOptimizedAdminNotifications } from "@/hooks/useOptimizedAdminNotifications";
@@ -8,6 +8,7 @@ interface AdminData {
   email: string;
   name: string;
   role: string;
+  avatar_url?: string;
 }
 
 interface AdminWelcomeProps {
@@ -29,6 +30,13 @@ export const AdminWelcome = ({ admin, onLogout, isLoggingOut, onSettingsClick }:
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="flex items-center space-x-2 sm:space-x-4 min-w-0">
           <Avatar className="h-12 w-12 sm:h-16 sm:w-16 bg-primary flex-shrink-0">
+            {admin.avatar_url && (
+              <AvatarImage 
+                src={admin.avatar_url} 
+                alt={admin.name}
+                className="object-cover"
+              />
+            )}
             <AvatarFallback className="text-white text-sm sm:text-lg font-semibold">
               {getInitials(admin.name)}
             </AvatarFallback>

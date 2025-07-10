@@ -167,6 +167,13 @@ export const InternationalTransfer = () => {
     setTransferStep('progress');
     
     try {
+      console.log('Processing international transfer:', {
+        user_id: user?.id,
+        from_account_id: formData.fromAccount,
+        amount: parseFloat(formData.amount),
+        recipient_name: formData.recipientName
+      });
+
       const { data, error } = await supabase
         .from('foreign_remittances')
         .insert({
@@ -183,9 +190,15 @@ export const InternationalTransfer = () => {
           purpose_of_transfer: formData.purposeOfTransfer,
           priority: formData.priority,
           status: 'pending'
-        });
+        })
+        .select();
 
-      if (error) throw error;
+      if (error) {
+        console.error('Database error:', error);
+        throw error;
+      }
+
+      console.log('Transfer created successfully:', data);
 
       const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
       

@@ -143,8 +143,9 @@ const AdminDashboard = () => {
             admin={{ 
               email: profile?.email || '',
               name: profile?.full_name || 'Admin',
-              role: profile?.role || 'admin'
-            }} 
+              role: profile?.role || 'admin',
+              avatar_url: profile?.avatar_url || undefined
+            }}
             onLogout={handleLogout} 
             isLoggingOut={isLoggingOut}
             onSettingsClick={() => setActiveSection('settings')}
