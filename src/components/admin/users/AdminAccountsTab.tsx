@@ -180,15 +180,17 @@ export const AdminAccountsTab = () => {
       case 'pending':
       case 'open':
       case 'in_progress':
+      case 'awaiting_deposit':
         return 'bg-yellow-100 text-yellow-800';
       case 'frozen':
+      case 'dormant':
       case 'locked':
       case 'rejected':
       case 'failed':
       case 'closed':
         return 'bg-red-100 text-red-800';
-      case 'suspended':
-        return 'bg-orange-100 text-orange-800';
+      case 'inactive':
+        return 'bg-gray-100 text-gray-800';
       default:
         return 'bg-gray-100 text-gray-800';
     }
@@ -277,11 +279,11 @@ export const AdminAccountsTab = () => {
                                 <TableCell className="font-medium">
                                   ${formatAmount(account.balance)}
                                 </TableCell>
-                                <TableCell>
-                                  <Badge className={getStatusColor(account.status)}>
-                                    {account.status === 'frozen' ? 'locked' : account.status}
-                                  </Badge>
-                                </TableCell>
+                                 <TableCell>
+                                   <Badge className={getStatusColor(account.status)}>
+                                     {account.status === 'awaiting_deposit' ? 'awaiting deposit' : account.status}
+                                   </Badge>
+                                 </TableCell>
                                 <TableCell>
                                   {new Date(account.created_at).toLocaleDateString()}
                                 </TableCell>
@@ -347,21 +349,21 @@ export const AdminAccountsTab = () => {
             </Button>
             <Button 
               variant="outline" 
-              onClick={() => selectedAccount && handleAccountStatusUpdate(selectedAccount.id, 'locked')}
-            >
-              Locked
-            </Button>
-            <Button 
-              variant="outline" 
               onClick={() => selectedAccount && handleAccountStatusUpdate(selectedAccount.id, 'inactive')}
             >
               Inactive
             </Button>
             <Button 
               variant="outline" 
-              onClick={() => selectedAccount && handleAccountStatusUpdate(selectedAccount.id, 'suspended')}
+              onClick={() => selectedAccount && handleAccountStatusUpdate(selectedAccount.id, 'dormant')}
             >
-              Suspended
+              Dormant
+            </Button>
+            <Button 
+              variant="outline" 
+              onClick={() => selectedAccount && handleAccountStatusUpdate(selectedAccount.id, 'frozen')}
+            >
+              Frozen
             </Button>
             <Button 
               variant="outline" 
@@ -372,8 +374,13 @@ export const AdminAccountsTab = () => {
             <Button 
               variant="outline" 
               onClick={() => selectedAccount && handleAccountStatusUpdate(selectedAccount.id, 'awaiting_deposit')}
+              disabled={selectedAccount && selectedAccount.balance > 0}
+              className={selectedAccount && selectedAccount.balance > 0 ? 'opacity-50 cursor-not-allowed' : ''}
             >
               Awaiting Initial Deposit
+              {selectedAccount && selectedAccount.balance > 0 && (
+                <span className="ml-2 text-xs">(Account has balance)</span>
+              )}
             </Button>
           </div>
         </DialogContent>

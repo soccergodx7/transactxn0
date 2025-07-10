@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Users, Search, CheckCircle, Lock, Edit, Plus, Trash2, UserPlus, CreditCard } from "lucide-react";
+import { Users, Search, CheckCircle, Lock, Edit, Plus, Trash2, UserPlus, CreditCard, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { UserEditModal } from "./UserEditModal";
@@ -50,7 +50,12 @@ export const AdminUsersTab = () => {
     phone: "",
     date_of_birth: "",
     address: "",
+    nok_full_name: "",
+    nok_relationship: "",
+    nok_phone_number: "",
+    nok_email: "",
   });
+  const [showPassword, setShowPassword] = useState(false);
   const [newAccountForm, setNewAccountForm] = useState({
     account_type: "checking",
     balance: "0",
@@ -182,6 +187,24 @@ export const AdminUsersTab = () => {
 
       if (profileError) throw profileError;
 
+      // Create Next-Of-Kin record if data is provided
+      if (newUserForm.nok_full_name) {
+        const { error: nokError } = await supabase
+          .from('next_of_kin')
+          .insert({
+            user_id: authData.user.id,
+            full_name: newUserForm.nok_full_name,
+            relationship: newUserForm.nok_relationship || null,
+            phone_number: newUserForm.nok_phone_number || null,
+            email: newUserForm.nok_email || null,
+          });
+
+        if (nokError) {
+          console.error('Error creating next-of-kin:', nokError);
+          // Don't throw error here as the main user creation was successful
+        }
+      }
+
       toast({
         title: "Success",
         description: "User created successfully",
@@ -195,7 +218,12 @@ export const AdminUsersTab = () => {
         phone: "",
         date_of_birth: "",
         address: "",
+        nok_full_name: "",
+        nok_relationship: "",
+        nok_phone_number: "",
+        nok_email: "",
       });
+      setShowPassword(false);
       setAddUserDialogOpen(false);
       fetchUsers();
     } catch (error) {
@@ -413,14 +441,30 @@ export const AdminUsersTab = () => {
               </div>
               <div>
                 <Label htmlFor="password">Password *</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  value={newUserForm.password}
-                  onChange={(e) => setNewUserForm(prev => ({ ...prev, password: e.target.value }))}
-                  placeholder="Minimum 6 characters"
-                  required
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    value={newUserForm.password}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, password: e.target.value }))}
+                    placeholder="Minimum 6 characters"
+                    required
+                    className="pr-10"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                    onClick={() => setShowPassword(prev => !prev)}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
               </div>
             </div>
             
@@ -478,6 +522,63 @@ export const AdminUsersTab = () => {
                   <SelectItem value="admin">Admin</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+
+            {/* Next-Of-Kin Section */}
+            <div className="space-y-4 border-t pt-4">
+              <h3 className="text-lg font-semibold">Next of Kin Information</h3>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="nok_full_name">Full Name</Label>
+                  <Input
+                    id="nok_full_name"
+                    value={newUserForm.nok_full_name}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, nok_full_name: e.target.value }))}
+                    placeholder="Next of kin full name"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="nok_relationship">Relationship</Label>
+                  <Select value={newUserForm.nok_relationship} onValueChange={(value) => setNewUserForm(prev => ({ ...prev, nok_relationship: value }))}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select relationship" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="spouse">Spouse</SelectItem>
+                      <SelectItem value="parent">Parent</SelectItem>
+                      <SelectItem value="child">Child</SelectItem>
+                      <SelectItem value="sibling">Sibling</SelectItem>
+                      <SelectItem value="relative">Other Relative</SelectItem>
+                      <SelectItem value="friend">Friend</SelectItem>
+                      <SelectItem value="other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="nok_phone_number">Phone Number</Label>
+                  <Input
+                    id="nok_phone_number"
+                    type="tel"
+                    value={newUserForm.nok_phone_number}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, nok_phone_number: e.target.value }))}
+                    placeholder="+1 (555) 123-4567"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="nok_email">Email Address</Label>
+                  <Input
+                    id="nok_email"
+                    type="email"
+                    value={newUserForm.nok_email}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, nok_email: e.target.value }))}
+                    placeholder="nextofkin@example.com"
+                  />
+                </div>
+              </div>
             </div>
           </div>
           <div className="flex gap-2 justify-end">
