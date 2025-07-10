@@ -34,7 +34,7 @@ export const AccountLockedDialog = ({ open, onClose }: AccountLockedDialogProps)
           <div className="mx-auto w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
             <AlertTriangle className="h-8 w-8 text-red-600" />
           </div>
-          <DialogTitle className="text-xl font-bold text-red-600">
+          <DialogTitle className="text-xl font-bold text-red-600 text-center">
             Account Locked
           </DialogTitle>
           <DialogDescription className="text-center space-y-4">
