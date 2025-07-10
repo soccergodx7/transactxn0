@@ -179,6 +179,129 @@ export type Database = {
           },
         ]
       }
+      check_deposits: {
+        Row: {
+          account_id: string
+          admin_notes: string | null
+          amount: number
+          back_image_url: string | null
+          created_at: string
+          front_image_url: string | null
+          id: string
+          processed_at: string | null
+          processed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          admin_notes?: string | null
+          amount: number
+          back_image_url?: string | null
+          created_at?: string
+          front_image_url?: string | null
+          id?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_id?: string
+          admin_notes?: string | null
+          amount?: number
+          back_image_url?: string | null
+          created_at?: string
+          front_image_url?: string | null
+          id?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      crypto_deposit_config: {
+        Row: {
+          created_at: string
+          crypto_type: string
+          id: string
+          is_active: boolean
+          qr_code_url: string | null
+          updated_at: string
+          wallet_address: string
+        }
+        Insert: {
+          created_at?: string
+          crypto_type: string
+          id?: string
+          is_active?: boolean
+          qr_code_url?: string | null
+          updated_at?: string
+          wallet_address: string
+        }
+        Update: {
+          created_at?: string
+          crypto_type?: string
+          id?: string
+          is_active?: boolean
+          qr_code_url?: string | null
+          updated_at?: string
+          wallet_address?: string
+        }
+        Relationships: []
+      }
+      crypto_deposits: {
+        Row: {
+          account_id: string
+          admin_notes: string | null
+          amount: number
+          created_at: string
+          crypto_type: string
+          id: string
+          processed_at: string | null
+          processed_by: string | null
+          status: string
+          transaction_hash: string | null
+          updated_at: string
+          user_id: string
+          wallet_address_used: string
+        }
+        Insert: {
+          account_id: string
+          admin_notes?: string | null
+          amount: number
+          created_at?: string
+          crypto_type: string
+          id?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          status?: string
+          transaction_hash?: string | null
+          updated_at?: string
+          user_id: string
+          wallet_address_used: string
+        }
+        Update: {
+          account_id?: string
+          admin_notes?: string | null
+          amount?: number
+          created_at?: string
+          crypto_type?: string
+          id?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          status?: string
+          transaction_hash?: string | null
+          updated_at?: string
+          user_id?: string
+          wallet_address_used?: string
+        }
+        Relationships: []
+      }
       foreign_remittances: {
         Row: {
           admin_notes: string | null

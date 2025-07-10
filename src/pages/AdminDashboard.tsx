@@ -17,6 +17,7 @@ import { AdminReports } from "@/components/admin/AdminReports";
 import { AdminAuditLogs } from "@/components/admin/AdminAuditLogs";
 import { AdminDatabaseStats } from "@/components/admin/AdminDatabaseStats";
 import { AdminSecurityCenter } from "@/components/admin/AdminSecurityCenter";
+import { AdminDeposits } from "@/components/admin/AdminDeposits";
 
 const AdminDashboard = () => {
   const { user, profile, signOut } = useAuth();
@@ -83,6 +84,8 @@ const AdminDashboard = () => {
         return <RefactoredAdminUserManagement />;
       case "transactions":
         return <AdminTransactions />;
+      case "deposits":
+        return <AdminDeposits />;
       case "reports":
         return <AdminReports />;
       case "audit":

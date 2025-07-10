@@ -1,0 +1,465 @@
+import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { Upload, QrCode, FileText, DollarSign } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+
+interface Account {
+  id: string;
+  account_number: string;
+  account_type: string;
+  balance: number;
+}
+
+interface CryptoConfig {
+  id: string;
+  crypto_type: string;
+  wallet_address: string;
+  qr_code_url: string | null;
+  is_active: boolean;
+}
+
+interface CheckDeposit {
+  id: string;
+  amount: number;
+  status: string;
+  created_at: string;
+  account_id: string;
+}
+
+export const Deposits = () => {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [cryptoConfigs, setCryptoConfigs] = useState<CryptoConfig[]>([]);
+  const [checkDeposits, setCheckDeposits] = useState<CheckDeposit[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  // Check deposit form state
+  const [checkForm, setCheckForm] = useState({
+    account_id: "",
+    amount: "",
+    front_image: null as File | null,
+    back_image: null as File | null
+  });
+  const [frontPreview, setFrontPreview] = useState<string | null>(null);
+  const [backPreview, setBackPreview] = useState<string | null>(null);
+
+  // Crypto deposit form state
+  const [cryptoForm, setCryptoForm] = useState({
+    account_id: "",
+    crypto_type: "",
+    amount: "",
+    transaction_hash: ""
+  });
+
+  useEffect(() => {
+    if (user) {
+      fetchAccounts();
+      fetchCryptoConfigs();
+      fetchCheckDeposits();
+    }
+  }, [user]);
+
+  const fetchAccounts = async () => {
+    const { data, error } = await supabase
+      .from("accounts")
+      .select("*")
+      .eq("user_id", user?.id);
+
+    if (error) {
+      toast({ title: "Error", description: "Failed to fetch accounts", variant: "destructive" });
+    } else {
+      setAccounts(data || []);
+    }
+  };
+
+  const fetchCryptoConfigs = async () => {
+    const { data, error } = await supabase
+      .from("crypto_deposit_config")
+      .select("*")
+      .eq("is_active", true);
+
+    if (error) {
+      toast({ title: "Error", description: "Failed to fetch crypto configs", variant: "destructive" });
+    } else {
+      setCryptoConfigs(data || []);
+    }
+  };
+
+  const fetchCheckDeposits = async () => {
+    const { data, error } = await supabase
+      .from("check_deposits")
+      .select("*")
+      .eq("user_id", user?.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      toast({ title: "Error", description: "Failed to fetch check deposits", variant: "destructive" });
+    } else {
+      setCheckDeposits(data || []);
+    }
+  };
+
+  const handleImageUpload = (file: File, type: 'front' | 'back') => {
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const preview = e.target?.result as string;
+        if (type === 'front') {
+          setFrontPreview(preview);
+          setCheckForm(prev => ({ ...prev, front_image: file }));
+        } else {
+          setBackPreview(preview);
+          setCheckForm(prev => ({ ...prev, back_image: file }));
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const uploadImage = async (file: File, fileName: string) => {
+    const { data, error } = await supabase.storage
+      .from("deposits")
+      .upload(`${user?.id}/${fileName}`, file);
+
+    if (error) throw error;
+    return data.path;
+  };
+
+  const submitCheckDeposit = async () => {
+    if (!checkForm.account_id || !checkForm.amount || !checkForm.front_image || !checkForm.back_image) {
+      toast({ title: "Error", description: "Please fill all fields and upload both images", variant: "destructive" });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const frontPath = await uploadImage(checkForm.front_image, `check_front_${Date.now()}.jpg`);
+      const backPath = await uploadImage(checkForm.back_image, `check_back_${Date.now()}.jpg`);
+
+      const { error } = await supabase
+        .from("check_deposits")
+        .insert({
+          user_id: user?.id,
+          account_id: checkForm.account_id,
+          amount: parseFloat(checkForm.amount),
+          front_image_url: frontPath,
+          back_image_url: backPath
+        });
+
+      if (error) throw error;
+
+      toast({ title: "Success", description: "Check deposit submitted successfully" });
+      setCheckForm({ account_id: "", amount: "", front_image: null, back_image: null });
+      setFrontPreview(null);
+      setBackPreview(null);
+      fetchCheckDeposits();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to submit check deposit", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submitCryptoDeposit = async () => {
+    if (!cryptoForm.account_id || !cryptoForm.crypto_type || !cryptoForm.amount) {
+      toast({ title: "Error", description: "Please fill all required fields", variant: "destructive" });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const selectedConfig = cryptoConfigs.find(c => c.crypto_type === cryptoForm.crypto_type);
+      
+      const { error } = await supabase
+        .from("crypto_deposits")
+        .insert({
+          user_id: user?.id,
+          account_id: cryptoForm.account_id,
+          crypto_type: cryptoForm.crypto_type,
+          amount: parseFloat(cryptoForm.amount),
+          transaction_hash: cryptoForm.transaction_hash,
+          wallet_address_used: selectedConfig?.wallet_address || ""
+        });
+
+      if (error) throw error;
+
+      toast({ title: "Success", description: "Crypto deposit recorded successfully" });
+      setCryptoForm({ account_id: "", crypto_type: "", amount: "", transaction_hash: "" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to record crypto deposit", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    const statusConfig = {
+      pending: { variant: "secondary" as const, label: "Pending" },
+      approved: { variant: "default" as const, label: "Approved" },
+      rejected: { variant: "destructive" as const, label: "Rejected" },
+      processed: { variant: "default" as const, label: "Processed" },
+      awaiting_clearance: { variant: "secondary" as const, label: "Awaiting Clearance" },
+      failed_to_clear: { variant: "destructive" as const, label: "Failed to Clear" }
+    };
+    
+    const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.pending;
+    return <Badge variant={config.variant}>{config.label}</Badge>;
+  };
+
+  const selectedCryptoConfig = cryptoConfigs.find(c => c.crypto_type === cryptoForm.crypto_type);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center space-x-2">
+        <DollarSign className="h-6 w-6" />
+        <h1 className="text-2xl font-bold">Deposits</h1>
+      </div>
+
+      <Tabs defaultValue="check" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="check">Check Deposit</TabsTrigger>
+          <TabsTrigger value="crypto">Crypto Deposit</TabsTrigger>
+          <TabsTrigger value="history">Deposit History</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="check">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center space-x-2">
+                <Upload className="h-5 w-5" />
+                <span>Check Deposit</span>
+              </CardTitle>
+              <CardDescription>
+                Upload front and back images of your check for deposit
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="check-account">Deposit to Account</Label>
+                  <Select value={checkForm.account_id} onValueChange={(value) => 
+                    setCheckForm(prev => ({ ...prev, account_id: value }))
+                  }>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select account" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accounts.map((account) => (
+                        <SelectItem key={account.id} value={account.id}>
+                          {account.account_type} - {account.account_number}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="check-amount">Amount</Label>
+                  <Input
+                    id="check-amount"
+                    type="number"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={checkForm.amount}
+                    onChange={(e) => setCheckForm(prev => ({ ...prev, amount: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Front of Check</Label>
+                  <div className="border-2 border-dashed border-border rounded-lg p-4 text-center">
+                    {frontPreview ? (
+                      <img src={frontPreview} alt="Front of check" className="max-w-full h-32 object-contain mx-auto" />
+                    ) : (
+                      <div className="text-muted-foreground">
+                        <Upload className="h-8 w-8 mx-auto mb-2" />
+                        <p>Upload front image</p>
+                      </div>
+                    )}
+                    <Input
+                      type="file"
+                      accept="image/*"
+                      className="mt-2"
+                      onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0], 'front')}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Back of Check</Label>
+                  <div className="border-2 border-dashed border-border rounded-lg p-4 text-center">
+                    {backPreview ? (
+                      <img src={backPreview} alt="Back of check" className="max-w-full h-32 object-contain mx-auto" />
+                    ) : (
+                      <div className="text-muted-foreground">
+                        <Upload className="h-8 w-8 mx-auto mb-2" />
+                        <p>Upload back image</p>
+                      </div>
+                    )}
+                    <Input
+                      type="file"
+                      accept="image/*"
+                      className="mt-2"
+                      onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0], 'back')}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <Button onClick={submitCheckDeposit} disabled={loading} className="w-full">
+                {loading ? "Submitting..." : "Submit Check Deposit"}
+              </Button>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="crypto">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center space-x-2">
+                <QrCode className="h-5 w-5" />
+                <span>Crypto Deposit</span>
+              </CardTitle>
+              <CardDescription>
+                Make a deposit using cryptocurrency
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="crypto-account">Deposit to Account</Label>
+                  <Select value={cryptoForm.account_id} onValueChange={(value) => 
+                    setCryptoForm(prev => ({ ...prev, account_id: value }))
+                  }>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select account" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accounts.map((account) => (
+                        <SelectItem key={account.id} value={account.id}>
+                          {account.account_type} - {account.account_number}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="crypto-type">Cryptocurrency</Label>
+                  <Select value={cryptoForm.crypto_type} onValueChange={(value) => 
+                    setCryptoForm(prev => ({ ...prev, crypto_type: value }))
+                  }>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select crypto" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {cryptoConfigs.map((config) => (
+                        <SelectItem key={config.id} value={config.crypto_type}>
+                          {config.crypto_type}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {selectedCryptoConfig && (
+                <Card className="bg-muted/50">
+                  <CardContent className="pt-6">
+                    <div className="text-center space-y-4">
+                      <h3 className="font-semibold">Send {selectedCryptoConfig.crypto_type} to:</h3>
+                      {selectedCryptoConfig.qr_code_url && (
+                        <div className="flex justify-center">
+                          <img 
+                            src={selectedCryptoConfig.qr_code_url} 
+                            alt="QR Code" 
+                            className="w-32 h-32 border rounded"
+                          />
+                        </div>
+                      )}
+                      <div className="bg-background p-3 rounded border">
+                        <code className="text-sm break-all">{selectedCryptoConfig.wallet_address}</code>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="crypto-amount">Amount (USD)</Label>
+                  <Input
+                    id="crypto-amount"
+                    type="number"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={cryptoForm.amount}
+                    onChange={(e) => setCryptoForm(prev => ({ ...prev, amount: e.target.value }))}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="transaction-hash">Transaction Hash (Optional)</Label>
+                  <Input
+                    id="transaction-hash"
+                    placeholder="Enter transaction hash"
+                    value={cryptoForm.transaction_hash}
+                    onChange={(e) => setCryptoForm(prev => ({ ...prev, transaction_hash: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <Button onClick={submitCryptoDeposit} disabled={loading} className="w-full">
+                {loading ? "Recording..." : "Record Crypto Deposit"}
+              </Button>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="history">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center space-x-2">
+                <FileText className="h-5 w-5" />
+                <span>Deposit History</span>
+              </CardTitle>
+              <CardDescription>
+                View your recent check deposits
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {checkDeposits.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-8">No deposits found</p>
+                ) : (
+                  checkDeposits.map((deposit) => (
+                    <div key={deposit.id} className="flex items-center justify-between p-4 border rounded-lg">
+                      <div>
+                        <p className="font-medium">${deposit.amount.toFixed(2)}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {new Date(deposit.created_at).toLocaleDateString()}
+                        </p>
+                      </div>
+                      {getStatusBadge(deposit.status)}
+                    </div>
+                  ))
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+};

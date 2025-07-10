@@ -1,0 +1,464 @@
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Upload, Eye, Check, X, Edit, QrCode } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+
+interface CheckDeposit {
+  id: string;
+  user_id: string;
+  account_id: string;
+  amount: number;
+  front_image_url: string;
+  back_image_url: string;
+  status: string;
+  admin_notes: string | null;
+  created_at: string;
+  processed_at: string | null;
+  processed_by: string | null;
+  profiles: {
+    full_name: string;
+    email: string;
+  } | null;
+  accounts: {
+    account_number: string;
+    account_type: string;
+  } | null;
+}
+
+interface CryptoDeposit {
+  id: string;
+  user_id: string;
+  account_id: string;
+  crypto_type: string;
+  amount: number;
+  transaction_hash: string | null;
+  wallet_address_used: string;
+  status: string;
+  admin_notes: string | null;
+  created_at: string;
+  profiles: {
+    full_name: string;
+    email: string;
+  } | null;
+  accounts: {
+    account_number: string;
+    account_type: string;
+  } | null;
+}
+
+interface CryptoConfig {
+  id: string;
+  crypto_type: string;
+  wallet_address: string;
+  qr_code_url: string | null;
+  is_active: boolean;
+}
+
+export const AdminDeposits = () => {
+  const { toast } = useToast();
+  const [checkDeposits, setCheckDeposits] = useState<CheckDeposit[]>([]);
+  const [cryptoDeposits, setCryptoDeposits] = useState<CryptoDeposit[]>([]);
+  const [cryptoConfigs, setCryptoConfigs] = useState<CryptoConfig[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [selectedDeposit, setSelectedDeposit] = useState<CheckDeposit | null>(null);
+  const [adminNotes, setAdminNotes] = useState("");
+  const [newStatus, setNewStatus] = useState("");
+
+  useEffect(() => {
+    fetchCheckDeposits();
+    fetchCryptoDeposits();
+    fetchCryptoConfigs();
+  }, []);
+
+  const fetchCheckDeposits = async () => {
+    const { data, error } = await supabase
+      .from("check_deposits")
+      .select(`
+        *,
+        profiles:user_id (full_name, email),
+        accounts:account_id (account_number, account_type)
+      `)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      toast({ title: "Error", description: "Failed to fetch check deposits", variant: "destructive" });
+    } else {
+      setCheckDeposits((data as any) || []);
+    }
+  };
+
+  const fetchCryptoDeposits = async () => {
+    const { data, error } = await supabase
+      .from("crypto_deposits")
+      .select(`
+        *,
+        profiles:user_id (full_name, email),
+        accounts:account_id (account_number, account_type)
+      `)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      toast({ title: "Error", description: "Failed to fetch crypto deposits", variant: "destructive" });
+    } else {
+      setCryptoDeposits((data as any) || []);
+    }
+  };
+
+  const fetchCryptoConfigs = async () => {
+    const { data, error } = await supabase
+      .from("crypto_deposit_config")
+      .select("*")
+      .order("crypto_type");
+
+    if (error) {
+      toast({ title: "Error", description: "Failed to fetch crypto configs", variant: "destructive" });
+    } else {
+      setCryptoConfigs(data || []);
+    }
+  };
+
+  const updateCheckDepositStatus = async (depositId: string, status: string, notes?: string) => {
+    setLoading(true);
+    try {
+      const { error } = await supabase
+        .from("check_deposits")
+        .update({
+          status,
+          admin_notes: notes,
+          processed_at: new Date().toISOString(),
+          processed_by: (await supabase.auth.getUser()).data.user?.id
+        })
+        .eq("id", depositId);
+
+      if (error) throw error;
+
+      toast({ title: "Success", description: "Deposit status updated" });
+      fetchCheckDeposits();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to update deposit status", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateCryptoConfig = async (configId: string, updates: Partial<CryptoConfig>) => {
+    setLoading(true);
+    try {
+      const { error } = await supabase
+        .from("crypto_deposit_config")
+        .update(updates)
+        .eq("id", configId);
+
+      if (error) throw error;
+
+      toast({ title: "Success", description: "Crypto config updated" });
+      fetchCryptoConfigs();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to update crypto config", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const uploadQRCode = async (file: File, cryptoType: string) => {
+    setLoading(true);
+    try {
+      const fileName = `qr_${cryptoType}_${Date.now()}.jpg`;
+      const { data, error } = await supabase.storage
+        .from("deposits")
+        .upload(`admin/${fileName}`, file);
+
+      if (error) throw error;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from("deposits")
+        .getPublicUrl(data.path);
+
+      return publicUrl;
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to upload QR code", variant: "destructive" });
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    const statusConfig = {
+      pending: { variant: "secondary" as const, label: "Pending" },
+      approved: { variant: "default" as const, label: "Approved" },
+      rejected: { variant: "destructive" as const, label: "Rejected" },
+      processed: { variant: "default" as const, label: "Processed" },
+      awaiting_clearance: { variant: "secondary" as const, label: "Awaiting Clearance" },
+      failed_to_clear: { variant: "destructive" as const, label: "Failed to Clear" }
+    };
+    
+    const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.pending;
+    return <Badge variant={config.variant}>{config.label}</Badge>;
+  };
+
+  const getImageUrl = (path: string) => {
+    const { data } = supabase.storage.from("deposits").getPublicUrl(path);
+    return data.publicUrl;
+  };
+
+  return (
+    <div className="space-y-6">
+      <Tabs defaultValue="check-deposits" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="check-deposits">Check Deposits</TabsTrigger>
+          <TabsTrigger value="crypto-deposits">Crypto Deposits</TabsTrigger>
+          <TabsTrigger value="crypto-settings">Crypto Settings</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="check-deposits">
+          <Card>
+            <CardHeader>
+              <CardTitle>Check Deposits</CardTitle>
+              <CardDescription>Manage check deposit requests from users</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>User</TableHead>
+                    <TableHead>Account</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {checkDeposits.map((deposit) => (
+                    <TableRow key={deposit.id}>
+                      <TableCell>
+                        <div>
+                          <p className="font-medium">{deposit.profiles?.full_name}</p>
+                          <p className="text-sm text-muted-foreground">{deposit.profiles?.email}</p>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {deposit.accounts?.account_type} - {deposit.accounts?.account_number}
+                      </TableCell>
+                      <TableCell>${deposit.amount.toFixed(2)}</TableCell>
+                      <TableCell>{getStatusBadge(deposit.status)}</TableCell>
+                      <TableCell>{new Date(deposit.created_at).toLocaleDateString()}</TableCell>
+                      <TableCell className="space-x-2">
+                        <Dialog>
+                          <DialogTrigger asChild>
+                            <Button size="sm" variant="outline" onClick={() => setSelectedDeposit(deposit)}>
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent className="max-w-4xl">
+                            <DialogHeader>
+                              <DialogTitle>Check Deposit Details</DialogTitle>
+                            </DialogHeader>
+                            <div className="space-y-4">
+                              <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                  <Label>Front of Check</Label>
+                                  <img 
+                                    src={getImageUrl(deposit.front_image_url)} 
+                                    alt="Front of check" 
+                                    className="w-full border rounded"
+                                  />
+                                </div>
+                                <div>
+                                  <Label>Back of Check</Label>
+                                  <img 
+                                    src={getImageUrl(deposit.back_image_url)} 
+                                    alt="Back of check" 
+                                    className="w-full border rounded"
+                                  />
+                                </div>
+                              </div>
+                              <div className="space-y-2">
+                                <Label>Status</Label>
+                                <Select value={newStatus || deposit.status} onValueChange={setNewStatus}>
+                                  <SelectTrigger>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="pending">Pending</SelectItem>
+                                    <SelectItem value="approved">Approved</SelectItem>
+                                    <SelectItem value="rejected">Rejected</SelectItem>
+                                    <SelectItem value="processed">Processed</SelectItem>
+                                    <SelectItem value="awaiting_clearance">Awaiting Clearance</SelectItem>
+                                    <SelectItem value="failed_to_clear">Failed to Clear</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div className="space-y-2">
+                                <Label>Admin Notes</Label>
+                                <Textarea
+                                  value={adminNotes || deposit.admin_notes || ""}
+                                  onChange={(e) => setAdminNotes(e.target.value)}
+                                  placeholder="Add notes..."
+                                />
+                              </div>
+                              <Button
+                                onClick={() => {
+                                  updateCheckDepositStatus(
+                                    deposit.id, 
+                                    newStatus || deposit.status, 
+                                    adminNotes || deposit.admin_notes || undefined
+                                  );
+                                  setNewStatus("");
+                                  setAdminNotes("");
+                                }}
+                                disabled={loading}
+                              >
+                                Update Deposit
+                              </Button>
+                            </div>
+                          </DialogContent>
+                        </Dialog>
+
+                        {deposit.status === "pending" && (
+                          <>
+                            <Button
+                              size="sm"
+                              onClick={() => updateCheckDepositStatus(deposit.id, "approved")}
+                              disabled={loading}
+                            >
+                              <Check className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => updateCheckDepositStatus(deposit.id, "rejected")}
+                              disabled={loading}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="crypto-deposits">
+          <Card>
+            <CardHeader>
+              <CardTitle>Crypto Deposits</CardTitle>
+              <CardDescription>View crypto deposit attempts from users</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>User</TableHead>
+                    <TableHead>Account</TableHead>
+                    <TableHead>Crypto</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Transaction Hash</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Date</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {cryptoDeposits.map((deposit) => (
+                    <TableRow key={deposit.id}>
+                      <TableCell>
+                        <div>
+                          <p className="font-medium">{deposit.profiles?.full_name}</p>
+                          <p className="text-sm text-muted-foreground">{deposit.profiles?.email}</p>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {deposit.accounts?.account_type} - {deposit.accounts?.account_number}
+                      </TableCell>
+                      <TableCell>{deposit.crypto_type}</TableCell>
+                      <TableCell>${deposit.amount.toFixed(2)}</TableCell>
+                      <TableCell>
+                        <code className="text-xs">{deposit.transaction_hash || "N/A"}</code>
+                      </TableCell>
+                      <TableCell>{getStatusBadge(deposit.status)}</TableCell>
+                      <TableCell>{new Date(deposit.created_at).toLocaleDateString()}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="crypto-settings">
+          <Card>
+            <CardHeader>
+              <CardTitle>Crypto Configuration</CardTitle>
+              <CardDescription>Manage cryptocurrency deposit settings</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-6">
+                {cryptoConfigs.map((config) => (
+                  <Card key={config.id}>
+                    <CardContent className="pt-6">
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-lg font-semibold">{config.crypto_type}</h3>
+                          <Switch
+                            checked={config.is_active}
+                            onCheckedChange={(checked) => updateCryptoConfig(config.id, { is_active: checked })}
+                          />
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label>Wallet Address</Label>
+                          <Input
+                            value={config.wallet_address}
+                            onChange={(e) => updateCryptoConfig(config.id, { wallet_address: e.target.value })}
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label>QR Code</Label>
+                          <div className="flex items-center space-x-4">
+                            {config.qr_code_url && (
+                              <img src={config.qr_code_url} alt="QR Code" className="w-16 h-16 border rounded" />
+                            )}
+                            <Input
+                              type="file"
+                              accept="image/*"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  const url = await uploadQRCode(file, config.crypto_type);
+                                  if (url) {
+                                    updateCryptoConfig(config.id, { qr_code_url: url });
+                                  }
+                                }
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+};

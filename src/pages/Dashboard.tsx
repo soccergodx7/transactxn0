@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Vault, CreditCard, TrendingUp, Shield, LogOut, User, Bell, Settings, DollarSign, FileText, ArrowLeftRight, BarChart3, Menu, X, CheckCircle, AlertCircle, Eye, EyeOff, Lock, Calendar } from "lucide-react";
+import { Vault, CreditCard, TrendingUp, Shield, LogOut, User, Bell, Settings, DollarSign, FileText, ArrowLeftRight, BarChart3, Menu, X, CheckCircle, AlertCircle, Eye, EyeOff, Lock, Calendar, Upload } from "lucide-react";
 import { useInactivityTimer } from "@/hooks/useInactivityTimer";
 import { Transactions } from "@/pages/user/Transactions";
 import { Transfers } from "@/pages/user/Transfers";
@@ -22,6 +22,7 @@ import { Support } from "@/pages/user/Support";
 import { Statements } from "@/pages/user/Statements";
 import { PayBills } from "@/pages/user/PayBills";
 import { Loans } from "@/pages/user/Loans";
+import { Deposits } from "@/pages/user/Deposits";
 import { NotificationDropdown } from "@/components/NotificationDropdown";
 const Dashboard = () => {
   const {
@@ -133,6 +134,10 @@ const Dashboard = () => {
     label: "Transfers",
     icon: ArrowLeftRight
   }, {
+    id: "deposits",
+    label: "Deposits",
+    icon: Upload
+  }, {
     id: "bills",
     label: "Pay Bills",
     icon: CreditCard
@@ -167,6 +172,8 @@ const Dashboard = () => {
         return <Transactions />;
       case "transfers":
         return <Transfers />;
+      case "deposits":
+        return <Deposits />;
       case "bills":
         return <PayBills />;
       case "loans":
