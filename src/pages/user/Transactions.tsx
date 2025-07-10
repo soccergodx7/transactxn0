@@ -20,6 +20,10 @@ interface Transaction {
   recipient_account?: string;
   recipient_name?: string;
   created_at: string;
+  account: {
+    account_number: string;
+    account_type: string;
+  };
 }
 
 export const Transactions = () => {
@@ -52,7 +56,10 @@ export const Transactions = () => {
         
         const { data, error } = await (supabase as any)
           .from('transactions')
-          .select('*')
+          .select(`
+            *,
+            account:accounts(account_number, account_type)
+          `)
           .in('account_id', accountIds)
           .order('created_at', { ascending: false });
 
@@ -239,6 +246,8 @@ export const Transactions = () => {
                         <span>{transaction.reference_number}</span>
                         <span>•</span>
                         <span>{new Date(transaction.created_at).toLocaleDateString()}</span>
+                        <span>•</span>
+                        <span>Account: {transaction.account.account_number}</span>
                         {transaction.recipient_name && (
                           <>
                             <span>•</span>

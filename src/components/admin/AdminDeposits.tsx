@@ -201,6 +201,77 @@ export const AdminDeposits = () => {
     }
   };
 
+  const updateCryptoDepositStatus = async (depositId: string, status: string, notes?: string) => {
+    setLoading(true);
+    try {
+      // Get the deposit details first
+      const { data: deposit, error: fetchError } = await supabase
+        .from("crypto_deposits")
+        .select("*")
+        .eq("id", depositId)
+        .single();
+
+      if (fetchError) throw fetchError;
+
+      // Update the deposit status
+      const { error } = await supabase
+        .from("crypto_deposits")
+        .update({
+          status,
+          admin_notes: notes,
+          processed_at: new Date().toISOString(),
+          processed_by: (await supabase.auth.getUser()).data.user?.id
+        })
+        .eq("id", depositId);
+
+      if (error) throw error;
+
+      // If status is approved, credit the account and create transaction
+      if (status === "approved" && deposit) {
+        // Get current account balance and update it
+        const { data: account, error: accountError } = await supabase
+          .from("accounts")
+          .select("balance")
+          .eq("id", deposit.account_id)
+          .single();
+
+        if (accountError) throw accountError;
+
+        // Update account balance
+        const { error: balanceError } = await supabase
+          .from("accounts")
+          .update({
+            balance: (account.balance || 0) + deposit.amount
+          })
+          .eq("id", deposit.account_id);
+
+        if (balanceError) throw balanceError;
+
+        // Create transaction record
+        const { error: transactionError } = await supabase
+          .from("transactions")
+          .insert({
+            account_id: deposit.account_id,
+            transaction_type: "deposit",
+            amount: deposit.amount,
+            description: `${deposit.crypto_type} Crypto Deposit`,
+            status: "completed",
+            reference_number: `CRYPTO-${depositId.substring(0, 8)}`
+          });
+
+        if (transactionError) throw transactionError;
+      }
+
+      toast({ title: "Success", description: "Crypto deposit status updated" });
+      fetchCryptoDeposits();
+    } catch (error) {
+      console.error("Error updating crypto deposit status:", error);
+      toast({ title: "Error", description: "Failed to update crypto deposit status", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const updateCryptoConfig = async (configId: string, updates: Partial<CryptoConfig>) => {
     setLoading(true);
     try {
@@ -361,7 +432,11 @@ export const AdminDeposits = () => {
                               </div>
                               <div className="space-y-2">
                                 <Label>Status</Label>
-                                <Select value={newStatus || deposit.status} onValueChange={setNewStatus}>
+                                <Select 
+                                  value={newStatus || deposit.status} 
+                                  onValueChange={setNewStatus}
+                                  disabled={deposit.status === "approved"}
+                                >
                                   <SelectTrigger>
                                     <SelectValue />
                                   </SelectTrigger>
@@ -381,6 +456,7 @@ export const AdminDeposits = () => {
                                   value={adminNotes || deposit.admin_notes || ""}
                                   onChange={(e) => setAdminNotes(e.target.value)}
                                   placeholder="Add notes..."
+                                  disabled={deposit.status === "approved"}
                                 />
                               </div>
                               <Button
@@ -393,9 +469,9 @@ export const AdminDeposits = () => {
                                   setNewStatus("");
                                   setAdminNotes("");
                                 }}
-                                disabled={loading}
+                                disabled={loading || deposit.status === "approved"}
                               >
-                                Update Deposit
+                                {deposit.status === "approved" ? "Already Processed" : "Update Deposit"}
                               </Button>
                             </div>
                           </DialogContent>
@@ -446,6 +522,7 @@ export const AdminDeposits = () => {
                     <TableHead>Transaction Hash</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Date</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -467,6 +544,27 @@ export const AdminDeposits = () => {
                       </TableCell>
                       <TableCell>{getStatusBadge(deposit.status)}</TableCell>
                       <TableCell>{new Date(deposit.created_at).toLocaleDateString()}</TableCell>
+                      <TableCell className="space-x-2">
+                        {deposit.status === "pending" && (
+                          <>
+                            <Button
+                              size="sm"
+                              onClick={() => updateCryptoDepositStatus(deposit.id, "approved")}
+                              disabled={loading}
+                            >
+                              <Check className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => updateCryptoDepositStatus(deposit.id, "rejected")}
+                              disabled={loading}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </>
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
