@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { Settings, User, Lock, UserPlus, Mail, Key, Camera, Upload } from "lucide-react";
+import { Settings, User, Lock, UserPlus, Mail, Key, Camera, Upload, Trash2 } from "lucide-react";
 
 export const AdminSettingsPage = () => {
   const { toast } = useToast();
@@ -236,6 +236,33 @@ export const AdminSettingsPage = () => {
     }
   };
 
+  const handleDeleteAvatar = async () => {
+    setUploadingPhoto(true);
+    try {
+      // Update profile to remove avatar_url
+      const { error } = await supabase
+        .from('profiles')
+        .update({ avatar_url: null })
+        .eq('id', user?.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Profile photo removed",
+        description: "Your profile photo has been removed successfully.",
+      });
+    } catch (error) {
+      console.error('Error removing avatar:', error);
+      toast({
+        title: "Error",
+        description: "Failed to remove profile photo. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Card>
@@ -276,38 +303,53 @@ export const AdminSettingsPage = () => {
                       </AvatarFallback>
                     </Avatar>
                   </div>
-                  <div className="flex-1">
-                    <Input
-                      type="file"
-                      accept="image/jpeg,image/png,image/gif"
-                      onChange={handleAvatarUpload}
-                      disabled={uploadingPhoto}
-                      className="hidden"
-                      id="avatar-upload"
-                    />
-                    <Label htmlFor="avatar-upload" className="cursor-pointer">
-                      <Button
-                        variant="outline"
-                        disabled={uploadingPhoto}
-                        className="w-full"
-                        asChild
-                      >
-                        <div>
-                          {uploadingPhoto ? (
-                            <div className="flex items-center gap-2">
-                              <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
-                              Uploading...
+                  <div className="flex-1 space-y-3">
+                    <div className="flex gap-2">
+                      <div className="flex-1">
+                        <Input
+                          type="file"
+                          accept="image/jpeg,image/png,image/gif"
+                          onChange={handleAvatarUpload}
+                          disabled={uploadingPhoto}
+                          className="hidden"
+                          id="avatar-upload"
+                        />
+                        <Label htmlFor="avatar-upload" className="cursor-pointer">
+                          <Button
+                            variant="outline"
+                            disabled={uploadingPhoto}
+                            className="w-full"
+                            asChild
+                          >
+                            <div>
+                              {uploadingPhoto ? (
+                                <div className="flex items-center gap-2">
+                                  <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+                                  Uploading...
+                                </div>
+                              ) : (
+                                <div className="flex items-center gap-2">
+                                  <Upload className="h-4 w-4" />
+                                  Upload Photo
+                                </div>
+                              )}
                             </div>
-                          ) : (
-                            <div className="flex items-center gap-2">
-                              <Upload className="h-4 w-4" />
-                              Upload Photo
-                            </div>
-                          )}
-                        </div>
-                      </Button>
-                    </Label>
-                    <p className="text-xs text-muted-foreground mt-2">
+                          </Button>
+                        </Label>
+                      </div>
+                      {profile?.avatar_url && (
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={handleDeleteAvatar}
+                          disabled={uploadingPhoto}
+                          className="flex-shrink-0"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
                       JPG, PNG or GIF. Max size 2MB.
                     </p>
                   </div>

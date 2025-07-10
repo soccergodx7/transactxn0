@@ -7,27 +7,35 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Users, Search, CheckCircle, Lock, Eye, Plus, Trash2, UserPlus, CreditCard } from "lucide-react";
+import { Users, Search, CheckCircle, Lock, Edit, Plus, Trash2, UserPlus, CreditCard } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { UserEditModal } from "./UserEditModal";
 
 interface User {
   id: string;
   email: string;
   full_name: string;
+  middle_name?: string;
   role: string;
   created_at: string;
   account_locked?: boolean;
   phone?: string;
-  address?: string;
   date_of_birth?: string;
+  street_address?: string;
+  apt_suite?: string;
+  city?: string;
+  state_region?: string;
+  zip_code?: string;
+  country?: string;
 }
 
 export const AdminUsersTab = () => {
   const { toast } = useToast();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editModalOpen, setEditModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
@@ -275,15 +283,18 @@ export const AdminUsersTab = () => {
                         </div>
                       </div>
                       
-                       <div className="flex items-center gap-2">
-                         <Button
-                           variant="outline"
-                           size="sm"
-                           onClick={() => setSelectedUser(user)}
-                         >
-                           <Eye className="h-4 w-4 mr-1" />
-                           View
-                         </Button>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setEditingUser(user);
+                              setEditModalOpen(true);
+                            }}
+                          >
+                            <Edit className="h-4 w-4 mr-1" />
+                            Edit
+                          </Button>
                          <Button
                            variant="outline"
                            size="sm"
@@ -323,15 +334,26 @@ export const AdminUsersTab = () => {
                            <Trash2 className="h-4 w-4 mr-1" />
                            Delete
                          </Button>
-                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                        </div>
+                     </div>
+                   </CardContent>
+                 </Card>
+               ))}
             </div>
           )}
         </CardContent>
       </Card>
+
+      {/* User Edit Modal */}
+      <UserEditModal
+        user={editingUser}
+        open={editModalOpen}
+        onOpenChange={setEditModalOpen}
+        onUserUpdated={() => {
+          fetchUsers();
+          setEditingUser(null);
+        }}
+      />
 
       {/* Add User Dialog */}
       <Dialog open={addUserDialogOpen} onOpenChange={setAddUserDialogOpen}>
