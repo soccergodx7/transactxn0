@@ -7,15 +7,25 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, Phone } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { useNavigate } from "react-router-dom";
 
 interface AccountLockedDialogProps {
   open: boolean;
-  onClose: () => void;
+  onClose?: () => void;
 }
 
 export const AccountLockedDialog = ({ open, onClose }: AccountLockedDialogProps) => {
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const handleClose = async () => {
+    await signOut();
+    navigate("/auth");
+    onClose?.();
+  };
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <Dialog open={open} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="sm:max-w-md"
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
@@ -53,7 +63,7 @@ export const AccountLockedDialog = ({ open, onClose }: AccountLockedDialogProps)
           <Button 
             variant="outline" 
             className="w-full" 
-            onClick={onClose}
+            onClick={handleClose}
           >
             Close
           </Button>

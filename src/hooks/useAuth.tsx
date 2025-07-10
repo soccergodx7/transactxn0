@@ -151,26 +151,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       password
     });
 
-    // If login successful, check if account is locked BEFORE setting auth state
-    if (data.user && !error) {
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('account_locked')
-        .eq('id', data.user.id)
-        .single();
-
-      if (profileData?.account_locked) {
-        // Sign out immediately to prevent session from being established
-        await supabase.auth.signOut();
-        return { 
-          error: { 
-            message: "ACCOUNT_FROZEN",
-            details: "Your account has been temporarily frozen. Please contact support for assistance." 
-          } 
-        };
-      }
-    }
-
+    // For locked accounts, let the auth succeed but the Dashboard will handle showing the dialog
+    // Don't sign out immediately - let the Dashboard component handle the locked state
     return { error };
   };
 

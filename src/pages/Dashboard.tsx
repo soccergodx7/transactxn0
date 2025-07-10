@@ -51,18 +51,19 @@ const Dashboard = () => {
     enabled: !!user
   });
   useEffect(() => {
-    // Redirect to auth if not logged in
-    if (!user) {
+    // Check if account is locked first, before any redirects
+    if (user && profile?.account_locked) {
+      setShowAccountLockedDialog(true);
+      return;
+    }
+    
+    // Redirect to auth if not logged in (but not if account is locked)
+    if (!user && !showAccountLockedDialog) {
       navigate("/auth");
-    } else if (user.id && profile) {
-      // Check if account is locked immediately when profile loads
-      if (profile.account_locked) {
-        setShowAccountLockedDialog(true);
-        return;
-      }
+    } else if (user?.id && profile && !profile.account_locked) {
       fetchDashboardData();
     }
-  }, [user, profile, navigate]);
+  }, [user, profile, navigate, showAccountLockedDialog]);
 
   const fetchDashboardData = async () => {
     try {
@@ -129,10 +130,6 @@ const Dashboard = () => {
     }
   };
 
-  const handleAccountLockedClose = async () => {
-    setShowAccountLockedDialog(false);
-    await handleLogout();
-  };
   const navigationItems = [{
     id: "overview",
     label: "Account Summary",
@@ -541,8 +538,7 @@ const Dashboard = () => {
       
       {/* Account Locked Dialog */}
       <AccountLockedDialog 
-        open={showAccountLockedDialog} 
-        onClose={handleAccountLockedClose} 
+        open={showAccountLockedDialog}
       />
     </div>;
 };
