@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -67,6 +67,10 @@ export const AdminSupportTab = () => {
       setSupportLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchSupport();
+  }, []);
 
   const handleTicketResponse = async (ticketId: string, response: string, newStatus: string = 'in_progress') => {
     try {
@@ -144,13 +148,6 @@ export const AdminSupportTab = () => {
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          <Button 
-            onClick={fetchSupport}
-            disabled={supportLoading}
-          >
-            {supportLoading ? "Loading..." : "Load Support Tickets"}
-          </Button>
-          
           {supportLoading ? (
             <div className="flex items-center justify-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>

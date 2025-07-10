@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -92,6 +92,10 @@ export const AdminLoansTab = () => {
     }
   };
 
+  useEffect(() => {
+    fetchLoans();
+  }, []);
+
   const handleLoanApplicationDecision = async (applicationId: string, decision: 'approve' | 'deny', notes: string = '') => {
     try {
       const { error } = await supabase
@@ -159,13 +163,6 @@ export const AdminLoansTab = () => {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            <Button 
-              onClick={fetchLoans}
-              disabled={loansLoading}
-            >
-              {loansLoading ? "Loading..." : "Load Loans"}
-            </Button>
-            
             {loansLoading ? (
               <div className="flex items-center justify-center py-8">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>

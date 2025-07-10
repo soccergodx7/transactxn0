@@ -1,12 +1,13 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatAmount } from "@/lib/utils";
-import { CreditCard } from "lucide-react";
+import { CreditCard, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -28,6 +29,10 @@ export const AdminAccountsTab = () => {
   const { toast } = useToast();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [accountsLoading, setAccountsLoading] = useState(false);
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
 
   const fetchAccounts = async () => {
     try {
@@ -55,6 +60,10 @@ export const AdminAccountsTab = () => {
     }
   };
 
+  useEffect(() => {
+    fetchAccounts();
+  }, []);
+
   const handleAccountStatusUpdate = async (accountId: string, newStatus: string) => {
     try {
       const { error } = await supabase
@@ -70,11 +79,40 @@ export const AdminAccountsTab = () => {
       });
 
       fetchAccounts();
+      setStatusDialogOpen(false);
+      setSelectedAccount(null);
     } catch (error) {
       console.error('Error updating account status:', error);
       toast({
         title: "Error",
         description: "Failed to update account status",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDeleteAccount = async (accountId: string) => {
+    try {
+      const { error } = await supabase
+        .from('accounts')
+        .delete()
+        .eq('id', accountId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Success",
+        description: "Account deleted successfully",
+      });
+
+      fetchAccounts();
+      setDeleteDialogOpen(false);
+      setAccountToDelete(null);
+    } catch (error) {
+      console.error('Error deleting account:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete account",
         variant: "destructive",
       });
     }
@@ -115,13 +153,6 @@ export const AdminAccountsTab = () => {
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          <Button 
-            onClick={fetchAccounts}
-            disabled={accountsLoading}
-          >
-            {accountsLoading ? "Loading..." : "Load Accounts"}
-          </Button>
-          
           {accountsLoading ? (
             <div className="flex items-center justify-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -165,16 +196,75 @@ export const AdminAccountsTab = () => {
                         {new Date(account.created_at).toLocaleDateString()}
                       </TableCell>
                       <TableCell>
-                        <Select onValueChange={(value) => handleAccountStatusUpdate(account.id, value)}>
-                          <SelectTrigger className="w-32">
-                            <SelectValue placeholder="Update" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="active">Active</SelectItem>
-                            <SelectItem value="frozen">Frozen</SelectItem>
-                            <SelectItem value="closed">Closed</SelectItem>
-                          </SelectContent>
-                        </Select>
+                        <div className="flex gap-2">
+                          <Dialog open={statusDialogOpen && selectedAccount?.id === account.id} onOpenChange={setStatusDialogOpen}>
+                            <DialogTrigger asChild>
+                              <Button 
+                                variant="outline" 
+                                size="sm"
+                                onClick={() => setSelectedAccount(account)}
+                              >
+                                Change Status
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>Change Account Status</DialogTitle>
+                                <DialogDescription>
+                                  Update the status for account {selectedAccount?.account_number}
+                                </DialogDescription>
+                              </DialogHeader>
+                              <div className="grid grid-cols-2 gap-2">
+                                <Button 
+                                  variant="outline" 
+                                  onClick={() => selectedAccount && handleAccountStatusUpdate(selectedAccount.id, 'active')}
+                                >
+                                  Active
+                                </Button>
+                                <Button 
+                                  variant="outline" 
+                                  onClick={() => selectedAccount && handleAccountStatusUpdate(selectedAccount.id, 'frozen')}
+                                >
+                                  Frozen
+                                </Button>
+                                <Button 
+                                  variant="outline" 
+                                  onClick={() => selectedAccount && handleAccountStatusUpdate(selectedAccount.id, 'inactive')}
+                                >
+                                  Inactive
+                                </Button>
+                                <Button 
+                                  variant="outline" 
+                                  onClick={() => selectedAccount && handleAccountStatusUpdate(selectedAccount.id, 'suspended')}
+                                >
+                                  Suspended
+                                </Button>
+                                <Button 
+                                  variant="outline" 
+                                  onClick={() => selectedAccount && handleAccountStatusUpdate(selectedAccount.id, 'closed')}
+                                >
+                                  Closed
+                                </Button>
+                                <Button 
+                                  variant="outline" 
+                                  onClick={() => selectedAccount && handleAccountStatusUpdate(selectedAccount.id, 'awaiting_deposit')}
+                                >
+                                  Awaiting Initial Deposit
+                                </Button>
+                              </div>
+                            </DialogContent>
+                          </Dialog>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setAccountToDelete(account);
+                              setDeleteDialogOpen(true);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -184,6 +274,29 @@ export const AdminAccountsTab = () => {
           )}
         </div>
       </CardContent>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Account</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete account {accountToDelete?.account_number}? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={() => accountToDelete && handleDeleteAccount(accountToDelete.id)}
+            >
+              Delete Account
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 };

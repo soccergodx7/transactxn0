@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Users, Search, CheckCircle, Lock, Eye, Plus } from "lucide-react";
+import { Users, Search, CheckCircle, Lock, Eye, Plus, Trash2, UserPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -27,6 +27,8 @@ export const AdminUsersTab = () => {
   const [loading, setLoading] = useState(true);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<User | null>(null);
 
   const fetchUsers = async () => {
     try {
@@ -66,7 +68,7 @@ export const AdminUsersTab = () => {
 
       toast({
         title: "Success",
-        description: `User account ${!currentlyLocked ? 'frozen' : 'unfrozen'} successfully`,
+        description: `User account ${!currentlyLocked ? 'locked' : 'unlocked'} successfully`,
       });
 
       fetchUsers();
@@ -75,6 +77,33 @@ export const AdminUsersTab = () => {
       toast({
         title: "Error",
         description: "Failed to update user status",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDeleteUser = async (userId: string) => {
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .delete()
+        .eq('id', userId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Success",
+        description: "User deleted successfully",
+      });
+
+      fetchUsers();
+      setDeleteDialogOpen(false);
+      setUserToDelete(null);
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete user",
         variant: "destructive",
       });
     }
@@ -113,10 +142,16 @@ export const AdminUsersTab = () => {
                 className="pl-10"
               />
             </div>
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Add User
-            </Button>
+            <div className="flex gap-2">
+              <Button>
+                <Plus className="h-4 w-4 mr-2" />
+                Add User
+              </Button>
+              <Button variant="outline">
+                <UserPlus className="h-4 w-4 mr-2" />
+                Add Account
+              </Button>
+            </div>
           </div>
 
           {/* Users List */}
@@ -168,14 +203,25 @@ export const AdminUsersTab = () => {
                           {user.account_locked ? (
                             <>
                               <CheckCircle className="h-4 w-4 mr-1" />
-                              Unfreeze
+                              Unlock Account
                             </>
                           ) : (
                             <>
                               <Lock className="h-4 w-4 mr-1" />
-                              Freeze
+                              Lock Account
                             </>
                           )}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setUserToDelete(user);
+                            setDeleteDialogOpen(true);
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4 mr-1" />
+                          Delete
                         </Button>
                       </div>
                     </div>
@@ -186,6 +232,29 @@ export const AdminUsersTab = () => {
           )}
         </CardContent>
       </Card>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete User</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete {userToDelete?.full_name}? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={() => userToDelete && handleDeleteUser(userToDelete.id)}
+            >
+              Delete User
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +58,10 @@ export const AdminKYCTab = () => {
       setKycLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchKYC();
+  }, []);
 
   const handleKycApproval = async (documentId: string, status: 'approved' | 'rejected', notes: string = '') => {
     try {
@@ -123,13 +127,6 @@ export const AdminKYCTab = () => {
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          <Button 
-            onClick={fetchKYC}
-            disabled={kycLoading}
-          >
-            {kycLoading ? "Loading..." : "Load KYC Documents"}
-          </Button>
-          
           {kycLoading ? (
             <div className="flex items-center justify-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
