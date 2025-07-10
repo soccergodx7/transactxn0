@@ -9,6 +9,9 @@ import { Send, AlertCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { parseDecimalAmount, formatAmount } from "@/lib/utils";
+import { TransferReviewModal } from "./TransferReviewModal";
+import { TransferProgressModal } from "./TransferProgressModal";
+import { TransferConfirmation } from "./TransferConfirmation";
 
 interface Account {
   id: string;
@@ -26,6 +29,8 @@ interface ExternalTransferFormProps {
 export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalTransferFormProps) => {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [transferStep, setTransferStep] = useState<'form' | 'review' | 'progress' | 'confirmation'>('form');
+  const [transferResult, setTransferResult] = useState<any>(null);
   const [formData, setFormData] = useState({
     fromAccount: "",
     amount: "",
@@ -67,8 +72,17 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
       return;
     }
 
+    // Proceed to review step
+    setTransferStep('review');
+  };
+
+  const processTransfer = async () => {
     setLoading(true);
+    setTransferStep('progress');
+    
     try {
+      const amount = parseDecimalAmount(formData.amount);
+      
       // Use secure database function for external transfer
       const { data, error } = await (supabase as any)
         .rpc('process_external_transfer', {
@@ -89,26 +103,23 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
           description: data.error,
           variant: "destructive",
         });
+        setTransferStep('form');
         return;
       }
 
-      toast({
-        title: "Transfer Successful",
-        description: `$${amount.toFixed(2)} sent to ${formData.recipientName}.`,
+      // Store transfer result for confirmation page
+      const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
+      
+      setTransferResult({
+        referenceNumber: `EXT-${Date.now()}`,
+        amount: amount,
+        fromAccount: `${fromAccount?.account_type} - ${fromAccount?.account_number}`,
+        recipientName: formData.recipientName,
+        bankName: formData.bankName,
+        timestamp: new Date().toLocaleString(),
+        status: 'processing'
       });
 
-      // Reset form and refresh data
-      setFormData({
-        fromAccount: "",
-        amount: "",
-        description: "",
-        recipientName: "",
-        recipientAccount: "",
-        bankName: "",
-        routingCode: ""
-      });
-      
-      onTransferComplete();
     } catch (error) {
       console.error('Error processing external transfer:', error);
       toast({
@@ -116,24 +127,72 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
         description: "Unable to process transfer. Please try again.",
         variant: "destructive",
       });
+      setTransferStep('form');
     } finally {
       setLoading(false);
     }
   };
 
+  const handleProgressComplete = () => {
+    setTransferStep('confirmation');
+  };
+
+  const resetForm = () => {
+    setFormData({
+      fromAccount: "",
+      amount: "",
+      description: "",
+      recipientName: "",
+      recipientAccount: "",
+      bankName: "",
+      routingCode: ""
+    });
+    setTransferStep('form');
+    setTransferResult(null);
+    onTransferComplete();
+  };
+
+  const getReviewData = () => {
+    const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
+    
+    return {
+      type: 'external' as const,
+      fromAccount,
+      amount: parseDecimalAmount(formData.amount),
+      description: formData.description,
+      recipientName: formData.recipientName,
+      recipientAccount: formData.recipientAccount,
+      bankName: formData.bankName,
+      routingCode: formData.routingCode
+    };
+  };
+
+  // Show confirmation page
+  if (transferStep === 'confirmation' && transferResult) {
+    return (
+      <TransferConfirmation
+        transferType="external"
+        transferData={transferResult}
+        onReturnToTransfers={resetForm}
+        onReturnToDashboard={resetForm}
+      />
+    );
+  }
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Send className="h-5 w-5" />
-          External Transfer
-        </CardTitle>
-        <CardDescription>
-          Send money to external bank accounts
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Send className="h-5 w-5" />
+            External Transfer
+          </CardTitle>
+          <CardDescription>
+            Send money to external bank accounts
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="fromAccountExt">From Account</Label>
             <Select value={formData.fromAccount} onValueChange={(value) => 
@@ -231,20 +290,36 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
           </div>
 
           <Button type="submit" disabled={loading} className="w-full">
-            {loading ? (
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Processing...
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <Send className="h-4 w-4" />
-                Send Money
-              </div>
-            )}
+            <div className="flex items-center gap-2">
+              <Send className="h-4 w-4" />
+              Review Transfer
+            </div>
           </Button>
         </form>
       </CardContent>
     </Card>
+
+    {/* Review Modal */}
+    <TransferReviewModal
+      open={transferStep === 'review'}
+      onOpenChange={(open) => !open && setTransferStep('form')}
+      reviewData={getReviewData()}
+      onEdit={() => setTransferStep('form')}
+      onConfirm={processTransfer}
+      loading={loading}
+    />
+
+    {/* Progress Modal */}
+    <TransferProgressModal
+      open={transferStep === 'progress'}
+      onComplete={handleProgressComplete}
+      transferType="external"
+      transferData={{
+        amount: parseDecimalAmount(formData.amount),
+        recipientName: formData.recipientName,
+        bankName: formData.bankName
+      }}
+    />
+    </>
   );
 };

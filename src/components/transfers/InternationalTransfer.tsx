@@ -11,6 +11,9 @@ import { Globe, Send, History, AlertCircle, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { TransferReviewModal } from "./TransferReviewModal";
+import { TransferProgressModal } from "./TransferProgressModal";
+import { TransferConfirmation } from "./TransferConfirmation";
 
 interface Account {
   id: string;
@@ -46,6 +49,8 @@ export const InternationalTransfer = () => {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [transfers, setTransfers] = useState<InternationalTransfer[]>([]);
   const [loading, setLoading] = useState(false);
+  const [transferStep, setTransferStep] = useState<'form' | 'review' | 'progress' | 'confirmation'>('form');
+  const [transferResult, setTransferResult] = useState<any>(null);
   const [formData, setFormData] = useState({
     fromAccount: "",
     swiftCode: "",
@@ -154,8 +159,13 @@ export const InternationalTransfer = () => {
     e.preventDefault();
     
     if (!validateForm()) return;
+    setTransferStep('review');
+  };
 
+  const processTransfer = async () => {
     setLoading(true);
+    setTransferStep('progress');
+    
     try {
       const { data, error } = await supabase
         .from('foreign_remittances')
@@ -177,28 +187,19 @@ export const InternationalTransfer = () => {
 
       if (error) throw error;
 
-      toast({
-        title: "Transfer Submitted",
-        description: "Your international transfer request has been submitted for review",
+      const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
+      
+      setTransferResult({
+        referenceNumber: `SWIFT-${Date.now()}`,
+        amount: parseFloat(formData.amount),
+        fromAccount: `${fromAccount?.account_type} - ${fromAccount?.account_number}`,
+        recipientName: formData.recipientName,
+        bankName: formData.bankName,
+        timestamp: new Date().toLocaleString(),
+        status: 'submitted',
+        priority: formData.priority
       });
 
-      // Reset form
-      setFormData({
-        fromAccount: "",
-        swiftCode: "",
-        iban: "",
-        correspondentBank: "",
-        bankName: "",
-        bankAddress: "",
-        recipientName: "",
-        recipientAddress: "",
-        amount: "",
-        purposeOfTransfer: "",
-        priority: "normal"
-      });
-
-      // Refresh data
-      fetchAccounts();
       fetchTransfers();
     } catch (error) {
       console.error('Error submitting international transfer:', error);
@@ -207,9 +208,28 @@ export const InternationalTransfer = () => {
         description: "Failed to submit transfer request",
         variant: "destructive",
       });
+      setTransferStep('form');
     } finally {
       setLoading(false);
     }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      fromAccount: "",
+      swiftCode: "",
+      iban: "",
+      correspondentBank: "",
+      bankName: "",
+      bankAddress: "",
+      recipientName: "",
+      recipientAddress: "",
+      amount: "",
+      purposeOfTransfer: "",
+      priority: "normal"
+    });
+    setTransferStep('form');
+    setTransferResult(null);
   };
 
   const getStatusColor = (status: string) => {
@@ -424,17 +444,8 @@ export const InternationalTransfer = () => {
                   className="w-full"
                   disabled={loading}
                 >
-                  {loading ? (
-                    <>
-                      <Clock className="h-4 w-4 mr-2 animate-spin" />
-                      Processing...
-                    </>
-                  ) : (
-                    <>
-                      <Send className="h-4 w-4 mr-2" />
-                      Submit Transfer Request
-                    </>
-                  )}
+                  <Send className="h-4 w-4 mr-2" />
+                  Review Transfer
                 </Button>
               </form>
             </CardContent>
@@ -516,6 +527,52 @@ export const InternationalTransfer = () => {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Review Modal */}
+      <TransferReviewModal
+        open={transferStep === 'review'}
+        onOpenChange={(open) => !open && setTransferStep('form')}
+        reviewData={{
+          type: 'international',
+          fromAccount: accounts.find(acc => acc.id === formData.fromAccount),
+          amount: parseFloat(formData.amount),
+          description: formData.purposeOfTransfer,
+          recipientName: formData.recipientName,
+          recipientAccount: formData.recipientAddress,
+          bankName: formData.bankName,
+          bankAddress: formData.bankAddress,
+          swiftCode: formData.swiftCode,
+          iban: formData.iban,
+          correspondentBank: formData.correspondentBank,
+          purposeOfTransfer: formData.purposeOfTransfer,
+          priority: formData.priority
+        }}
+        onEdit={() => setTransferStep('form')}
+        onConfirm={processTransfer}
+        loading={loading}
+      />
+
+      {/* Progress Modal */}
+      <TransferProgressModal
+        open={transferStep === 'progress'}
+        onComplete={() => setTransferStep('confirmation')}
+        transferType="international"
+        transferData={{
+          amount: parseFloat(formData.amount),
+          recipientName: formData.recipientName,
+          bankName: formData.bankName
+        }}
+      />
+
+      {/* Confirmation Page */}
+      {transferStep === 'confirmation' && transferResult && (
+        <TransferConfirmation
+          transferType="international"
+          transferData={transferResult}
+          onReturnToTransfers={resetForm}
+          onReturnToDashboard={resetForm}
+        />
+      )}
     </div>
   );
 };

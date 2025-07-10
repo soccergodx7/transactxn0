@@ -5,15 +5,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { Settings, User, Lock, UserPlus, Mail, Key } from "lucide-react";
+import { Settings, User, Lock, UserPlus, Mail, Key, Camera, Upload } from "lucide-react";
 
 export const AdminSettingsPage = () => {
   const { toast } = useToast();
-  const { user, profile } = useAuth();
+  const { user, profile, uploadAvatar } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   
   // Change Email/Password states
   const [showChangeEmailDialog, setShowChangeEmailDialog] = useState(false);
@@ -185,6 +187,55 @@ export const AdminSettingsPage = () => {
     }
   };
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif'];
+    if (!allowedTypes.includes(file.type)) {
+      toast({
+        title: "Invalid file type",
+        description: "Please select a JPG, PNG, or GIF image.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate file size (max 2MB)
+    if (file.size > 2 * 1024 * 1024) {
+      toast({
+        title: "File too large",
+        description: "Please select an image smaller than 2MB.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setUploadingPhoto(true);
+    try {
+      const { error } = await uploadAvatar(file);
+      
+      if (error) {
+        throw error;
+      }
+
+      toast({
+        title: "Profile photo updated",
+        description: "Your profile photo has been updated successfully.",
+      });
+    } catch (error) {
+      console.error('Error uploading avatar:', error);
+      toast({
+        title: "Upload failed",
+        description: "Failed to update profile photo. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Card>
@@ -205,6 +256,64 @@ export const AdminSettingsPage = () => {
             </TabsList>
             
             <TabsContent value="account" className="space-y-4">
+              {/* Profile Photo Section */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <Camera className="h-4 w-4" />
+                    Profile Photo
+                  </CardTitle>
+                  <CardDescription>
+                    Upload a profile picture for your administrator account
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex items-center gap-6">
+                  <div className="relative">
+                    <Avatar className="h-20 w-20">
+                      <AvatarImage src={profile?.avatar_url || ""} alt="Profile" />
+                      <AvatarFallback className="text-lg">
+                        {profile?.full_name?.split(' ').map(n => n[0]).join('') || 'AD'}
+                      </AvatarFallback>
+                    </Avatar>
+                  </div>
+                  <div className="flex-1">
+                    <Input
+                      type="file"
+                      accept="image/jpeg,image/png,image/gif"
+                      onChange={handleAvatarUpload}
+                      disabled={uploadingPhoto}
+                      className="hidden"
+                      id="avatar-upload"
+                    />
+                    <Label htmlFor="avatar-upload" className="cursor-pointer">
+                      <Button
+                        variant="outline"
+                        disabled={uploadingPhoto}
+                        className="w-full"
+                        asChild
+                      >
+                        <div>
+                          {uploadingPhoto ? (
+                            <div className="flex items-center gap-2">
+                              <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+                              Uploading...
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              <Upload className="h-4 w-4" />
+                              Upload Photo
+                            </div>
+                          )}
+                        </div>
+                      </Button>
+                    </Label>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      JPG, PNG or GIF. Max size 2MB.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Card>
                   <CardHeader>
