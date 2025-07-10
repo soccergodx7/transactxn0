@@ -86,12 +86,13 @@ export const AdminDeposits = () => {
       .from("check_deposits")
       .select(`
         *,
-        profiles:user_id (full_name, email),
-        accounts:account_id (account_number, account_type)
+        profiles!check_deposits_user_id_fkey (full_name, email),
+        accounts!check_deposits_account_id_fkey (account_number, account_type)
       `)
       .order("created_at", { ascending: false });
 
     if (error) {
+      console.error("Error fetching check deposits:", error);
       toast({ title: "Error", description: "Failed to fetch check deposits", variant: "destructive" });
     } else {
       setCheckDeposits((data as any) || []);
@@ -103,12 +104,13 @@ export const AdminDeposits = () => {
       .from("crypto_deposits")
       .select(`
         *,
-        profiles:user_id (full_name, email),
-        accounts:account_id (account_number, account_type)
+        profiles!crypto_deposits_user_id_fkey (full_name, email),
+        accounts!crypto_deposits_account_id_fkey (account_number, account_type)
       `)
       .order("created_at", { ascending: false });
 
     if (error) {
+      console.error("Error fetching crypto deposits:", error);
       toast({ title: "Error", description: "Failed to fetch crypto deposits", variant: "destructive" });
     } else {
       setCryptoDeposits((data as any) || []);
@@ -438,6 +440,7 @@ export const AdminDeposits = () => {
                             <Input
                               type="file"
                               accept="image/*"
+                              className="file:bg-primary file:text-primary-foreground file:border-0 file:rounded-md file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-primary/90 cursor-pointer"
                               onChange={async (e) => {
                                 const file = e.target.files?.[0];
                                 if (file) {

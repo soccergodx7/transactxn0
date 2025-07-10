@@ -38,17 +38,23 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [initialCheckComplete, setInitialCheckComplete] = useState(false);
 
   useEffect(() => {
+    let mounted = true;
+
     // Set up auth state listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
+      (event, session) => {
+        if (!mounted) return;
+        
         setSession(session);
         setUser(session?.user ?? null);
         
         if (session?.user) {
-          // Only fetch profile - freeze check is handled in signIn
+          // Fetch profile without timeout to avoid race conditions
           setTimeout(async () => {
+            if (!mounted) return;
             try {
               const { data: profileData } = await (supabase as any)
                 .from('profiles')
@@ -56,27 +62,38 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
                 .eq('id', session.user.id)
                 .single();
               
-              setProfile(profileData);
+              if (mounted) {
+                setProfile(profileData);
+                setLoading(false);
+                setInitialCheckComplete(true);
+              }
             } catch (error) {
               console.error('Error fetching profile:', error);
+              if (mounted) {
+                setLoading(false);
+                setInitialCheckComplete(true);
+              }
             }
           }, 0);
         } else {
           setProfile(null);
+          setLoading(false);
+          setInitialCheckComplete(true);
         }
-        
-        setLoading(false);
       }
     );
 
-    // Check for existing session
+    // Check for existing session immediately
     supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!mounted) return;
+      
       setSession(session);
       setUser(session?.user ?? null);
       
       if (session?.user) {
         // Fetch user profile
         setTimeout(async () => {
+          if (!mounted) return;
           try {
             const { data: profileData } = await (supabase as any)
               .from('profiles')
@@ -84,18 +101,29 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
               .eq('id', session.user.id)
               .single();
             
-            setProfile(profileData);
+            if (mounted) {
+              setProfile(profileData);
+              setLoading(false);
+              setInitialCheckComplete(true);
+            }
           } catch (error) {
             console.error('Error fetching profile:', error);
+            if (mounted) {
+              setLoading(false);
+              setInitialCheckComplete(true);
+            }
           }
-          setLoading(false);
         }, 0);
       } else {
         setLoading(false);
+        setInitialCheckComplete(true);
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const signUp = async (email: string, password: string, fullName: string, role: string = 'user') => {
@@ -203,7 +231,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     user,
     session,
     profile,
-    loading,
+    loading: loading || !initialCheckComplete,
     signUp,
     signIn,
     signOut,

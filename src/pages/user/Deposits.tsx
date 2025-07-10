@@ -290,7 +290,7 @@ export const Deposits = () => {
                     <Input
                       type="file"
                       accept="image/*"
-                      className="mt-2"
+                      className="mt-2 file:bg-primary file:text-primary-foreground file:border-0 file:rounded-md file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-primary/90 cursor-pointer"
                       onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0], 'front')}
                     />
                   </div>
@@ -310,7 +310,7 @@ export const Deposits = () => {
                     <Input
                       type="file"
                       accept="image/*"
-                      className="mt-2"
+                      className="mt-2 file:bg-primary file:text-primary-foreground file:border-0 file:rounded-md file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-primary/90 cursor-pointer"
                       onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0], 'back')}
                     />
                   </div>

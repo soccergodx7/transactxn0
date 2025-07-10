@@ -20,7 +20,7 @@ import { AdminSecurityCenter } from "@/components/admin/AdminSecurityCenter";
 import { AdminDeposits } from "@/components/admin/AdminDeposits";
 
 const AdminDashboard = () => {
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, loading, signOut } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
   const [showOtpForm, setShowOtpForm] = useState(false);
@@ -40,11 +40,11 @@ const AdminDashboard = () => {
   });
 
   useEffect(() => {
-    // Redirect if not logged in as admin
-    if (!user || profile?.role !== 'admin') {
+    // Only redirect if loading is complete and user is not an admin
+    if (!loading && (!user || profile?.role !== 'admin')) {
       navigate("/admin-auth");
     }
-  }, [user, profile, navigate]);
+  }, [user, profile, loading, navigate]);
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -115,7 +115,8 @@ const AdminDashboard = () => {
     }
   };
 
-  if (!user || profile?.role !== 'admin') {
+  // Show loading spinner while auth is loading
+  if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
@@ -124,6 +125,11 @@ const AdminDashboard = () => {
         </div>
       </div>
     );
+  }
+
+  // Don't render anything if not an admin (will redirect via useEffect)
+  if (!user || profile?.role !== 'admin') {
+    return null;
   }
 
   return (
