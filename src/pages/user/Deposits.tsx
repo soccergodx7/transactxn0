@@ -379,13 +379,21 @@ export const Deposits = () => {
                   <CardContent className="pt-6">
                     <div className="text-center space-y-4">
                       <h3 className="font-semibold">Send {selectedCryptoConfig.crypto_type} to:</h3>
-                      {selectedCryptoConfig.qr_code_url && (
+                      {selectedCryptoConfig.qr_code_url ? (
                         <div className="flex justify-center">
                           <img 
                             src={selectedCryptoConfig.qr_code_url} 
                             alt="QR Code" 
                             className="w-32 h-32 border rounded"
+                            onError={(e) => {
+                              console.error("QR Code failed to load:", selectedCryptoConfig.qr_code_url);
+                              e.currentTarget.style.display = 'none';
+                            }}
                           />
+                        </div>
+                      ) : (
+                        <div className="text-muted-foreground text-sm">
+                          QR Code not available
                         </div>
                       )}
                       <div className="bg-background p-3 rounded border">

@@ -133,6 +133,16 @@ export const AdminDeposits = () => {
   const updateCheckDepositStatus = async (depositId: string, status: string, notes?: string) => {
     setLoading(true);
     try {
+      // Get the deposit details first
+      const { data: deposit, error: fetchError } = await supabase
+        .from("check_deposits")
+        .select("*")
+        .eq("id", depositId)
+        .single();
+
+      if (fetchError) throw fetchError;
+
+      // Update the deposit status
       const { error } = await supabase
         .from("check_deposits")
         .update({
@@ -145,9 +155,46 @@ export const AdminDeposits = () => {
 
       if (error) throw error;
 
+      // If status is approved, credit the account and create transaction
+      if (status === "approved" && deposit) {
+        // Get current account balance and update it
+        const { data: account, error: accountError } = await supabase
+          .from("accounts")
+          .select("balance")
+          .eq("id", deposit.account_id)
+          .single();
+
+        if (accountError) throw accountError;
+
+        // Update account balance
+        const { error: balanceError } = await supabase
+          .from("accounts")
+          .update({
+            balance: (account.balance || 0) + deposit.amount
+          })
+          .eq("id", deposit.account_id);
+
+        if (balanceError) throw balanceError;
+
+        // Create transaction record
+        const { error: transactionError } = await supabase
+          .from("transactions")
+          .insert({
+            account_id: deposit.account_id,
+            transaction_type: "deposit",
+            amount: deposit.amount,
+            description: "Check Deposit",
+            status: "completed",
+            reference_number: `CHK-DEP-${depositId.substring(0, 8)}`
+          });
+
+        if (transactionError) throw transactionError;
+      }
+
       toast({ title: "Success", description: "Deposit status updated" });
       fetchCheckDeposits();
     } catch (error) {
+      console.error("Error updating deposit status:", error);
       toast({ title: "Error", description: "Failed to update deposit status", variant: "destructive" });
     } finally {
       setLoading(false);
@@ -179,7 +226,10 @@ export const AdminDeposits = () => {
       const fileName = `qr_${cryptoType}_${Date.now()}.jpg`;
       const { data, error } = await supabase.storage
         .from("deposits")
-        .upload(`admin/${fileName}`, file);
+        .upload(`qr_codes/${fileName}`, file, {
+          cacheControl: '3600',
+          upsert: false
+        });
 
       if (error) throw error;
 
@@ -189,6 +239,7 @@ export const AdminDeposits = () => {
 
       return publicUrl;
     } catch (error) {
+      console.error("QR upload error:", error);
       toast({ title: "Error", description: "Failed to upload QR code", variant: "destructive" });
       return null;
     } finally {
