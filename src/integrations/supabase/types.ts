@@ -224,6 +224,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "fk_check_deposits_account"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "fk_check_deposits_user"
             columns: ["user_id"]
             isOneToOne: false
@@ -309,6 +316,13 @@ export type Database = {
           wallet_address_used?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "fk_crypto_deposits_account"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "fk_crypto_deposits_user"
             columns: ["user_id"]
