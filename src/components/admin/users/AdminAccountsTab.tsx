@@ -20,6 +20,7 @@ interface Account {
   status: string;
   created_at: string;
   user_id: string;
+  hidden: boolean;
   profiles: {
     full_name: string;
     email: string;
@@ -171,6 +172,31 @@ export const AdminAccountsTab = () => {
     }
   };
 
+  const handleUnhideAccount = async (accountId: string) => {
+    try {
+      const { error } = await supabase
+        .from('accounts')
+        .update({ hidden: false })
+        .eq('id', accountId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Success",
+        description: "Account unhidden successfully",
+      });
+
+      fetchAccounts();
+    } catch (error) {
+      console.error('Error unhiding account:', error);
+      toast({
+        title: "Error",
+        description: "Failed to unhide account",
+        variant: "destructive",
+      });
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'active':
@@ -273,7 +299,14 @@ export const AdminAccountsTab = () => {
                             {group.accounts.map((account) => (
                               <TableRow key={account.id}>
                                 <TableCell className="font-mono text-sm">
-                                  {account.account_number}
+                                  <div className="flex items-center gap-2">
+                                    {account.account_number}
+                                    {account.hidden && (
+                                      <Badge variant="secondary" className="text-xs">
+                                        Hidden
+                                      </Badge>
+                                    )}
+                                  </div>
                                 </TableCell>
                                 <TableCell className="capitalize">{account.account_type}</TableCell>
                                 <TableCell className="font-medium">
@@ -299,17 +332,28 @@ export const AdminAccountsTab = () => {
                                     >
                                       Change Status
                                     </Button>
-                                     <Button
-                                       variant="outline"
-                                       size="sm"
-                                       onClick={() => {
-                                         setAccountToHide(account);
-                                         setHideDialogOpen(true);
-                                       }}
-                                     >
-                                       <EyeOff className="h-4 w-4" />
-                                       Hide
-                                     </Button>
+                                     {account.hidden ? (
+                                       <Button
+                                         variant="outline"
+                                         size="sm"
+                                         onClick={() => handleUnhideAccount(account.id)}
+                                       >
+                                         <EyeOff className="h-4 w-4" />
+                                         Unhide
+                                       </Button>
+                                     ) : (
+                                       <Button
+                                         variant="outline"
+                                         size="sm"
+                                         onClick={() => {
+                                           setAccountToHide(account);
+                                           setHideDialogOpen(true);
+                                         }}
+                                       >
+                                         <EyeOff className="h-4 w-4" />
+                                         Hide
+                                       </Button>
+                                     )}
                                   </div>
                                 </TableCell>
                               </TableRow>

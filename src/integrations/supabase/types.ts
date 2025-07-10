@@ -1076,6 +1076,10 @@ export type Database = {
         }
         Returns: string
       }
+      delete_user_completely: {
+        Args: { user_id_to_delete: string }
+        Returns: Json
+      }
       generate_account_number: {
         Args: { account_type: string }
         Returns: string

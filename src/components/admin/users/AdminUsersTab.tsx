@@ -68,6 +68,7 @@ export const AdminUsersTab = () => {
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
+        .order('role', { ascending: false }) // Admin users first
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -115,16 +116,20 @@ export const AdminUsersTab = () => {
 
   const handleDeleteUser = async (userId: string) => {
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .delete()
-        .eq('id', userId);
+      // Use the comprehensive deletion function
+      const { data, error } = await supabase.rpc('delete_user_completely', {
+        user_id_to_delete: userId
+      });
 
       if (error) throw error;
 
+      if (!data || typeof data !== 'object' || !(data as any).success) {
+        throw new Error((data as any)?.error || "Failed to delete user");
+      }
+
       toast({
         title: "Success",
-        description: "User deleted successfully",
+        description: "User and all related data deleted successfully",
       });
 
       fetchUsers();
@@ -134,7 +139,7 @@ export const AdminUsersTab = () => {
       console.error('Error deleting user:', error);
       toast({
         title: "Error",
-        description: "Failed to delete user",
+        description: error instanceof Error ? error.message : "Failed to delete user",
         variant: "destructive",
       });
     }
@@ -341,7 +346,10 @@ export const AdminUsersTab = () => {
                           <h3 className="font-semibold text-lg">{user.full_name}</h3>
                           <p className="text-muted-foreground">{user.email}</p>
                           <div className="flex items-center gap-2">
-                            <Badge variant="outline" className="capitalize">
+                            <Badge 
+                              variant={user.role === 'admin' ? 'default' : 'outline'} 
+                              className="capitalize"
+                            >
                               {user.role}
                             </Badge>
                             <Badge className={user.account_locked ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}>
