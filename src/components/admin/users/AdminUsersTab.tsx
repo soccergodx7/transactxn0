@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Users, Search, CheckCircle, Lock, Eye, Plus, Trash2, UserPlus } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { Users, Search, CheckCircle, Lock, Eye, Plus, Trash2, UserPlus, CreditCard } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -29,6 +31,19 @@ export const AdminUsersTab = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
+  const [addUserDialogOpen, setAddUserDialogOpen] = useState(false);
+  const [addAccountDialogOpen, setAddAccountDialogOpen] = useState(false);
+  const [selectedUserForAccount, setSelectedUserForAccount] = useState<User | null>(null);
+  const [newUserForm, setNewUserForm] = useState({
+    email: "",
+    full_name: "",
+    role: "user",
+    phone: "",
+  });
+  const [newAccountForm, setNewAccountForm] = useState({
+    account_type: "checking",
+    balance: "0",
+  });
 
   const fetchUsers = async () => {
     try {
@@ -109,6 +124,84 @@ export const AdminUsersTab = () => {
     }
   };
 
+  const handleAddUser = async () => {
+    try {
+      // First create auth user
+      const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+        email: newUserForm.email,
+        email_confirm: true,
+        user_metadata: {
+          full_name: newUserForm.full_name,
+        }
+      });
+
+      if (authError) throw authError;
+
+      // Then create profile
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .insert({
+          id: authData.user.id,
+          email: newUserForm.email,
+          full_name: newUserForm.full_name,
+          role: newUserForm.role,
+          phone: newUserForm.phone,
+        });
+
+      if (profileError) throw profileError;
+
+      toast({
+        title: "Success",
+        description: "User created successfully",
+      });
+
+      setNewUserForm({ email: "", full_name: "", role: "user", phone: "" });
+      setAddUserDialogOpen(false);
+      fetchUsers();
+    } catch (error) {
+      console.error('Error creating user:', error);
+      toast({
+        title: "Error",
+        description: "Failed to create user",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleAddAccount = async () => {
+    if (!selectedUserForAccount) return;
+
+    try {
+      const { data: accountData, error } = await supabase
+        .from('accounts')
+        .insert({
+          user_id: selectedUserForAccount.id,
+          account_type: newAccountForm.account_type,
+          account_number: `${newAccountForm.account_type.toUpperCase().substr(0, 3)}-${Math.random().toString(36).substr(2, 8).toUpperCase()}`,
+          balance: parseFloat(newAccountForm.balance),
+          status: 'active',
+        });
+
+      if (error) throw error;
+
+      toast({
+        title: "Success",
+        description: `${newAccountForm.account_type} account created successfully for ${selectedUserForAccount.full_name}`,
+      });
+
+      setNewAccountForm({ account_type: "checking", balance: "0" });
+      setAddAccountDialogOpen(false);
+      setSelectedUserForAccount(null);
+    } catch (error) {
+      console.error('Error creating account:', error);
+      toast({
+        title: "Error",
+        description: "Failed to create account",
+        variant: "destructive",
+      });
+    }
+  };
+
   const filteredUsers = users.filter(user =>
     user.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     user.email.toLowerCase().includes(searchTerm.toLowerCase())
@@ -143,13 +236,9 @@ export const AdminUsersTab = () => {
               />
             </div>
             <div className="flex gap-2">
-              <Button>
+              <Button onClick={() => setAddUserDialogOpen(true)}>
                 <Plus className="h-4 w-4 mr-2" />
                 Add User
-              </Button>
-              <Button variant="outline">
-                <UserPlus className="h-4 w-4 mr-2" />
-                Add Account
               </Button>
             </div>
           </div>
@@ -186,44 +275,55 @@ export const AdminUsersTab = () => {
                         </div>
                       </div>
                       
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setSelectedUser(user)}
-                        >
-                          <Eye className="h-4 w-4 mr-1" />
-                          View
-                        </Button>
-                        <Button
-                          variant={user.account_locked ? "default" : "destructive"}
-                          size="sm"
-                          onClick={() => handleUserStatusToggle(user.id, user.account_locked || false)}
-                        >
-                          {user.account_locked ? (
-                            <>
-                              <CheckCircle className="h-4 w-4 mr-1" />
-                              Unlock Account
-                            </>
-                          ) : (
-                            <>
-                              <Lock className="h-4 w-4 mr-1" />
-                              Lock Account
-                            </>
-                          )}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setUserToDelete(user);
-                            setDeleteDialogOpen(true);
-                          }}
-                        >
-                          <Trash2 className="h-4 w-4 mr-1" />
-                          Delete
-                        </Button>
-                      </div>
+                       <div className="flex items-center gap-2">
+                         <Button
+                           variant="outline"
+                           size="sm"
+                           onClick={() => setSelectedUser(user)}
+                         >
+                           <Eye className="h-4 w-4 mr-1" />
+                           View
+                         </Button>
+                         <Button
+                           variant="outline"
+                           size="sm"
+                           onClick={() => {
+                             setSelectedUserForAccount(user);
+                             setAddAccountDialogOpen(true);
+                           }}
+                         >
+                           <CreditCard className="h-4 w-4 mr-1" />
+                           Add Account
+                         </Button>
+                         <Button
+                           variant={user.account_locked ? "default" : "destructive"}
+                           size="sm"
+                           onClick={() => handleUserStatusToggle(user.id, user.account_locked || false)}
+                         >
+                           {user.account_locked ? (
+                             <>
+                               <CheckCircle className="h-4 w-4 mr-1" />
+                               Unlock Account
+                             </>
+                           ) : (
+                             <>
+                               <Lock className="h-4 w-4 mr-1" />
+                               Lock Account
+                             </>
+                           )}
+                         </Button>
+                         <Button
+                           variant="outline"
+                           size="sm"
+                           onClick={() => {
+                             setUserToDelete(user);
+                             setDeleteDialogOpen(true);
+                           }}
+                         >
+                           <Trash2 className="h-4 w-4 mr-1" />
+                           Delete
+                         </Button>
+                       </div>
                     </div>
                   </CardContent>
                 </Card>
@@ -232,6 +332,116 @@ export const AdminUsersTab = () => {
           )}
         </CardContent>
       </Card>
+
+      {/* Add User Dialog */}
+      <Dialog open={addUserDialogOpen} onOpenChange={setAddUserDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add New User</DialogTitle>
+            <DialogDescription>
+              Create a new user account in the system.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                value={newUserForm.email}
+                onChange={(e) => setNewUserForm(prev => ({ ...prev, email: e.target.value }))}
+                placeholder="user@example.com"
+              />
+            </div>
+            <div>
+              <Label htmlFor="full_name">Full Name</Label>
+              <Input
+                id="full_name"
+                value={newUserForm.full_name}
+                onChange={(e) => setNewUserForm(prev => ({ ...prev, full_name: e.target.value }))}
+                placeholder="John Doe"
+              />
+            </div>
+            <div>
+              <Label htmlFor="phone">Phone</Label>
+              <Input
+                id="phone"
+                value={newUserForm.phone}
+                onChange={(e) => setNewUserForm(prev => ({ ...prev, phone: e.target.value }))}
+                placeholder="+1234567890"
+              />
+            </div>
+            <div>
+              <Label htmlFor="role">Role</Label>
+              <Select value={newUserForm.role} onValueChange={(value) => setNewUserForm(prev => ({ ...prev, role: value }))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="user">User</SelectItem>
+                  <SelectItem value="admin">Admin</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" onClick={() => setAddUserDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleAddUser}>
+              Create User
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Account Dialog */}
+      <Dialog open={addAccountDialogOpen} onOpenChange={setAddAccountDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Account</DialogTitle>
+            <DialogDescription>
+              Create a new bank account for {selectedUserForAccount?.full_name}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="account_type">Account Type</Label>
+              <Select value={newAccountForm.account_type} onValueChange={(value) => setNewAccountForm(prev => ({ ...prev, account_type: value }))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="checking">Checking</SelectItem>
+                  <SelectItem value="savings">Savings</SelectItem>
+                  <SelectItem value="premium checking">Premium Checking</SelectItem>
+                  <SelectItem value="premium savings">Premium Savings</SelectItem>
+                  <SelectItem value="high yield savings">High Yield Savings</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="balance">Initial Balance</Label>
+              <Input
+                id="balance"
+                type="number"
+                step="0.01"
+                value={newAccountForm.balance}
+                onChange={(e) => setNewAccountForm(prev => ({ ...prev, balance: e.target.value }))}
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" onClick={() => setAddAccountDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleAddAccount}>
+              Create Account
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
