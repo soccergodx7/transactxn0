@@ -18,12 +18,7 @@ interface UserData {
   role: string;
   phone?: string;
   date_of_birth?: string;
-  street_address?: string;
-  apt_suite?: string;
-  city?: string;
-  state_region?: string;
-  zip_code?: string;
-  country?: string;
+  address?: string;
   account_locked?: boolean;
 }
 
@@ -53,12 +48,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     role: "user",
     phone: "",
     date_of_birth: "",
-    street_address: "",
-    apt_suite: "",
-    city: "",
-    state_region: "",
-    zip_code: "",
-    country: "",
+    address: "",
     account_locked: false,
   });
 
@@ -79,12 +69,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
         role: user.role,
         phone: user.phone || "",
         date_of_birth: user.date_of_birth || "",
-        street_address: user.street_address || "",
-        apt_suite: user.apt_suite || "",
-        city: user.city || "",
-        state_region: user.state_region || "",
-        zip_code: user.zip_code || "",
-        country: user.country || "",
+        address: user.address || "",
         account_locked: user.account_locked || false,
       });
       
@@ -155,12 +140,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
           role: formData.role,
           phone: formData.phone || null,
           date_of_birth: formData.date_of_birth || null,
-          street_address: formData.street_address || null,
-          apt_suite: formData.apt_suite || null,
-          city: formData.city || null,
-          state_region: formData.state_region || null,
-          zip_code: formData.zip_code || null,
-          country: formData.country || null,
+          address: formData.address || null,
           account_locked: formData.account_locked,
         })
         .eq('id', user.id);
@@ -256,25 +236,14 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label htmlFor="full_name">Full Name *</Label>
-                        <Input
-                          id="full_name"
-                          value={formData.full_name}
-                          onChange={(e) => handlePersonalInfoUpdate('full_name', e.target.value)}
-                          placeholder="John Doe"
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="middle_name">Middle Name</Label>
-                        <Input
-                          id="middle_name"
-                          value={formData.middle_name}
-                          onChange={(e) => handlePersonalInfoUpdate('middle_name', e.target.value)}
-                          placeholder="Middle Name"
-                        />
-                      </div>
+                    <div>
+                      <Label htmlFor="full_name">Full Name *</Label>
+                      <Input
+                        id="full_name"
+                        value={formData.full_name}
+                        onChange={(e) => handlePersonalInfoUpdate('full_name', e.target.value)}
+                        placeholder="John Doe"
+                      />
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
@@ -351,73 +320,26 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div>
-                      <Label htmlFor="phone">Phone Number</Label>
+                      <Label htmlFor="phone">Phone Number (International Format)</Label>
                       <Input
                         id="phone"
+                        type="tel"
                         value={formData.phone}
                         onChange={(e) => handlePersonalInfoUpdate('phone', e.target.value)}
                         placeholder="+1 (555) 123-4567"
                       />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label htmlFor="street_address">Street Address</Label>
-                        <Input
-                          id="street_address"
-                          value={formData.street_address}
-                          onChange={(e) => handlePersonalInfoUpdate('street_address', e.target.value)}
-                          placeholder="123 Main Street"
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="apt_suite">Apt/Suite</Label>
-                        <Input
-                          id="apt_suite"
-                          value={formData.apt_suite}
-                          onChange={(e) => handlePersonalInfoUpdate('apt_suite', e.target.value)}
-                          placeholder="Apt 4B"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-4">
-                      <div>
-                        <Label htmlFor="city">City</Label>
-                        <Input
-                          id="city"
-                          value={formData.city}
-                          onChange={(e) => handlePersonalInfoUpdate('city', e.target.value)}
-                          placeholder="New York"
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="state_region">State/Region</Label>
-                        <Input
-                          id="state_region"
-                          value={formData.state_region}
-                          onChange={(e) => handlePersonalInfoUpdate('state_region', e.target.value)}
-                          placeholder="NY"
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="zip_code">ZIP Code</Label>
-                        <Input
-                          id="zip_code"
-                          value={formData.zip_code}
-                          onChange={(e) => handlePersonalInfoUpdate('zip_code', e.target.value)}
-                          placeholder="10001"
-                        />
-                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Please include country code (e.g., +1 for US, +44 for UK).
+                      </p>
                     </div>
 
                     <div>
-                      <Label htmlFor="country">Country</Label>
+                      <Label htmlFor="address">Billing Address</Label>
                       <Input
-                        id="country"
-                        value={formData.country}
-                        onChange={(e) => handlePersonalInfoUpdate('country', e.target.value)}
-                        placeholder="United States"
+                        id="address"
+                        value={formData.address}
+                        onChange={(e) => handlePersonalInfoUpdate('address', e.target.value)}
+                        placeholder="123 Main St, City, State 12345, Country"
                       />
                     </div>
                   </CardContent>

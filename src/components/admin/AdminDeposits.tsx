@@ -204,6 +204,8 @@ export const AdminDeposits = () => {
   const updateCryptoDepositStatus = async (depositId: string, status: string, notes?: string) => {
     setLoading(true);
     try {
+      console.log('Updating crypto deposit:', { depositId, status, notes });
+
       // Get the deposit details first
       const { data: deposit, error: fetchError } = await supabase
         .from("crypto_deposits")
@@ -211,10 +213,15 @@ export const AdminDeposits = () => {
         .eq("id", depositId)
         .single();
 
-      if (fetchError) throw fetchError;
+      if (fetchError) {
+        console.error('Fetch error:', fetchError);
+        throw fetchError;
+      }
+
+      console.log('Found deposit:', deposit);
 
       // Update the deposit status
-      const { error } = await supabase
+      const { data: updateData, error } = await supabase
         .from("crypto_deposits")
         .update({
           status,
@@ -222,12 +229,20 @@ export const AdminDeposits = () => {
           processed_at: new Date().toISOString(),
           processed_by: (await supabase.auth.getUser()).data.user?.id
         })
-        .eq("id", depositId);
+        .eq("id", depositId)
+        .select();
 
-      if (error) throw error;
+      if (error) {
+        console.error('Update error:', error);
+        throw error;
+      }
+
+      console.log('Update result:', updateData);
 
       // If status is approved, credit the account and create transaction
       if (status === "approved" && deposit) {
+        console.log('Crediting account:', deposit.account_id, 'with amount:', deposit.amount);
+        
         // Get current account balance and update it
         const { data: account, error: accountError } = await supabase
           .from("accounts")
@@ -235,20 +250,31 @@ export const AdminDeposits = () => {
           .eq("id", deposit.account_id)
           .single();
 
-        if (accountError) throw accountError;
+        if (accountError) {
+          console.error('Account fetch error:', accountError);
+          throw accountError;
+        }
+
+        console.log('Current account:', account);
 
         // Update account balance
-        const { error: balanceError } = await supabase
+        const { data: balanceData, error: balanceError } = await supabase
           .from("accounts")
           .update({
             balance: (account.balance || 0) + deposit.amount
           })
-          .eq("id", deposit.account_id);
+          .eq("id", deposit.account_id)
+          .select();
 
-        if (balanceError) throw balanceError;
+        if (balanceError) {
+          console.error('Balance update error:', balanceError);
+          throw balanceError;
+        }
+
+        console.log('Balance update result:', balanceData);
 
         // Create transaction record
-        const { error: transactionError } = await supabase
+        const { data: transactionData, error: transactionError } = await supabase
           .from("transactions")
           .insert({
             account_id: deposit.account_id,
@@ -257,16 +283,22 @@ export const AdminDeposits = () => {
             description: `${deposit.crypto_type} Crypto Deposit`,
             status: "completed",
             reference_number: `CRYPTO-${depositId.substring(0, 8)}`
-          });
+          })
+          .select();
 
-        if (transactionError) throw transactionError;
+        if (transactionError) {
+          console.error('Transaction creation error:', transactionError);
+          throw transactionError;
+        }
+
+        console.log('Transaction creation result:', transactionData);
       }
 
       toast({ title: "Success", description: "Crypto deposit status updated" });
       fetchCryptoDeposits();
     } catch (error) {
       console.error("Error updating crypto deposit status:", error);
-      toast({ title: "Error", description: "Failed to update crypto deposit status", variant: "destructive" });
+      toast({ title: "Error", description: `Failed to update crypto deposit status: ${error.message}`, variant: "destructive" });
     } finally {
       setLoading(false);
     }

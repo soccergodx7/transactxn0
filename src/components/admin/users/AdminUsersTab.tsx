@@ -44,9 +44,12 @@ export const AdminUsersTab = () => {
   const [selectedUserForAccount, setSelectedUserForAccount] = useState<User | null>(null);
   const [newUserForm, setNewUserForm] = useState({
     email: "",
+    password: "",
     full_name: "",
     role: "user",
     phone: "",
+    date_of_birth: "",
+    address: "",
   });
   const [newAccountForm, setNewAccountForm] = useState({
     account_type: "checking",
@@ -133,10 +136,29 @@ export const AdminUsersTab = () => {
   };
 
   const handleAddUser = async () => {
+    if (!newUserForm.email || !newUserForm.full_name || !newUserForm.password) {
+      toast({
+        title: "Error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (newUserForm.password.length < 6) {
+      toast({
+        title: "Error",
+        description: "Password must be at least 6 characters long",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       // First create auth user
       const { data: authData, error: authError } = await supabase.auth.admin.createUser({
         email: newUserForm.email,
+        password: newUserForm.password,
         email_confirm: true,
         user_metadata: {
           full_name: newUserForm.full_name,
@@ -153,7 +175,9 @@ export const AdminUsersTab = () => {
           email: newUserForm.email,
           full_name: newUserForm.full_name,
           role: newUserForm.role,
-          phone: newUserForm.phone,
+          phone: newUserForm.phone || null,
+          date_of_birth: newUserForm.date_of_birth || null,
+          address: newUserForm.address || null,
         });
 
       if (profileError) throw profileError;
@@ -163,7 +187,15 @@ export const AdminUsersTab = () => {
         description: "User created successfully",
       });
 
-      setNewUserForm({ email: "", full_name: "", role: "user", phone: "" });
+      setNewUserForm({ 
+        email: "", 
+        password: "",
+        full_name: "", 
+        role: "user", 
+        phone: "",
+        date_of_birth: "",
+        address: "",
+      });
       setAddUserDialogOpen(false);
       fetchUsers();
     } catch (error) {
@@ -295,17 +327,19 @@ export const AdminUsersTab = () => {
                             <Edit className="h-4 w-4 mr-1" />
                             Edit
                           </Button>
-                         <Button
-                           variant="outline"
-                           size="sm"
-                           onClick={() => {
-                             setSelectedUserForAccount(user);
-                             setAddAccountDialogOpen(true);
-                           }}
-                         >
-                           <CreditCard className="h-4 w-4 mr-1" />
-                           Add Account
-                         </Button>
+                          {user.role !== 'admin' && (
+                            <Button
+                             variant="outline"
+                             size="sm"
+                             onClick={() => {
+                               setSelectedUserForAccount(user);
+                               setAddAccountDialogOpen(true);
+                             }}
+                           >
+                             <CreditCard className="h-4 w-4 mr-1" />
+                             Add Account
+                           </Button>
+                          )}
                          <Button
                            variant={user.account_locked ? "default" : "destructive"}
                            size="sm"
@@ -365,34 +399,74 @@ export const AdminUsersTab = () => {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={newUserForm.email}
-                onChange={(e) => setNewUserForm(prev => ({ ...prev, email: e.target.value }))}
-                placeholder="user@example.com"
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="email">Email *</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={newUserForm.email}
+                  onChange={(e) => setNewUserForm(prev => ({ ...prev, email: e.target.value }))}
+                  placeholder="user@example.com"
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="password">Password *</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={newUserForm.password}
+                  onChange={(e) => setNewUserForm(prev => ({ ...prev, password: e.target.value }))}
+                  placeholder="Minimum 6 characters"
+                  required
+                />
+              </div>
             </div>
+            
             <div>
-              <Label htmlFor="full_name">Full Name</Label>
+              <Label htmlFor="full_name">Full Name *</Label>
               <Input
                 id="full_name"
                 value={newUserForm.full_name}
                 onChange={(e) => setNewUserForm(prev => ({ ...prev, full_name: e.target.value }))}
                 placeholder="John Doe"
+                required
               />
             </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="phone">Phone Number</Label>
+                <Input
+                  id="phone"
+                  type="tel"
+                  value={newUserForm.phone}
+                  onChange={(e) => setNewUserForm(prev => ({ ...prev, phone: e.target.value }))}
+                  placeholder="+1 (555) 123-4567"
+                />
+              </div>
+              <div>
+                <Label htmlFor="date_of_birth">Date of Birth</Label>
+                <Input
+                  id="date_of_birth"
+                  type="date"
+                  value={newUserForm.date_of_birth}
+                  onChange={(e) => setNewUserForm(prev => ({ ...prev, date_of_birth: e.target.value }))}
+                />
+              </div>
+            </div>
+
             <div>
-              <Label htmlFor="phone">Phone</Label>
+              <Label htmlFor="address">Address</Label>
               <Input
-                id="phone"
-                value={newUserForm.phone}
-                onChange={(e) => setNewUserForm(prev => ({ ...prev, phone: e.target.value }))}
-                placeholder="+1234567890"
+                id="address"
+                value={newUserForm.address}
+                onChange={(e) => setNewUserForm(prev => ({ ...prev, address: e.target.value }))}
+                placeholder="123 Main St, City, State 12345, Country"
               />
             </div>
+
             <div>
               <Label htmlFor="role">Role</Label>
               <Select value={newUserForm.role} onValueChange={(value) => setNewUserForm(prev => ({ ...prev, role: value }))}>
