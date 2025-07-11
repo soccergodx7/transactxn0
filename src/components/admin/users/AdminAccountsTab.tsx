@@ -214,9 +214,8 @@ export const AdminAccountsTab = () => {
       case 'rejected':
       case 'failed':
       case 'closed':
-        return 'bg-red-100 text-red-800';
       case 'inactive':
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-red-100 text-red-800';
       default:
         return 'bg-gray-100 text-gray-800';
     }
