@@ -68,11 +68,19 @@ export const AdminUsersTab = () => {
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
-        .order('role', { ascending: false }) // Admin users first
+        .order('role', { ascending: false }) // Admin users first (admin before user)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setUsers(data || []);
+      
+      // Sort to ensure admin users are at the top
+      const sortedUsers = (data || []).sort((a, b) => {
+        if (a.role === 'admin' && b.role !== 'admin') return -1;
+        if (b.role === 'admin' && a.role !== 'admin') return 1;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
+      
+      setUsers(sortedUsers);
     } catch (error) {
       console.error('Error fetching users:', error);
       toast({
@@ -633,6 +641,9 @@ export const AdminUsersTab = () => {
                   <SelectItem value="premium checking">Premium Checking</SelectItem>
                   <SelectItem value="premium savings">Premium Savings</SelectItem>
                   <SelectItem value="high yield savings">High Yield Savings</SelectItem>
+                  <SelectItem value="trust account">Trust Account</SelectItem>
+                  <SelectItem value="escrow account">Escrow Account</SelectItem>
+                  <SelectItem value="investment account">Investment Account</SelectItem>
                 </SelectContent>
               </Select>
             </div>

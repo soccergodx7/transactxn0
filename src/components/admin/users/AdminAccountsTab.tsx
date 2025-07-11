@@ -314,7 +314,7 @@ export const AdminAccountsTab = () => {
                                 </TableCell>
                                  <TableCell>
                                    <Badge className={getStatusColor(account.status)}>
-                                     {account.status === 'awaiting_deposit' ? 'awaiting deposit' : account.status}
+                                     {account.status === 'awaiting_deposit' ? 'awaiting initial deposit' : account.status}
                                    </Badge>
                                  </TableCell>
                                 <TableCell>
@@ -423,9 +423,6 @@ export const AdminAccountsTab = () => {
               className={selectedAccount && selectedAccount.balance > 0 ? 'opacity-50 cursor-not-allowed' : ''}
             >
               Awaiting Initial Deposit
-              {selectedAccount && selectedAccount.balance > 0 && (
-                <span className="ml-2 text-xs">(Account has balance)</span>
-              )}
             </Button>
           </div>
         </DialogContent>
