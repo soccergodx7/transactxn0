@@ -42,6 +42,24 @@ export const AdminNotificationDropdown = () => {
       message: `${counts.pendingKYC} KYC document${counts.pendingKYC > 1 ? 's' : ''} pending verification`,
       type: 'kyc',
       count: counts.pendingKYC
+    }] : []),
+    ...(counts.pendingCheckDeposits > 0 ? [{
+      id: 'check_deposits',
+      title: 'Check Deposits',
+      message: counts.sampleCheckDeposit 
+        ? `New $${counts.sampleCheckDeposit.amount} check deposit from ${counts.sampleCheckDeposit.user_name} (${counts.sampleCheckDeposit.user_email})${counts.pendingCheckDeposits > 1 ? ` and ${counts.pendingCheckDeposits - 1} more` : ''}`
+        : `${counts.pendingCheckDeposits} check deposit${counts.pendingCheckDeposits > 1 ? 's' : ''} awaiting approval`,
+      type: 'check_deposit',
+      count: counts.pendingCheckDeposits
+    }] : []),
+    ...(counts.pendingCryptoDeposits > 0 ? [{
+      id: 'crypto_deposits',
+      title: 'Crypto Deposits',
+      message: counts.sampleCryptoDeposit 
+        ? `New $${counts.sampleCryptoDeposit.amount} ${counts.sampleCryptoDeposit.crypto_type} deposit from ${counts.sampleCryptoDeposit.user_name} (${counts.sampleCryptoDeposit.user_email})${counts.pendingCryptoDeposits > 1 ? ` and ${counts.pendingCryptoDeposits - 1} more` : ''}`
+        : `${counts.pendingCryptoDeposits} crypto deposit${counts.pendingCryptoDeposits > 1 ? 's' : ''} awaiting approval`,
+      type: 'crypto_deposit',
+      count: counts.pendingCryptoDeposits
     }] : [])
   ];
 
@@ -55,6 +73,10 @@ export const AdminNotificationDropdown = () => {
         return '💳';
       case 'kyc':
         return '📄';
+      case 'check_deposit':
+        return '📑';
+      case 'crypto_deposit':
+        return '₿';
       default:
         return 'ℹ️';
     }

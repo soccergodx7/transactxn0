@@ -9,6 +9,17 @@ interface AdminNotificationCount {
   pendingKYC: number;
   pendingCheckDeposits: number;
   pendingCryptoDeposits: number;
+  sampleCheckDeposit?: {
+    amount: number;
+    user_name: string;
+    user_email: string;
+  };
+  sampleCryptoDeposit?: {
+    amount: number;
+    crypto_type: string;
+    user_name: string;
+    user_email: string;
+  };
   total: number;
 }
 
@@ -44,6 +55,8 @@ export const useOptimizedAdminNotifications = () => {
           pendingKYC: counts.pendingKYC || 0,
           pendingCheckDeposits: counts.pendingCheckDeposits || 0,
           pendingCryptoDeposits: counts.pendingCryptoDeposits || 0,
+          sampleCheckDeposit: counts.sampleCheckDeposit,
+          sampleCryptoDeposit: counts.sampleCryptoDeposit,
           total: (counts.supportTickets || 0) + (counts.pendingTransfers || 0) + 
                  (counts.pendingLoans || 0) + (counts.pendingKYC || 0) +
                  (counts.pendingCheckDeposits || 0) + (counts.pendingCryptoDeposits || 0)

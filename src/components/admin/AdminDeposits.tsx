@@ -345,18 +345,14 @@ export const AdminDeposits = () => {
       const { data, error } = await supabase.storage
         .from("deposits")
         .upload(`qr_codes/${fileName}`, file, {
-          cacheControl: '3600',
+          cacheControl: '31536000', // 1 year cache for persistence
           upsert: false
         });
 
       if (error) throw error;
 
-      const { data: urlData, error: urlError } = await supabase.storage
-        .from("deposits")
-        .createSignedUrl(data.path, 3600);
-
-      if (urlError) throw urlError;
-      return urlData.signedUrl;
+      // Return the file path directly instead of signed URL for persistence
+      return data.path;
     } catch (error) {
       console.error("QR upload error:", error);
       toast({ title: "Error", description: "Failed to upload QR code", variant: "destructive" });
@@ -649,19 +645,10 @@ export const AdminDeposits = () => {
                               onChange={async (e) => {
                                 const file = e.target.files?.[0];
                                  if (file) {
-                                   const fileName = `qr_${config.crypto_type}_${Date.now()}.jpg`;
-                                   const { data, error } = await supabase.storage
-                                     .from("deposits")
-                                     .upload(`qr_codes/${fileName}`, file, {
-                                       cacheControl: '3600',
-                                       upsert: false
-                                     });
-
-                                   if (!error && data) {
-                                     updateCryptoConfig(config.id, { qr_code_url: data.path });
+                                   const qrPath = await uploadQRCode(file, config.crypto_type);
+                                   if (qrPath) {
+                                     updateCryptoConfig(config.id, { qr_code_url: qrPath });
                                      toast({ title: "Success", description: "QR code uploaded successfully" });
-                                   } else {
-                                     toast({ title: "Error", description: "Failed to upload QR code", variant: "destructive" });
                                    }
                                  }
                               }}

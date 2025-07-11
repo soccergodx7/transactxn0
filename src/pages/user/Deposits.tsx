@@ -118,6 +118,7 @@ export const Deposits = () => {
   const [cryptoConfigs, setCryptoConfigs] = useState<CryptoConfig[]>([]);
   const [checkDeposits, setCheckDeposits] = useState<CheckDeposit[]>([]);
   const [cryptoDepositsHistory, setCryptoDepositsHistory] = useState<CryptoDeposit[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [loading, setLoading] = useState(false);
 
   // Check deposit form state
@@ -140,10 +141,17 @@ export const Deposits = () => {
 
   useEffect(() => {
     if (user) {
-      fetchAccounts();
-      fetchCryptoConfigs();
-      fetchCheckDeposits();
-      fetchCryptoDepositsHistory();
+      const loadData = async () => {
+        setIsLoading(true);
+        await Promise.all([
+          fetchAccounts(),
+          fetchCryptoConfigs(),
+          fetchCheckDeposits(),
+          fetchCryptoDepositsHistory()
+        ]);
+        setIsLoading(false);
+      };
+      loadData();
     }
   }, [user]);
 
@@ -396,7 +404,7 @@ export const Deposits = () => {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {eligibleAccounts.length === 0 && (
+              {!isLoading && eligibleAccounts.length === 0 && (
                 <div className="bg-destructive/15 border border-destructive/20 rounded-lg p-4 mb-6">
                   <div className="flex items-center space-x-2">
                     <div className="w-4 h-4 rounded-full bg-destructive flex items-center justify-center">
