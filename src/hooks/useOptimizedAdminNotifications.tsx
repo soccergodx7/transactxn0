@@ -7,6 +7,8 @@ interface AdminNotificationCount {
   pendingTransfers: number;
   pendingLoans: number;
   pendingKYC: number;
+  pendingCheckDeposits: number;
+  pendingCryptoDeposits: number;
   total: number;
 }
 
@@ -17,6 +19,8 @@ export const useOptimizedAdminNotifications = () => {
     pendingTransfers: 0,
     pendingLoans: 0,
     pendingKYC: 0,
+    pendingCheckDeposits: 0,
+    pendingCryptoDeposits: 0,
     total: 0
   });
   const [loading, setLoading] = useState(true);
@@ -38,8 +42,11 @@ export const useOptimizedAdminNotifications = () => {
           pendingTransfers: counts.pendingTransfers || 0,
           pendingLoans: counts.pendingLoans || 0,
           pendingKYC: counts.pendingKYC || 0,
+          pendingCheckDeposits: counts.pendingCheckDeposits || 0,
+          pendingCryptoDeposits: counts.pendingCryptoDeposits || 0,
           total: (counts.supportTickets || 0) + (counts.pendingTransfers || 0) + 
-                 (counts.pendingLoans || 0) + (counts.pendingKYC || 0)
+                 (counts.pendingLoans || 0) + (counts.pendingKYC || 0) +
+                 (counts.pendingCheckDeposits || 0) + (counts.pendingCryptoDeposits || 0)
         };
 
         setCounts(newCounts);
@@ -81,6 +88,18 @@ export const useOptimizedAdminNotifications = () => {
           schema: 'public',
           table: 'kyc_documents',
           filter: 'verification_status=eq.pending'
+        }, fetchCounts)
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'check_deposits',
+          filter: 'status=eq.pending'
+        }, fetchCounts)
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'crypto_deposits',
+          filter: 'status=eq.pending'
         }, fetchCounts)
         .subscribe();
 

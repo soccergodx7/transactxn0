@@ -1067,6 +1067,15 @@ export type Database = {
       }
     }
     Functions: {
+      admin_approve_deposit: {
+        Args: {
+          p_deposit_type: string
+          p_deposit_id: string
+          p_status: string
+          p_notes?: string
+        }
+        Returns: Json
+      }
       admin_create_transaction: {
         Args: {
           p_account_id: string

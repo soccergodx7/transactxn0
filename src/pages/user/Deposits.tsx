@@ -160,6 +160,11 @@ export const Deposits = () => {
     }
   };
 
+  // Filter accounts for deposits - active or awaiting initial deposit
+  const eligibleAccounts = accounts.filter(account => 
+    account.status === 'active' || account.status === 'awaiting initial deposit'
+  );
+
   const fetchCryptoConfigs = async () => {
     const { data, error } = await supabase
       .from("crypto_deposit_config")
@@ -391,17 +396,33 @@ export const Deposits = () => {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {eligibleAccounts.length === 0 && (
+                <div className="bg-destructive/15 border border-destructive/20 rounded-lg p-4 mb-6">
+                  <div className="flex items-center space-x-2">
+                    <div className="w-4 h-4 rounded-full bg-destructive flex items-center justify-center">
+                      <span className="text-destructive-foreground text-xs font-bold">!</span>
+                    </div>
+                    <h3 className="font-semibold text-destructive">Deposits Disabled</h3>
+                  </div>
+                  <p className="text-sm text-destructive mt-2">
+                    No active accounts found. Deposits are only allowed for active accounts or accounts awaiting initial deposit.
+                  </p>
+                </div>
+              )}
+              
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="check-account">Deposit to Account</Label>
-                  <Select value={checkForm.account_id} onValueChange={(value) => 
-                    setCheckForm(prev => ({ ...prev, account_id: value }))
-                  }>
+                  <Select 
+                    value={checkForm.account_id} 
+                    onValueChange={(value) => setCheckForm(prev => ({ ...prev, account_id: value }))}
+                    disabled={eligibleAccounts.length === 0}
+                  >
                     <SelectTrigger>
                       <SelectValue placeholder="Select account" />
                     </SelectTrigger>
                     <SelectContent>
-                      {accounts.filter(account => account.status === "active" || account.status === "awaiting_deposit").map((account) => (
+                      {eligibleAccounts.map((account) => (
                         <SelectItem key={account.id} value={account.id}>
                           {account.account_type} - {account.account_number}
                         </SelectItem>
@@ -419,6 +440,7 @@ export const Deposits = () => {
                     placeholder="0.00"
                     value={checkForm.amount}
                     onChange={(e) => setCheckForm(prev => ({ ...prev, amount: e.target.value }))}
+                    disabled={eligibleAccounts.length === 0}
                   />
                 </div>
               </div>
@@ -440,6 +462,7 @@ export const Deposits = () => {
                       accept="image/*"
                       className="mt-2 file:bg-primary file:text-primary-foreground file:border-0 file:rounded-md file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-primary/90 cursor-pointer"
                       onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0], 'front')}
+                      disabled={eligibleAccounts.length === 0}
                     />
                   </div>
                 </div>
@@ -460,12 +483,17 @@ export const Deposits = () => {
                       accept="image/*"
                       className="mt-2 file:bg-primary file:text-primary-foreground file:border-0 file:rounded-md file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-primary/90 cursor-pointer"
                       onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0], 'back')}
+                      disabled={eligibleAccounts.length === 0}
                     />
                   </div>
                 </div>
               </div>
 
-              <Button onClick={submitCheckDeposit} disabled={loading} className="w-full">
+              <Button 
+                onClick={submitCheckDeposit} 
+                disabled={loading || eligibleAccounts.length === 0} 
+                className="w-full"
+              >
                 {loading ? "Submitting..." : "Submit Check Deposit"}
               </Button>
             </CardContent>
@@ -484,17 +512,33 @@ export const Deposits = () => {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {eligibleAccounts.length === 0 && (
+                <div className="bg-destructive/15 border border-destructive/20 rounded-lg p-4 mb-6">
+                  <div className="flex items-center space-x-2">
+                    <div className="w-4 h-4 rounded-full bg-destructive flex items-center justify-center">
+                      <span className="text-destructive-foreground text-xs font-bold">!</span>
+                    </div>
+                    <h3 className="font-semibold text-destructive">Deposits Disabled</h3>
+                  </div>
+                  <p className="text-sm text-destructive mt-2">
+                    No active accounts found. Deposits are only allowed for active accounts or accounts awaiting initial deposit.
+                  </p>
+                </div>
+              )}
+              
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="crypto-account">Deposit to Account</Label>
-                  <Select value={cryptoForm.account_id} onValueChange={(value) => 
-                    setCryptoForm(prev => ({ ...prev, account_id: value }))
-                  }>
+                  <Select 
+                    value={cryptoForm.account_id} 
+                    onValueChange={(value) => setCryptoForm(prev => ({ ...prev, account_id: value }))}
+                    disabled={eligibleAccounts.length === 0}
+                  >
                     <SelectTrigger>
                       <SelectValue placeholder="Select account" />
                     </SelectTrigger>
                     <SelectContent>
-                      {accounts.filter(account => account.status === "active" || account.status === "awaiting_deposit").map((account) => (
+                      {eligibleAccounts.map((account) => (
                         <SelectItem key={account.id} value={account.id}>
                           {account.account_type} - {account.account_number}
                         </SelectItem>
@@ -505,9 +549,11 @@ export const Deposits = () => {
 
                 <div className="space-y-2">
                   <Label htmlFor="crypto-type">Cryptocurrency</Label>
-                  <Select value={cryptoForm.crypto_type} onValueChange={(value) => 
-                    setCryptoForm(prev => ({ ...prev, crypto_type: value }))
-                  }>
+                  <Select 
+                    value={cryptoForm.crypto_type} 
+                    onValueChange={(value) => setCryptoForm(prev => ({ ...prev, crypto_type: value }))}
+                    disabled={eligibleAccounts.length === 0}
+                  >
                     <SelectTrigger>
                       <SelectValue placeholder="Select crypto" />
                     </SelectTrigger>
@@ -546,6 +592,7 @@ export const Deposits = () => {
                     placeholder="0.00"
                     value={cryptoForm.amount}
                     onChange={(e) => setCryptoForm(prev => ({ ...prev, amount: e.target.value }))}
+                    disabled={eligibleAccounts.length === 0}
                   />
                 </div>
 
@@ -556,11 +603,16 @@ export const Deposits = () => {
                     placeholder="Enter transaction hash"
                     value={cryptoForm.transaction_hash}
                     onChange={(e) => setCryptoForm(prev => ({ ...prev, transaction_hash: e.target.value }))}
+                    disabled={eligibleAccounts.length === 0}
                   />
                 </div>
               </div>
 
-              <Button onClick={submitCryptoDeposit} disabled={loading} className="w-full">
+              <Button 
+                onClick={submitCryptoDeposit} 
+                disabled={loading || eligibleAccounts.length === 0} 
+                className="w-full"
+              >
                 {loading ? "Recording..." : "Record Crypto Deposit"}
               </Button>
             </CardContent>

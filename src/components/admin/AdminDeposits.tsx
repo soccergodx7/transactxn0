@@ -258,83 +258,25 @@ export const AdminDeposits = () => {
   const updateCheckDepositStatus = async (depositId: string, status: string, notes?: string) => {
     setLoading(true);
     try {
-      // Get the deposit details first including account status
-      const { data: deposit, error: fetchError } = await supabase
-        .from("check_deposits")
-        .select(`
-          *,
-          accounts!inner(
-            id,
-            status,
-            balance
-          )
-        `)
-        .eq("id", depositId)
-        .single();
-
-      if (fetchError) throw fetchError;
-
-      // Check account status before processing
-      if (status === "approved" && deposit?.accounts?.status !== "active" && deposit?.accounts?.status !== "awaiting_deposit") {
-        throw new Error("Cannot approve deposits for inactive accounts");
-      }
-
-      // Update the deposit status
-      const { error } = await supabase
-        .from("check_deposits")
-        .update({
-          status,
-          admin_notes: notes,
-          processed_at: new Date().toISOString(),
-          processed_by: (await supabase.auth.getUser()).data.user?.id
-        })
-        .eq("id", depositId);
+      // Use the admin function with security definer privileges
+      const { data, error } = await supabase.rpc('admin_approve_deposit', {
+        p_deposit_type: 'check',
+        p_deposit_id: depositId,
+        p_status: status,
+        p_notes: notes
+      });
 
       if (error) throw error;
-
-      // If status is approved, credit the account and create transaction
-      if (status === "approved" && deposit) {
-        // Update account balance
-        const { error: balanceError } = await supabase
-          .from("accounts")
-          .update({
-            balance: (deposit.accounts.balance || 0) + deposit.amount
-          })
-          .eq("id", deposit.account_id);
-
-        if (balanceError) throw balanceError;
-
-        // Update existing pending transaction to approved/completed
-        const { error: updateTransactionError } = await supabase
-          .from("transactions")
-          .update({
-            description: "Check Deposit - Approved",
-            status: "completed",
-            reference_number: `CHK-APR-${depositId.substring(0, 8)}`
-          })
-          .eq("reference_number", `CHK-PEN-${depositId.substring(0, 8)}`);
-
-        if (updateTransactionError) {
-          // If no pending transaction found, create a new completed one
-          const { error: transactionError } = await supabase
-            .from("transactions")
-            .insert({
-              account_id: deposit.account_id,
-              transaction_type: "deposit",
-              amount: deposit.amount,
-              description: "Check Deposit - Approved",
-              status: "completed",
-              reference_number: `CHK-APR-${depositId.substring(0, 8)}`
-            });
-
-          if (transactionError) throw transactionError;
-        }
+      
+      const result = data as any;
+      if (!result.success) {
+        throw new Error(result.error);
       }
 
-      toast({ title: "Success", description: "Deposit status updated successfully" });
+      toast({ title: "Success", description: "Check deposit status updated successfully" });
       fetchCheckDeposits();
     } catch (error) {
-      console.error("Error updating deposit status:", error);
+      console.error("Error updating check deposit status:", error);
       toast({ 
         title: "Error", 
         description: error?.message || "Failed to update deposit status", 
@@ -348,77 +290,19 @@ export const AdminDeposits = () => {
   const updateCryptoDepositStatus = async (depositId: string, status: string, notes?: string) => {
     setLoading(true);
     try {
-      // Get the deposit details first including account status
-      const { data: deposit, error: fetchError } = await supabase
-        .from("crypto_deposits")
-        .select(`
-          *,
-          accounts!inner(
-            id,
-            status,
-            balance
-          )
-        `)
-        .eq("id", depositId)
-        .single();
-
-      if (fetchError) throw fetchError;
-
-      // Check account status before processing
-      if (status === "approved" && deposit?.accounts?.status !== "active" && deposit?.accounts?.status !== "awaiting_deposit") {
-        throw new Error("Cannot approve deposits for inactive accounts");
-      }
-
-      // Update the deposit status
-      const { error } = await supabase
-        .from("crypto_deposits")
-        .update({
-          status,
-          admin_notes: notes,
-          processed_at: new Date().toISOString(),
-          processed_by: (await supabase.auth.getUser()).data.user?.id
-        })
-        .eq("id", depositId);
+      // Use the admin function with security definer privileges
+      const { data, error } = await supabase.rpc('admin_approve_deposit', {
+        p_deposit_type: 'crypto',
+        p_deposit_id: depositId,
+        p_status: status,
+        p_notes: notes
+      });
 
       if (error) throw error;
-
-      // If status is approved, credit the account and create transaction
-      if (status === "approved" && deposit) {
-        // Update account balance
-        const { error: balanceError } = await supabase
-          .from("accounts")
-          .update({
-            balance: (deposit.accounts.balance || 0) + deposit.amount
-          })
-          .eq("id", deposit.account_id);
-
-        if (balanceError) throw balanceError;
-
-        // Update existing pending transaction to approved/completed
-        const { error: updateTransactionError } = await supabase
-          .from("transactions")
-          .update({
-            description: `${deposit.crypto_type} Crypto Deposit - Approved`,
-            status: "completed",
-            reference_number: `CRY-APR-${depositId.substring(0, 8)}`
-          })
-          .eq("reference_number", `CRY-PEN-${depositId.substring(0, 8)}`);
-
-        if (updateTransactionError) {
-          // If no pending transaction found, create a new completed one
-          const { error: transactionError } = await supabase
-            .from("transactions")
-            .insert({
-              account_id: deposit.account_id,
-              transaction_type: "deposit",
-              amount: deposit.amount,
-              description: `${deposit.crypto_type} Crypto Deposit - Approved`,
-              status: "completed",
-              reference_number: `CRY-APR-${depositId.substring(0, 8)}`
-            });
-
-          if (transactionError) throw transactionError;
-        }
+      
+      const result = data as any;
+      if (!result.success) {
+        throw new Error(result.error);
       }
 
       toast({ title: "Success", description: "Crypto deposit status updated successfully" });
