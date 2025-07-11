@@ -14,6 +14,65 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Upload, Eye, Check, X, Edit, QrCode } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 
+// Component for displaying check images with signed URLs
+const CheckImageDisplay = ({ imageUrl, alt, label }: { imageUrl: string | null, alt: string, label: string }) => {
+  const [imageSrc, setImageSrc] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (imageUrl) {
+      setLoading(true);
+      const loadImage = async () => {
+        try {
+          const { data, error } = await supabase.storage
+            .from("deposits")
+            .createSignedUrl(imageUrl, 3600);
+          
+          if (error) throw error;
+          setImageSrc(data.signedUrl);
+        } catch (error) {
+          console.error(`Failed to load ${label}:`, error);
+          setImageSrc(null);
+        } finally {
+          setLoading(false);
+        }
+      };
+      loadImage();
+    }
+  }, [imageUrl, label]);
+
+  return (
+    <div>
+      <Label>{label}</Label>
+      {imageUrl ? (
+        loading ? (
+          <div className="w-full h-32 border rounded flex items-center justify-center text-muted-foreground">
+            Loading image...
+          </div>
+        ) : imageSrc ? (
+          <img 
+            src={imageSrc} 
+            alt={alt} 
+            className="w-full border rounded"
+            onError={(e) => {
+              console.error(`Failed to display ${label}:`, imageUrl);
+              e.currentTarget.src = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZjNmNGY2Ii8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNHB4IiBmaWxsPSIjOWNhM2FmIj5JbWFnZSBub3QgZm91bmQ8L3RleHQ+PC9zdmc+";
+            }}
+          />
+        ) : (
+          <div className="w-full h-32 border rounded flex items-center justify-center text-muted-foreground">
+            Failed to load image
+          </div>
+        )
+      ) : (
+        <div className="w-full h-32 border rounded flex items-center justify-center text-muted-foreground">
+          No {label.toLowerCase()} uploaded
+        </div>
+      )}
+    </div>
+  );
+};
+
 interface CheckDeposit {
   id: string;
   user_id: string;
@@ -336,11 +395,12 @@ export const AdminDeposits = () => {
 
       if (error) throw error;
 
-      const { data: { publicUrl } } = supabase.storage
+      const { data: urlData, error: urlError } = await supabase.storage
         .from("deposits")
-        .getPublicUrl(data.path);
+        .createSignedUrl(data.path, 3600);
 
-      return publicUrl;
+      if (urlError) throw urlError;
+      return urlData.signedUrl;
     } catch (error) {
       console.error("QR upload error:", error);
       toast({ title: "Error", description: "Failed to upload QR code", variant: "destructive" });
@@ -364,10 +424,23 @@ export const AdminDeposits = () => {
     return <Badge variant={config.variant}>{config.label}</Badge>;
   };
 
-  const getImageUrl = (path: string) => {
+  const getImageUrl = async (path: string): Promise<string> => {
     if (!path) return '';
-    const { data } = supabase.storage.from("deposits").getPublicUrl(path);
-    return data.publicUrl;
+    try {
+      const { data, error } = await supabase.storage
+        .from("deposits")
+        .createSignedUrl(path, 3600); // 1 hour expiry
+      
+      if (error) {
+        console.error("Error creating signed URL:", error);
+        return '';
+      }
+      
+      return data.signedUrl;
+    } catch (error) {
+      console.error("Error getting image URL:", error);
+      return '';
+    }
   };
 
   return (
@@ -425,42 +498,16 @@ export const AdminDeposits = () => {
                             </DialogHeader>
                             <div className="space-y-4">
                               <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                  <Label>Front of Check</Label>
-                                  {deposit.front_image_url ? (
-                                    <img 
-                                      src={getImageUrl(deposit.front_image_url)} 
-                                      alt="Front of check" 
-                                      className="w-full border rounded"
-                                      onError={(e) => {
-                                        console.error("Failed to load front image:", deposit.front_image_url);
-                                        e.currentTarget.src = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZjNmNGY2Ii8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNHB4IiBmaWxsPSIjOWNhM2FmIj5JbWFnZSBub3QgZm91bmQ8L3RleHQ+PC9zdmc+";
-                                      }}
-                                    />
-                                  ) : (
-                                    <div className="w-full h-32 border rounded flex items-center justify-center text-muted-foreground">
-                                      No front image uploaded
-                                    </div>
-                                  )}
-                                </div>
-                                <div>
-                                  <Label>Back of Check</Label>
-                                  {deposit.back_image_url ? (
-                                    <img 
-                                      src={getImageUrl(deposit.back_image_url)} 
-                                      alt="Back of check" 
-                                      className="w-full border rounded"
-                                      onError={(e) => {
-                                        console.error("Failed to load back image:", deposit.back_image_url);
-                                        e.currentTarget.src = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZjNmNGY2Ii8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNHB4IiBmaWxsPSIjOWNhM2FmIj5JbWFnZSBub3QgZm91bmQ8L3RleHQ+PC9zdmc+";
-                                      }}
-                                    />
-                                  ) : (
-                                    <div className="w-full h-32 border rounded flex items-center justify-center text-muted-foreground">
-                                      No back image uploaded
-                                    </div>
-                                  )}
-                                </div>
+                                <CheckImageDisplay
+                                  imageUrl={deposit.front_image_url}
+                                  alt="Front of check"
+                                  label="Front of Check"
+                                />
+                                <CheckImageDisplay
+                                  imageUrl={deposit.back_image_url}
+                                  alt="Back of check"
+                                  label="Back of Check"
+                                />
                               </div>
                               <div className="space-y-2">
                                 <Label>Status</Label>

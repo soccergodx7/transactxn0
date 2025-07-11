@@ -11,6 +11,72 @@ import { useToast } from "@/hooks/use-toast";
 import { Upload, QrCode, FileText, DollarSign } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
+// Component for displaying QR codes with signed URLs
+const QRCodeDisplay = ({ qrCodeUrl }: { qrCodeUrl: string | null }) => {
+  const [qrSrc, setQrSrc] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (qrCodeUrl) {
+      setLoading(true);
+      const loadQRCode = async () => {
+        try {
+          const { data, error } = await supabase.storage
+            .from("deposits")
+            .createSignedUrl(qrCodeUrl, 3600);
+          
+          if (error) throw error;
+          setQrSrc(data.signedUrl);
+        } catch (error) {
+          console.error("Failed to load QR code:", error);
+          setQrSrc(null);
+        } finally {
+          setLoading(false);
+        }
+      };
+      loadQRCode();
+    }
+  }, [qrCodeUrl]);
+
+  if (!qrCodeUrl) {
+    return (
+      <div className="text-muted-foreground text-sm">
+        QR Code not available
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="text-muted-foreground text-sm">
+        Loading QR Code...
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex justify-center">
+      {qrSrc ? (
+        <img 
+          src={qrSrc} 
+          alt="QR Code" 
+          className="w-32 h-32 border rounded object-cover"
+          onError={(e) => {
+            console.error("QR Code failed to display:", qrCodeUrl);
+            const target = e.currentTarget;
+            target.src = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgdmlld0JveD0iMCAwIDEyOCAxMjgiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiBmaWxsPSIjRjNGNEY2Ii8+CjxwYXRoIGQ9Ik0zMiAzMkg5NlY5NkgzMlYzMloiIHN0cm9rZT0iIzlDQTNBRiIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+CjxwYXRoIGQ9Ik00MCA0MEg4OFY4OEg0MFY0MFoiIHN0cm9rZT0iIzlDQTNBRiIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIi8+Cjx0ZXh0IHg9IjY0IiB5PSIxMTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjEycHgiIGZpbGw9IiM5Q0EzQUYiPlFSIENvZGUgTm90IEF2YWlsYWJsZTwvdGV4dD4KPHN2Zz4K";
+            target.alt = "QR Code not available";
+          }}
+        />
+      ) : (
+        <div className="w-32 h-32 border rounded flex items-center justify-center text-muted-foreground text-sm">
+          QR Code failed to load
+        </div>
+      )}
+    </div>
+  );
+};
+
 interface Account {
   id: string;
   account_number: string;
@@ -406,25 +472,7 @@ export const Deposits = () => {
                   <CardContent className="pt-6">
                     <div className="text-center space-y-4">
                       <h3 className="font-semibold">Send {selectedCryptoConfig.crypto_type} to:</h3>
-                      {selectedCryptoConfig.qr_code_url ? (
-                        <div className="flex justify-center">
-                          <img 
-                            src={selectedCryptoConfig.qr_code_url} 
-                            alt="QR Code" 
-                            className="w-32 h-32 border rounded object-cover"
-                            onError={(e) => {
-                              console.error("QR Code failed to load:", selectedCryptoConfig.qr_code_url);
-                              const target = e.currentTarget;
-                              target.src = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgdmlld0JveD0iMCAwIDEyOCAxMjgiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiBmaWxsPSIjRjNGNEY2Ii8+CjxwYXRoIGQ9Ik0zMiAzMkg5NlY5NkgzMlYzMloiIHN0cm9rZT0iIzlDQTNBRiIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+CjxwYXRoIGQ9Ik00MCA0MEg4OFY4OEg0MFY0MFoiIHN0cm9rZT0iIzlDQTNBRiIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIi8+Cjx0ZXh0IHg9IjY0IiB5PSIxMTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjEycHgiIGZpbGw9IiM5Q0EzQUYiPlFSIENvZGUgTm90IEF2YWlsYWJsZTwvdGV4dD4KPHN2Zz4K";
-                              target.alt = "QR Code not available";
-                            }}
-                          />
-                        </div>
-                      ) : (
-                        <div className="text-muted-foreground text-sm">
-                          QR Code not available
-                        </div>
-                      )}
+                      <QRCodeDisplay qrCodeUrl={selectedCryptoConfig.qr_code_url} />
                       <div className="bg-background p-3 rounded border">
                         <code className="text-sm break-all">{selectedCryptoConfig.wallet_address}</code>
                       </div>
