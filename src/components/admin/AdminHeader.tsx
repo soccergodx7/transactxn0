@@ -33,9 +33,10 @@ export const AdminHeader = ({ onLogout, isLoggingOut }: AdminHeaderProps) => {
               <span className="md:hidden">Admin</span>
             </Badge>
             <Button 
-              variant="outline" 
+              variant="destructive" 
               size="sm"
               onClick={onLogout}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               <LogOut className="h-4 w-4 sm:mr-1" />
               <span className="hidden sm:inline">Logout</span>
