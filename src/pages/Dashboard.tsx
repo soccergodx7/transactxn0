@@ -261,15 +261,16 @@ const Dashboard = () => {
                                   ${account.balance?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}
                                 </td>
                                 <td className="p-3 text-center">
-                                  <Badge 
-                                    variant={
-                                      account.status === 'active' ? 'default' : 
-                                      account.status === 'frozen' ? 'destructive' : 
-                                      account.status === 'dormant' ? 'secondary' :
-                                      account.status === 'inactive' ? 'outline' :
-                                      account.status === 'awaiting_deposit' ? 'outline' :
-                                      'secondary'
-                                    }
+                                   <Badge 
+                                     variant={
+                                       account.status === 'active' ? 'default' : 
+                                       account.status === 'frozen' ? 'destructive' : 
+                                       account.status === 'dormant' ? 'destructive' :
+                                       account.status === 'inactive' ? 'destructive' :
+                                       account.status === 'closed' ? 'destructive' :
+                                       account.status === 'awaiting_deposit' ? 'outline' :
+                                       'secondary'
+                                     }
                                     className={`capitalize ${
                                       account.status === 'active' ? 'bg-green-100 text-green-800 hover:bg-green-100' : 
                                       account.status === 'awaiting_deposit' ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-100' : ''
