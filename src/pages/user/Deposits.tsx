@@ -249,7 +249,7 @@ export const Deposits = () => {
       const frontPath = await uploadImage(checkForm.front_image, `check_front_${Date.now()}.jpg`);
       const backPath = await uploadImage(checkForm.back_image, `check_back_${Date.now()}.jpg`);
 
-      const { error } = await supabase
+      const { data: depositData, error } = await supabase
         .from("check_deposits")
         .insert({
           user_id: user?.id,
@@ -257,9 +257,25 @@ export const Deposits = () => {
           amount: parseFloat(checkForm.amount),
           front_image_url: frontPath,
           back_image_url: backPath
-        });
+        })
+        .select()
+        .single();
 
       if (error) throw error;
+
+      // Create pending transaction record
+      const { error: transactionError } = await supabase
+        .from("transactions")
+        .insert({
+          account_id: checkForm.account_id,
+          transaction_type: "deposit",
+          amount: parseFloat(checkForm.amount),
+          description: "Check Deposit - Pending",
+          status: "pending",
+          reference_number: `CHK-PEN-${depositData.id.substring(0, 8)}`
+        });
+
+      if (transactionError) throw transactionError;
 
       toast({ title: "Success", description: "Check deposit submitted successfully" });
       setCheckForm({ account_id: "", amount: "", front_image: null, back_image: null });
@@ -294,7 +310,7 @@ export const Deposits = () => {
     try {
       const selectedConfig = cryptoConfigs.find(c => c.crypto_type === cryptoForm.crypto_type);
       
-      const { error } = await supabase
+      const { data: depositData, error } = await supabase
         .from("crypto_deposits")
         .insert({
           user_id: user?.id,
@@ -303,9 +319,25 @@ export const Deposits = () => {
           amount: parseFloat(cryptoForm.amount),
           transaction_hash: cryptoForm.transaction_hash,
           wallet_address_used: selectedConfig?.wallet_address || ""
-        });
+        })
+        .select()
+        .single();
 
       if (error) throw error;
+
+      // Create pending transaction record
+      const { error: transactionError } = await supabase
+        .from("transactions")
+        .insert({
+          account_id: cryptoForm.account_id,
+          transaction_type: "deposit",
+          amount: parseFloat(cryptoForm.amount),
+          description: `${cryptoForm.crypto_type} Crypto Deposit - Pending`,
+          status: "pending",
+          reference_number: `CRY-PEN-${depositData.id.substring(0, 8)}`
+        });
+
+      if (transactionError) throw transactionError;
 
       toast({ title: "Success", description: "Crypto deposit recorded successfully" });
       setCryptoForm({ account_id: "", crypto_type: "", amount: "", transaction_hash: "" });

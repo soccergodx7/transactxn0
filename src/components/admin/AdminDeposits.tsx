@@ -304,19 +304,31 @@ export const AdminDeposits = () => {
 
         if (balanceError) throw balanceError;
 
-        // Create transaction record
-        const { error: transactionError } = await supabase
+        // Update existing pending transaction to approved/completed
+        const { error: updateTransactionError } = await supabase
           .from("transactions")
-          .insert({
-            account_id: deposit.account_id,
-            transaction_type: "deposit",
-            amount: deposit.amount,
-            description: "Check Deposit",
+          .update({
+            description: "Check Deposit - Approved",
             status: "completed",
-            reference_number: `CHK-DEP-${depositId.substring(0, 8)}`
-          });
+            reference_number: `CHK-APR-${depositId.substring(0, 8)}`
+          })
+          .eq("reference_number", `CHK-PEN-${depositId.substring(0, 8)}`);
 
-        if (transactionError) throw transactionError;
+        if (updateTransactionError) {
+          // If no pending transaction found, create a new completed one
+          const { error: transactionError } = await supabase
+            .from("transactions")
+            .insert({
+              account_id: deposit.account_id,
+              transaction_type: "deposit",
+              amount: deposit.amount,
+              description: "Check Deposit - Approved",
+              status: "completed",
+              reference_number: `CHK-APR-${depositId.substring(0, 8)}`
+            });
+
+          if (transactionError) throw transactionError;
+        }
       }
 
       toast({ title: "Success", description: "Deposit status updated successfully" });
@@ -382,19 +394,31 @@ export const AdminDeposits = () => {
 
         if (balanceError) throw balanceError;
 
-        // Create transaction record
-        const { error: transactionError } = await supabase
+        // Update existing pending transaction to approved/completed
+        const { error: updateTransactionError } = await supabase
           .from("transactions")
-          .insert({
-            account_id: deposit.account_id,
-            transaction_type: "deposit",
-            amount: deposit.amount,
-            description: `${deposit.crypto_type} Crypto Deposit`,
+          .update({
+            description: `${deposit.crypto_type} Crypto Deposit - Approved`,
             status: "completed",
-            reference_number: `CRYPTO-${depositId.substring(0, 8)}`
-          });
+            reference_number: `CRY-APR-${depositId.substring(0, 8)}`
+          })
+          .eq("reference_number", `CRY-PEN-${depositId.substring(0, 8)}`);
 
-        if (transactionError) throw transactionError;
+        if (updateTransactionError) {
+          // If no pending transaction found, create a new completed one
+          const { error: transactionError } = await supabase
+            .from("transactions")
+            .insert({
+              account_id: deposit.account_id,
+              transaction_type: "deposit",
+              amount: deposit.amount,
+              description: `${deposit.crypto_type} Crypto Deposit - Approved`,
+              status: "completed",
+              reference_number: `CRY-APR-${depositId.substring(0, 8)}`
+            });
+
+          if (transactionError) throw transactionError;
+        }
       }
 
       toast({ title: "Success", description: "Crypto deposit status updated successfully" });
