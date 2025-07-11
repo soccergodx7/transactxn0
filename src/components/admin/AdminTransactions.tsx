@@ -15,6 +15,13 @@ interface Transaction {
   created_at: string;
   account_id: string;
   reference_number: string;
+  accounts?: {
+    account_number: string;
+    user_id: string;
+    profiles?: {
+      full_name: string;
+    };
+  };
 }
 
 export const AdminTransactions = () => {
@@ -26,7 +33,14 @@ export const AdminTransactions = () => {
       try {
         const { data } = await supabase
           .from('transactions')
-          .select('*')
+          .select(`
+            *,
+            accounts(
+              account_number,
+              user_id,
+              profiles(full_name)
+            )
+          `)
           .order('created_at', { ascending: false })
           .limit(50);
 
@@ -84,7 +98,7 @@ export const AdminTransactions = () => {
                     <TableHead>Type</TableHead>
                     <TableHead>Amount</TableHead>
                     <TableHead>Description</TableHead>
-                    <TableHead>Account</TableHead>
+                    <TableHead>User/Account</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Reference</TableHead>
                     <TableHead>Date</TableHead>
@@ -104,8 +118,13 @@ export const AdminTransactions = () => {
                       <TableCell className="max-w-xs truncate">
                         {transaction.description || 'N/A'}
                       </TableCell>
-                      <TableCell className="font-mono text-sm">
-                        {transaction.account_id.substring(0, 8)}...
+                      <TableCell>
+                        <div>
+                          <div className="font-medium">{transaction.accounts?.profiles?.full_name || 'Unknown'}</div>
+                          <div className="text-sm text-muted-foreground font-mono">
+                            {transaction.accounts?.account_number || 'Unknown'}
+                          </div>
+                        </div>
                       </TableCell>
                       <TableCell>
                         <Badge className={getStatusColor(transaction.status)}>

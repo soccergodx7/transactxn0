@@ -19,6 +19,14 @@ interface Transaction {
   user_name: string;
   account_number: string;
   reference_number: string;
+  account_id: string;
+  accounts?: {
+    account_number: string;
+    user_id: string;
+    profiles?: {
+      full_name: string;
+    };
+  };
 }
 
 export const AdminTransactionsTab = () => {
@@ -40,9 +48,11 @@ export const AdminTransactionsTab = () => {
           status,
           created_at,
           reference_number,
-          accounts!inner(
+          account_id,
+          accounts(
             account_number,
-            profiles!inner(full_name)
+            user_id,
+            profiles(full_name)
           )
         `)
         .order('created_at', { ascending: false })
