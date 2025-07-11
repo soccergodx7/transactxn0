@@ -4,13 +4,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatAmount } from "@/lib/utils";
-import { CreditCard, EyeOff, Search, Users, ChevronDown, ChevronUp } from "lucide-react";
+import { formatAmount, cn } from "@/lib/utils";
+import { CreditCard, EyeOff, Search, Users, ChevronDown, ChevronUp, Plus, CalendarIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { format } from "date-fns";
 
 interface Account {
   id: string;
@@ -45,6 +50,15 @@ export const AdminAccountsTab = () => {
   const [hideDialogOpen, setHideDialogOpen] = useState(false);
   const [accountToHide, setAccountToHide] = useState<Account | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  
+  // Add Transaction state
+  const [transactionDialogOpen, setTransactionDialogOpen] = useState(false);
+  const [transactionAccount, setTransactionAccount] = useState<Account | null>(null);
+  const [transactionType, setTransactionType] = useState<string>("");
+  const [transactionAmount, setTransactionAmount] = useState<string>("");
+  const [transactionDescription, setTransactionDescription] = useState<string>("");
+  const [transactionDate, setTransactionDate] = useState<Date>(new Date());
+  const [transactionLoading, setTransactionLoading] = useState(false);
 
   const fetchAccounts = async () => {
     try {
@@ -197,6 +211,71 @@ export const AdminAccountsTab = () => {
     }
   };
 
+  const handleAddTransaction = async () => {
+    if (!transactionAccount || !transactionType || !transactionAmount || !transactionDescription) {
+      toast({
+        title: "Error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const amount = parseFloat(transactionAmount);
+    if (isNaN(amount) || amount <= 0) {
+      toast({
+        title: "Error",
+        description: "Please enter a valid amount",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setTransactionLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('admin_create_transaction', {
+        p_account_id: transactionAccount.id,
+        p_transaction_type: transactionType,
+        p_amount: amount,
+        p_description: transactionDescription,
+        p_transaction_date: transactionDate.toISOString(),
+      });
+
+      if (error) throw error;
+
+      const result = data as { success: boolean; error?: string; message?: string };
+      
+      if (!result.success) {
+        throw new Error(result.error || 'Transaction failed');
+      }
+
+      toast({
+        title: "Success",
+        description: result.message || "Transaction processed successfully",
+      });
+
+      // Reset form and close dialog
+      setTransactionDialogOpen(false);
+      setTransactionAccount(null);
+      setTransactionType("");
+      setTransactionAmount("");
+      setTransactionDescription("");
+      setTransactionDate(new Date());
+      
+      // Refresh accounts to show updated balance
+      fetchAccounts();
+    } catch (error) {
+      console.error('Error creating transaction:', error);
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to process transaction",
+        variant: "destructive",
+      });
+    } finally {
+      setTransactionLoading(false);
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'active':
@@ -319,42 +398,53 @@ export const AdminAccountsTab = () => {
                                 <TableCell>
                                   {new Date(account.created_at).toLocaleDateString()}
                                 </TableCell>
-                                <TableCell>
-                                  <div className="flex gap-2">
-                                    <Button 
-                                      variant="outline" 
-                                      size="sm"
-                                      onClick={() => {
-                                        setSelectedAccount(account);
-                                        setStatusDialogOpen(true);
-                                      }}
-                                    >
-                                      Change Status
-                                    </Button>
-                                     {account.hidden ? (
-                                       <Button
-                                         variant="outline"
-                                         size="sm"
-                                         onClick={() => handleUnhideAccount(account.id)}
-                                       >
-                                         <EyeOff className="h-4 w-4" />
-                                         Unhide
-                                       </Button>
-                                     ) : (
-                                       <Button
-                                         variant="outline"
-                                         size="sm"
-                                         onClick={() => {
-                                           setAccountToHide(account);
-                                           setHideDialogOpen(true);
-                                         }}
-                                       >
-                                         <EyeOff className="h-4 w-4" />
-                                         Hide
-                                       </Button>
-                                     )}
-                                  </div>
-                                </TableCell>
+                                 <TableCell>
+                                   <div className="flex gap-2 flex-wrap">
+                                     <Button 
+                                       variant="outline" 
+                                       size="sm"
+                                       onClick={() => {
+                                         setSelectedAccount(account);
+                                         setStatusDialogOpen(true);
+                                       }}
+                                     >
+                                       Change Status
+                                     </Button>
+                                     <Button
+                                       variant="outline"
+                                       size="sm"
+                                       onClick={() => {
+                                         setTransactionAccount(account);
+                                         setTransactionDialogOpen(true);
+                                       }}
+                                     >
+                                       <Plus className="h-4 w-4 mr-1" />
+                                       Add Transaction
+                                     </Button>
+                                      {account.hidden ? (
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={() => handleUnhideAccount(account.id)}
+                                        >
+                                          <EyeOff className="h-4 w-4" />
+                                          Unhide
+                                        </Button>
+                                      ) : (
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={() => {
+                                            setAccountToHide(account);
+                                            setHideDialogOpen(true);
+                                          }}
+                                        >
+                                          <EyeOff className="h-4 w-4" />
+                                          Hide
+                                        </Button>
+                                      )}
+                                   </div>
+                                 </TableCell>
                               </TableRow>
                             ))}
                           </TableBody>
@@ -445,6 +535,105 @@ export const AdminAccountsTab = () => {
               onClick={() => accountToHide && handleHideAccount(accountToHide.id)}
             >
               Hide Account
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Transaction Dialog */}
+      <Dialog open={transactionDialogOpen} onOpenChange={setTransactionDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Add Transaction</DialogTitle>
+            <DialogDescription>
+              Create a new transaction for account {transactionAccount?.account_number}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="transaction-type">Transaction Type</Label>
+              <Select value={transactionType} onValueChange={setTransactionType}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select transaction type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="credit">Credit (Deposit)</SelectItem>
+                  <SelectItem value="debit">Debit (Withdrawal)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="amount">Amount</Label>
+              <Input
+                id="amount"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="0.00"
+                value={transactionAmount}
+                onChange={(e) => setTransactionAmount(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="description">Description</Label>
+              <Textarea
+                id="description"
+                placeholder="Enter transaction description..."
+                value={transactionDescription}
+                onChange={(e) => setTransactionDescription(e.target.value)}
+                rows={3}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Transaction Date</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "w-full justify-start text-left font-normal",
+                      !transactionDate && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {transactionDate ? format(transactionDate, "PPP") : <span>Pick a date</span>}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={transactionDate}
+                    onSelect={(date) => date && setTransactionDate(date)}
+                    initialFocus
+                    className="pointer-events-auto"
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+          </div>
+          
+          <div className="flex gap-2 justify-end pt-4">
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setTransactionDialogOpen(false);
+                setTransactionType("");
+                setTransactionAmount("");
+                setTransactionDescription("");
+                setTransactionDate(new Date());
+              }}
+              disabled={transactionLoading}
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleAddTransaction}
+              disabled={transactionLoading || !transactionType || !transactionAmount || !transactionDescription}
+            >
+              {transactionLoading ? "Processing..." : "Add Transaction"}
             </Button>
           </div>
         </DialogContent>

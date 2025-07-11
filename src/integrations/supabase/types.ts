@@ -1067,6 +1067,16 @@ export type Database = {
       }
     }
     Functions: {
+      admin_create_transaction: {
+        Args: {
+          p_account_id: string
+          p_transaction_type: string
+          p_amount: number
+          p_description: string
+          p_transaction_date?: string
+        }
+        Returns: Json
+      }
       create_notification: {
         Args: {
           p_user_id: string
