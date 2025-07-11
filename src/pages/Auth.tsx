@@ -171,7 +171,7 @@ const Auth = () => {
                     <form onSubmit={handleSubmit} className="space-y-6">
                       <div className="space-y-2">
                         <Label htmlFor="email">Email Address</Label>
-                        <Input id="email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="john.doe@starbank.com" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20" autoComplete="email" />
+                        <Input id="email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="Enter your email address" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20" autoComplete="email" />
                       </div>
                       
                       <div className="space-y-2">

@@ -183,12 +183,12 @@ const AdminAuth = () => {
                     <form onSubmit={handleSubmit} className="space-y-6">
                       <div className="space-y-2">
                         <Label htmlFor="admin-email">Admin Email</Label>
-                        <Input id="admin-email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="admin@starbank.com" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20 border-2" autoComplete="email" />
+                        <Input id="admin-email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="Enter admin email" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20 border-2" autoComplete="email" />
                       </div>
                       
                       <div className="space-y-2">
                         <Label htmlFor="admin-password">Admin Password</Label>
-                        <Input id="admin-password" type="password" value={formData.password} onChange={e => handleInputChange("password", e.target.value)} placeholder="Enter your secure password" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20 border-2" autoComplete="current-password" />
+                        <Input id="admin-password" type="password" value={formData.password} onChange={e => handleInputChange("password", e.target.value)} placeholder="Enter admin password" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20 border-2" autoComplete="current-password" />
                       </div>
 
                       

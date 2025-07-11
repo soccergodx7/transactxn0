@@ -60,7 +60,7 @@ const QRCodeDisplay = ({ qrCodeUrl }: { qrCodeUrl: string | null }) => {
         <img 
           src={qrSrc} 
           alt="QR Code" 
-          className="w-32 h-32 border rounded object-cover"
+          className="w-32 h-32 border rounded object-contain"
           onError={(e) => {
             console.error("QR Code failed to display:", qrCodeUrl);
             const target = e.currentTarget;
@@ -82,6 +82,7 @@ interface Account {
   account_number: string;
   account_type: string;
   balance: number;
+  status: string;
 }
 
 interface CryptoConfig {
@@ -232,6 +233,17 @@ export const Deposits = () => {
       return;
     }
 
+    // Check account status
+    const selectedAccount = accounts.find(acc => acc.id === checkForm.account_id);
+    if (selectedAccount && selectedAccount.status !== "active" && selectedAccount.status !== "awaiting_deposit") {
+      toast({ 
+        title: "Error", 
+        description: "Check deposits can only be made to active accounts or accounts awaiting initial deposit", 
+        variant: "destructive" 
+      });
+      return;
+    }
+
     setLoading(true);
     try {
       const frontPath = await uploadImage(checkForm.front_image, `check_front_${Date.now()}.jpg`);
@@ -264,6 +276,17 @@ export const Deposits = () => {
   const submitCryptoDeposit = async () => {
     if (!cryptoForm.account_id || !cryptoForm.crypto_type || !cryptoForm.amount) {
       toast({ title: "Error", description: "Please fill all required fields", variant: "destructive" });
+      return;
+    }
+
+    // Check account status
+    const selectedAccount = accounts.find(acc => acc.id === cryptoForm.account_id);
+    if (selectedAccount && selectedAccount.status !== "active" && selectedAccount.status !== "awaiting_deposit") {
+      toast({ 
+        title: "Error", 
+        description: "Crypto deposits can only be made to active accounts or accounts awaiting initial deposit", 
+        variant: "destructive" 
+      });
       return;
     }
 
@@ -346,7 +369,7 @@ export const Deposits = () => {
                       <SelectValue placeholder="Select account" />
                     </SelectTrigger>
                     <SelectContent>
-                      {accounts.map((account) => (
+                      {accounts.filter(account => account.status === "active" || account.status === "awaiting_deposit").map((account) => (
                         <SelectItem key={account.id} value={account.id}>
                           {account.account_type} - {account.account_number}
                         </SelectItem>
@@ -439,7 +462,7 @@ export const Deposits = () => {
                       <SelectValue placeholder="Select account" />
                     </SelectTrigger>
                     <SelectContent>
-                      {accounts.map((account) => (
+                      {accounts.filter(account => account.status === "active" || account.status === "awaiting_deposit").map((account) => (
                         <SelectItem key={account.id} value={account.id}>
                           {account.account_type} - {account.account_number}
                         </SelectItem>

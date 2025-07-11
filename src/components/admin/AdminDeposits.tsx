@@ -14,6 +14,72 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Upload, Eye, Check, X, Edit, QrCode } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 
+// Component for displaying QR codes in admin interface
+const QRCodeDisplayAdmin = ({ qrCodeUrl }: { qrCodeUrl: string | null }) => {
+  const [qrSrc, setQrSrc] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (qrCodeUrl) {
+      setLoading(true);
+      const loadQRCode = async () => {
+        try {
+          const { data, error } = await supabase.storage
+            .from("deposits")
+            .createSignedUrl(qrCodeUrl, 3600);
+          
+          if (error) throw error;
+          setQrSrc(data.signedUrl);
+        } catch (error) {
+          console.error("Failed to load QR code:", error);
+          setQrSrc(null);
+        } finally {
+          setLoading(false);
+        }
+      };
+      loadQRCode();
+    }
+  }, [qrCodeUrl]);
+
+  if (!qrCodeUrl) {
+    return (
+      <div className="w-16 h-16 border rounded flex items-center justify-center text-muted-foreground">
+        <QrCode className="h-8 w-8" />
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="w-16 h-16 border rounded flex items-center justify-center text-muted-foreground">
+        Loading...
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-16 h-16 border rounded overflow-hidden">
+      {qrSrc ? (
+        <img 
+          src={qrSrc} 
+          alt="QR Code" 
+          className="w-full h-full object-contain"
+          onError={(e) => {
+            console.error("QR Code failed to display:", qrCodeUrl);
+            const target = e.currentTarget;
+            target.src = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSIjRjNGNEY2Ii8+CjxwYXRoIGQ9Ik0yMCAyMEg0NFY0NEgyMFYyMFoiIHN0cm9rZT0iIzlDQTNBRiIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+CjxwYXRoIGQ9Ik0yNCAyNEg0MFY0MEgyNFYyNFoiIHN0cm9rZT0iIzlDQTNBRiIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIi8+Cjx0ZXh0IHg9IjMyIiB5PSI1NCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTBweCIgZmlsbD0iIzlDQTNBRiI+UVIgRXJyb3I8L3RleHQ+Cjwvc3ZnPgo=";
+            target.alt = "QR Code not available";
+          }}
+        />
+      ) : (
+        <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">
+          QR Error
+        </div>
+      )}
+    </div>
+  );
+};
+
 // Component for displaying check images with signed URLs
 const CheckImageDisplay = ({ imageUrl, alt, label }: { imageUrl: string | null, alt: string, label: string }) => {
   const [imageSrc, setImageSrc] = useState<string | null>(null);
@@ -192,14 +258,26 @@ export const AdminDeposits = () => {
   const updateCheckDepositStatus = async (depositId: string, status: string, notes?: string) => {
     setLoading(true);
     try {
-      // Get the deposit details first
+      // Get the deposit details first including account status
       const { data: deposit, error: fetchError } = await supabase
         .from("check_deposits")
-        .select("*")
+        .select(`
+          *,
+          accounts!inner(
+            id,
+            status,
+            balance
+          )
+        `)
         .eq("id", depositId)
         .single();
 
       if (fetchError) throw fetchError;
+
+      // Check account status before processing
+      if (status === "approved" && deposit?.accounts?.status !== "active" && deposit?.accounts?.status !== "awaiting_deposit") {
+        throw new Error("Cannot approve deposits for inactive accounts");
+      }
 
       // Update the deposit status
       const { error } = await supabase
@@ -216,20 +294,11 @@ export const AdminDeposits = () => {
 
       // If status is approved, credit the account and create transaction
       if (status === "approved" && deposit) {
-        // Get current account balance and update it
-        const { data: account, error: accountError } = await supabase
-          .from("accounts")
-          .select("balance")
-          .eq("id", deposit.account_id)
-          .single();
-
-        if (accountError) throw accountError;
-
         // Update account balance
         const { error: balanceError } = await supabase
           .from("accounts")
           .update({
-            balance: (account.balance || 0) + deposit.amount
+            balance: (deposit.accounts.balance || 0) + deposit.amount
           })
           .eq("id", deposit.account_id);
 
@@ -250,11 +319,15 @@ export const AdminDeposits = () => {
         if (transactionError) throw transactionError;
       }
 
-      toast({ title: "Success", description: "Deposit status updated" });
+      toast({ title: "Success", description: "Deposit status updated successfully" });
       fetchCheckDeposits();
     } catch (error) {
       console.error("Error updating deposit status:", error);
-      toast({ title: "Error", description: "Failed to update deposit status", variant: "destructive" });
+      toast({ 
+        title: "Error", 
+        description: error?.message || "Failed to update deposit status", 
+        variant: "destructive" 
+      });
     } finally {
       setLoading(false);
     }
@@ -263,24 +336,29 @@ export const AdminDeposits = () => {
   const updateCryptoDepositStatus = async (depositId: string, status: string, notes?: string) => {
     setLoading(true);
     try {
-      console.log('Updating crypto deposit:', { depositId, status, notes });
-
-      // Get the deposit details first
+      // Get the deposit details first including account status
       const { data: deposit, error: fetchError } = await supabase
         .from("crypto_deposits")
-        .select("*")
+        .select(`
+          *,
+          accounts!inner(
+            id,
+            status,
+            balance
+          )
+        `)
         .eq("id", depositId)
         .single();
 
-      if (fetchError) {
-        console.error('Fetch error:', fetchError);
-        throw fetchError;
+      if (fetchError) throw fetchError;
+
+      // Check account status before processing
+      if (status === "approved" && deposit?.accounts?.status !== "active" && deposit?.accounts?.status !== "awaiting_deposit") {
+        throw new Error("Cannot approve deposits for inactive accounts");
       }
 
-      console.log('Found deposit:', deposit);
-
       // Update the deposit status
-      const { data: updateData, error } = await supabase
+      const { error } = await supabase
         .from("crypto_deposits")
         .update({
           status,
@@ -288,52 +366,24 @@ export const AdminDeposits = () => {
           processed_at: new Date().toISOString(),
           processed_by: (await supabase.auth.getUser()).data.user?.id
         })
-        .eq("id", depositId)
-        .select();
+        .eq("id", depositId);
 
-      if (error) {
-        console.error('Update error:', error);
-        throw error;
-      }
-
-      console.log('Update result:', updateData);
+      if (error) throw error;
 
       // If status is approved, credit the account and create transaction
       if (status === "approved" && deposit) {
-        console.log('Crediting account:', deposit.account_id, 'with amount:', deposit.amount);
-        
-        // Get current account balance and update it
-        const { data: account, error: accountError } = await supabase
-          .from("accounts")
-          .select("balance")
-          .eq("id", deposit.account_id)
-          .single();
-
-        if (accountError) {
-          console.error('Account fetch error:', accountError);
-          throw accountError;
-        }
-
-        console.log('Current account:', account);
-
         // Update account balance
-        const { data: balanceData, error: balanceError } = await supabase
+        const { error: balanceError } = await supabase
           .from("accounts")
           .update({
-            balance: (account.balance || 0) + deposit.amount
+            balance: (deposit.accounts.balance || 0) + deposit.amount
           })
-          .eq("id", deposit.account_id)
-          .select();
+          .eq("id", deposit.account_id);
 
-        if (balanceError) {
-          console.error('Balance update error:', balanceError);
-          throw balanceError;
-        }
-
-        console.log('Balance update result:', balanceData);
+        if (balanceError) throw balanceError;
 
         // Create transaction record
-        const { data: transactionData, error: transactionError } = await supabase
+        const { error: transactionError } = await supabase
           .from("transactions")
           .insert({
             account_id: deposit.account_id,
@@ -342,22 +392,20 @@ export const AdminDeposits = () => {
             description: `${deposit.crypto_type} Crypto Deposit`,
             status: "completed",
             reference_number: `CRYPTO-${depositId.substring(0, 8)}`
-          })
-          .select();
+          });
 
-        if (transactionError) {
-          console.error('Transaction creation error:', transactionError);
-          throw transactionError;
-        }
-
-        console.log('Transaction creation result:', transactionData);
+        if (transactionError) throw transactionError;
       }
 
-      toast({ title: "Success", description: "Crypto deposit status updated" });
+      toast({ title: "Success", description: "Crypto deposit status updated successfully" });
       fetchCryptoDeposits();
     } catch (error) {
       console.error("Error updating crypto deposit status:", error);
-      toast({ title: "Error", description: `Failed to update crypto deposit status: ${error.message}`, variant: "destructive" });
+      toast({ 
+        title: "Error", 
+        description: error?.message || "Failed to update crypto deposit status", 
+        variant: "destructive" 
+      });
     } finally {
       setLoading(false);
     }
@@ -485,97 +533,99 @@ export const AdminDeposits = () => {
                       <TableCell>${deposit.amount.toFixed(2)}</TableCell>
                       <TableCell>{getStatusBadge(deposit.status)}</TableCell>
                       <TableCell>{new Date(deposit.created_at).toLocaleDateString()}</TableCell>
-                      <TableCell className="space-x-2">
-                        <Dialog>
-                          <DialogTrigger asChild>
-                            <Button size="sm" variant="outline" onClick={() => setSelectedDeposit(deposit)}>
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                          </DialogTrigger>
-                          <DialogContent className="max-w-4xl">
-                            <DialogHeader>
-                              <DialogTitle>Check Deposit Details</DialogTitle>
-                            </DialogHeader>
-                            <div className="space-y-4">
-                              <div className="grid grid-cols-2 gap-4">
-                                <CheckImageDisplay
-                                  imageUrl={deposit.front_image_url}
-                                  alt="Front of check"
-                                  label="Front of Check"
-                                />
-                                <CheckImageDisplay
-                                  imageUrl={deposit.back_image_url}
-                                  alt="Back of check"
-                                  label="Back of Check"
-                                />
-                              </div>
-                              <div className="space-y-2">
-                                <Label>Status</Label>
-                                <Select 
-                                  value={newStatus || deposit.status} 
-                                  onValueChange={setNewStatus}
-                                  disabled={deposit.status === "approved"}
-                                >
-                                  <SelectTrigger>
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="pending">Pending</SelectItem>
-                                    <SelectItem value="approved">Approved</SelectItem>
-                                    <SelectItem value="rejected">Rejected</SelectItem>
-                                    <SelectItem value="processed">Processed</SelectItem>
-                                    <SelectItem value="awaiting_clearance">Awaiting Clearance</SelectItem>
-                                    <SelectItem value="failed_to_clear">Failed to Clear</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                              <div className="space-y-2">
-                                <Label>Admin Notes</Label>
-                                <Textarea
-                                  value={adminNotes || deposit.admin_notes || ""}
-                                  onChange={(e) => setAdminNotes(e.target.value)}
-                                  placeholder="Add notes..."
-                                  disabled={deposit.status === "approved"}
-                                />
-                              </div>
-                              <Button
-                                onClick={() => {
-                                  updateCheckDepositStatus(
-                                    deposit.id, 
-                                    newStatus || deposit.status, 
-                                    adminNotes || deposit.admin_notes || undefined
-                                  );
-                                  setNewStatus("");
-                                  setAdminNotes("");
-                                }}
-                                disabled={loading || deposit.status === "approved"}
-                              >
-                                {deposit.status === "approved" ? "Already Processed" : "Update Deposit"}
-                              </Button>
-                            </div>
-                          </DialogContent>
-                        </Dialog>
+                       <TableCell>
+                         <div className="flex flex-col gap-2 md:flex-row md:items-center">
+                           <Dialog>
+                             <DialogTrigger asChild>
+                               <Button size="sm" variant="outline" onClick={() => setSelectedDeposit(deposit)}>
+                                 <Eye className="h-4 w-4" />
+                               </Button>
+                             </DialogTrigger>
+                             <DialogContent className="max-w-4xl">
+                               <DialogHeader>
+                                 <DialogTitle>Check Deposit Details</DialogTitle>
+                               </DialogHeader>
+                               <div className="space-y-4">
+                                 <div className="grid grid-cols-2 gap-4">
+                                   <CheckImageDisplay
+                                     imageUrl={deposit.front_image_url}
+                                     alt="Front of check"
+                                     label="Front of Check"
+                                   />
+                                   <CheckImageDisplay
+                                     imageUrl={deposit.back_image_url}
+                                     alt="Back of check"
+                                     label="Back of Check"
+                                   />
+                                 </div>
+                                 <div className="space-y-2">
+                                   <Label>Status</Label>
+                                   <Select 
+                                     value={newStatus || deposit.status} 
+                                     onValueChange={setNewStatus}
+                                     disabled={deposit.status === "approved"}
+                                   >
+                                     <SelectTrigger>
+                                       <SelectValue />
+                                     </SelectTrigger>
+                                     <SelectContent>
+                                       <SelectItem value="pending">Pending</SelectItem>
+                                       <SelectItem value="approved">Approved</SelectItem>
+                                       <SelectItem value="rejected">Rejected</SelectItem>
+                                       <SelectItem value="processed">Processed</SelectItem>
+                                       <SelectItem value="awaiting_clearance">Awaiting Clearance</SelectItem>
+                                       <SelectItem value="failed_to_clear">Failed to Clear</SelectItem>
+                                     </SelectContent>
+                                   </Select>
+                                 </div>
+                                 <div className="space-y-2">
+                                   <Label>Admin Notes</Label>
+                                   <Textarea
+                                     value={adminNotes || deposit.admin_notes || ""}
+                                     onChange={(e) => setAdminNotes(e.target.value)}
+                                     placeholder="Add notes..."
+                                     disabled={deposit.status === "approved"}
+                                   />
+                                 </div>
+                                 <Button
+                                   onClick={() => {
+                                     updateCheckDepositStatus(
+                                       deposit.id, 
+                                       newStatus || deposit.status, 
+                                       adminNotes || deposit.admin_notes || undefined
+                                     );
+                                     setNewStatus("");
+                                     setAdminNotes("");
+                                   }}
+                                   disabled={loading || deposit.status === "approved"}
+                                 >
+                                   {deposit.status === "approved" ? "Already Processed" : "Update Deposit"}
+                                 </Button>
+                               </div>
+                             </DialogContent>
+                           </Dialog>
 
-                        {deposit.status === "pending" && (
-                          <>
-                            <Button
-                              size="sm"
-                              onClick={() => updateCheckDepositStatus(deposit.id, "approved")}
-                              disabled={loading}
-                            >
-                              <Check className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              onClick={() => updateCheckDepositStatus(deposit.id, "rejected")}
-                              disabled={loading}
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
-                          </>
-                        )}
-                      </TableCell>
+                           {deposit.status === "pending" && (
+                             <div className="flex gap-2">
+                               <Button
+                                 size="sm"
+                                 onClick={() => updateCheckDepositStatus(deposit.id, "approved")}
+                                 disabled={loading}
+                               >
+                                 <Check className="h-4 w-4" />
+                               </Button>
+                               <Button
+                                 size="sm"
+                                 variant="destructive"
+                                 onClick={() => updateCheckDepositStatus(deposit.id, "rejected")}
+                                 disabled={loading}
+                               >
+                                 <X className="h-4 w-4" />
+                               </Button>
+                             </div>
+                           )}
+                         </div>
+                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -683,33 +733,29 @@ export const AdminDeposits = () => {
                         <div className="space-y-2">
                           <Label>QR Code</Label>
                           <div className="flex items-center space-x-4">
-                            {config.qr_code_url ? (
-                              <img 
-                                src={config.qr_code_url} 
-                                alt="QR Code" 
-                                className="w-16 h-16 border rounded object-cover" 
-                                onError={(e) => {
-                                  console.error("Failed to load QR code:", config.qr_code_url);
-                                  e.currentTarget.src = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSIjRjNGNEY2Ii8+CjxwYXRoIGQ9Ik0yMCAyMEg0NFY0NEgyMFYyMFoiIHN0cm9rZT0iIzlDQTNBRiIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+CjxwYXRoIGQ9Ik0yNCAyNEg0MFY0MEgyNFYyNFoiIHN0cm9rZT0iIzlDQTNBRiIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIi8+Cjx0ZXh0IHg9IjMyIiB5PSI1NCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTBweCIgZmlsbD0iIzlDQTNBRiI+UVIgRXJyb3I8L3RleHQ+Cjwvc3ZnPgo=";
-                                }}
-                              />
-                            ) : (
-                              <div className="w-16 h-16 border rounded flex items-center justify-center text-muted-foreground">
-                                <QrCode className="h-8 w-8" />
-                              </div>
-                            )}
+                           <QRCodeDisplayAdmin qrCodeUrl={config.qr_code_url} />
                             <Input
                               type="file"
                               accept="image/*"
                               className="file:bg-primary file:text-primary-foreground file:border-0 file:rounded-md file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-primary/90 cursor-pointer"
                               onChange={async (e) => {
                                 const file = e.target.files?.[0];
-                                if (file) {
-                                  const url = await uploadQRCode(file, config.crypto_type);
-                                  if (url) {
-                                    updateCryptoConfig(config.id, { qr_code_url: url });
-                                  }
-                                }
+                                 if (file) {
+                                   const fileName = `qr_${config.crypto_type}_${Date.now()}.jpg`;
+                                   const { data, error } = await supabase.storage
+                                     .from("deposits")
+                                     .upload(`qr_codes/${fileName}`, file, {
+                                       cacheControl: '3600',
+                                       upsert: false
+                                     });
+
+                                   if (!error && data) {
+                                     updateCryptoConfig(config.id, { qr_code_url: data.path });
+                                     toast({ title: "Success", description: "QR code uploaded successfully" });
+                                   } else {
+                                     toast({ title: "Error", description: "Failed to upload QR code", variant: "destructive" });
+                                   }
+                                 }
                               }}
                             />
                           </div>
