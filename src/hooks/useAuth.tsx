@@ -49,11 +49,21 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       (event, session) => {
         if (!mounted) return;
         
+        // For sign out events, clear everything immediately
+        if (event === 'SIGNED_OUT' || !session) {
+          setSession(null);
+          setUser(null);
+          setProfile(null);
+          setLoading(false);
+          setInitialCheckComplete(true);
+          return;
+        }
+        
         setSession(session);
         setUser(session?.user ?? null);
         
         if (session?.user) {
-          // Fetch profile without timeout to avoid race conditions
+          // Fetch profile and verify portal access
           setTimeout(async () => {
             if (!mounted) return;
             try {
@@ -63,7 +73,20 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
                 .eq('id', session.user.id)
                 .single();
               
-              if (mounted) {
+              if (mounted && profileData) {
+                // Check portal access rights immediately
+                const isAdminPortal = window.location.pathname.includes('admin');
+                
+                if (isAdminPortal && profileData.role !== 'admin') {
+                  // User accessing admin portal - sign out immediately
+                  await supabase.auth.signOut();
+                  return;
+                } else if (!isAdminPortal && profileData.role === 'admin') {
+                  // Admin accessing user portal - sign out immediately  
+                  await supabase.auth.signOut();
+                  return;
+                }
+                
                 setProfile(profileData);
                 setLoading(false);
                 setInitialCheckComplete(true);
@@ -76,10 +99,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
               }
             }
           }, 0);
-        } else {
-          setProfile(null);
-          setLoading(false);
-          setInitialCheckComplete(true);
         }
       }
     );
@@ -146,42 +165,51 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   const signIn = async (email: string, password: string) => {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
+    try {
+      // First, verify user credentials without signing them in
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password
+      });
 
-    if (!error && data.user) {
-      // Check user role to ensure they're logging into the correct portal
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('role, account_locked')
-        .eq('id', data.user.id)
-        .single();
+      if (error) {
+        return { error };
+      }
 
-      if (profileData) {
-        // Check if account is locked first
-        if (profileData.account_locked) {
-          await supabase.auth.signOut();
-          return { error: { message: 'ACCOUNT_FROZEN' } };
-        }
+      if (data.user) {
+        // Check user role immediately to prevent any UI flash
+        const { data: profileData } = await supabase
+          .from('profiles')
+          .select('role, account_locked')
+          .eq('id', data.user.id)
+          .single();
 
-        // Determine current portal context based on URL
-        const isAdminPortal = window.location.pathname.includes('admin');
-        
-        if (isAdminPortal && profileData.role !== 'admin') {
-          // User trying to access admin portal
-          await supabase.auth.signOut();
-          return { error: { message: 'USER_LOGIN_RESTRICTED' } };
-        } else if (!isAdminPortal && profileData.role === 'admin') {
-          // Admin trying to access user portal
-          await supabase.auth.signOut();
-          return { error: { message: 'ADMIN_LOGIN_RESTRICTED' } };
+        if (profileData) {
+          // Check if account is locked first
+          if (profileData.account_locked) {
+            await supabase.auth.signOut();
+            return { error: { message: 'ACCOUNT_FROZEN' } };
+          }
+
+          // Determine current portal context based on URL
+          const isAdminPortal = window.location.pathname.includes('admin');
+          
+          if (isAdminPortal && profileData.role !== 'admin') {
+            // User trying to access admin portal - sign out immediately
+            await supabase.auth.signOut();
+            return { error: { message: 'USER_LOGIN_RESTRICTED' } };
+          } else if (!isAdminPortal && profileData.role === 'admin') {
+            // Admin trying to access user portal - sign out immediately
+            await supabase.auth.signOut();
+            return { error: { message: 'ADMIN_LOGIN_RESTRICTED' } };
+          }
         }
       }
-    }
 
-    return { error };
+      return { error: null };
+    } catch (error) {
+      return { error };
+    }
   };
 
   const signOut = async () => {
