@@ -34,6 +34,7 @@ export const AdminUsersTab = () => {
   const { toast } = useToast();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [adminCount, setAdminCount] = useState(0);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -81,6 +82,10 @@ export const AdminUsersTab = () => {
       });
       
       setUsers(sortedUsers);
+      
+      // Count admin users
+      const adminUserCount = sortedUsers.filter(user => user.role === 'admin').length;
+      setAdminCount(adminUserCount);
     } catch (error) {
       console.error('Error fetching users:', error);
       toast({
@@ -412,17 +417,19 @@ export const AdminUsersTab = () => {
                              </>
                            )}
                          </Button>
-                         <Button
-                           variant="outline"
-                           size="sm"
-                           onClick={() => {
-                             setUserToDelete(user);
-                             setDeleteDialogOpen(true);
-                           }}
-                         >
-                           <Trash2 className="h-4 w-4 mr-1" />
-                           Delete
-                         </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={user.role === 'admin' && adminCount <= 1}
+                            onClick={() => {
+                              setUserToDelete(user);
+                              setDeleteDialogOpen(true);
+                            }}
+                            title={user.role === 'admin' && adminCount <= 1 ? "Cannot delete the last admin account" : "Delete user"}
+                          >
+                            <Trash2 className="h-4 w-4 mr-1" />
+                            Delete
+                          </Button>
                         </div>
                      </div>
                    </CardContent>

@@ -342,12 +342,6 @@ export const Support = () => {
                           <p className="text-sm text-muted-foreground line-clamp-2">
                             {ticket.message}
                           </p>
-                          {ticket.admin_response && (
-                            <div className="mt-2 p-3 bg-muted/50 rounded border-l-4 border-primary">
-                              <p className="text-sm font-medium text-primary mb-1">Support Response:</p>
-                              <p className="text-sm text-muted-foreground">{ticket.admin_response}</p>
-                            </div>
-                          )}
                           <div className="flex items-center gap-4 text-xs text-muted-foreground">
                             <span>Ticket #{ticket.id.slice(0, 8)}</span>
                             <span>Created: {new Date(ticket.created_at).toLocaleDateString()}</span>

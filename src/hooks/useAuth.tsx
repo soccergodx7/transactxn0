@@ -151,8 +151,36 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       password
     });
 
-    // For locked accounts, let the auth succeed but the Dashboard will handle showing the dialog
-    // Don't sign out immediately - let the Dashboard component handle the locked state
+    if (!error && data.user) {
+      // Check user role to ensure they're logging into the correct portal
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('role, account_locked')
+        .eq('id', data.user.id)
+        .single();
+
+      if (profileData) {
+        // Check if account is locked first
+        if (profileData.account_locked) {
+          await supabase.auth.signOut();
+          return { error: { message: 'ACCOUNT_FROZEN' } };
+        }
+
+        // Determine current portal context based on URL
+        const isAdminPortal = window.location.pathname.includes('admin');
+        
+        if (isAdminPortal && profileData.role !== 'admin') {
+          // User trying to access admin portal
+          await supabase.auth.signOut();
+          return { error: { message: 'USER_LOGIN_RESTRICTED' } };
+        } else if (!isAdminPortal && profileData.role === 'admin') {
+          // Admin trying to access user portal
+          await supabase.auth.signOut();
+          return { error: { message: 'ADMIN_LOGIN_RESTRICTED' } };
+        }
+      }
+    }
+
     return { error };
   };
 

@@ -19,6 +19,7 @@ const navigationItems: NavigationItem[] = [
   { id: "reports", label: "Reports", icon: FileText },
   { id: "audit", label: "Audit Logs", icon: Archive },
   { id: "database", label: "Database Admin", icon: Settings },
+  { id: "settings", label: "Settings", icon: Settings },
   { id: "security", label: "Security Center", icon: Lock }
 ];
 

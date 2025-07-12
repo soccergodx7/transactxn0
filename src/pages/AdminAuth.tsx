@@ -64,7 +64,9 @@ const AdminAuth = () => {
         error
       } = await signIn(formData.email, formData.password);
       if (error) {
-        if (error.message.includes('Invalid login credentials')) {
+        if (error.message === 'USER_LOGIN_RESTRICTED') {
+          setErrors(["Regular user accounts cannot access the admin console. Please use the customer portal."]);
+        } else if (error.message.includes('Invalid login credentials')) {
           setErrors(["Invalid email or password. Please try again."]);
         } else {
           setErrors([error.message]);

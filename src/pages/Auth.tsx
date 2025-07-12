@@ -69,6 +69,8 @@ const Auth = () => {
       if (error) {
         if (error.message === 'ACCOUNT_FROZEN') {
           setShowFrozenAccountDialog(true);
+        } else if (error.message === 'ADMIN_LOGIN_RESTRICTED') {
+          setErrors(["Admin accounts cannot login through the customer portal. Please use the admin login page."]);
         } else if (error.message.includes('Invalid login credentials')) {
           setErrors(["Invalid email or password. Please try again."]);
         } else {

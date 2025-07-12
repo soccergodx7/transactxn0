@@ -22,12 +22,22 @@ interface SupportTicket {
   admin_response?: string;
 }
 
+interface TicketMessage {
+  id: string;
+  message: string;
+  is_admin_message: boolean;
+  created_at: string;
+  profiles?: { full_name: string };
+}
+
 export const AdminSupportTab = () => {
   const { toast } = useToast();
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
   const [supportLoading, setSupportLoading] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
   const [ticketResponse, setTicketResponse] = useState("");
+  const [ticketMessages, setTicketMessages] = useState<TicketMessage[]>([]);
+  const [viewingTicket, setViewingTicket] = useState<SupportTicket | null>(null);
 
   const fetchSupport = async () => {
     try {
@@ -72,18 +82,49 @@ export const AdminSupportTab = () => {
     fetchSupport();
   }, []);
 
+  const fetchTicketMessages = async (ticketId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('support_ticket_messages')
+        .select(`
+          *,
+          profiles:sender_id (full_name)
+        `)
+        .eq('ticket_id', ticketId)
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+      setTicketMessages(data || []);
+    } catch (error) {
+      console.error('Error fetching ticket messages:', error);
+      setTicketMessages([]);
+    }
+  };
+
   const handleTicketResponse = async (ticketId: string, response: string, newStatus: string = 'in_progress') => {
     try {
+      // Add response as a message instead of updating admin_response field
       const { error } = await supabase
+        .from('support_ticket_messages')
+        .insert({
+          ticket_id: ticketId,
+          sender_id: (await supabase.auth.getUser()).data.user?.id,
+          message: response,
+          is_admin_message: true
+        });
+
+      if (error) throw error;
+
+      // Update ticket status
+      const { error: statusError } = await supabase
         .from('support_tickets')
         .update({
-          admin_response: response,
           status: newStatus,
           updated_at: new Date().toISOString()
         })
         .eq('id', ticketId);
 
-      if (error) throw error;
+      if (statusError) throw statusError;
 
       toast({
         title: "Success",
@@ -91,6 +132,9 @@ export const AdminSupportTab = () => {
       });
 
       fetchSupport();
+      if (viewingTicket?.id === ticketId) {
+        await fetchTicketMessages(ticketId);
+      }
       setSelectedTicket(null);
       setTicketResponse("");
     } catch (error) {
@@ -177,17 +221,29 @@ export const AdminSupportTab = () => {
                           </p>
                         </div>
                         
-                        {ticket.status !== 'closed' && (
-                          <Dialog>
-                            <DialogTrigger asChild>
-                              <Button 
-                                size="sm" 
-                                onClick={() => setSelectedTicket(ticket)}
-                              >
-                                <MessageSquare className="h-4 w-4 mr-1" />
-                                Respond
-                              </Button>
-                            </DialogTrigger>
+                        <div className="flex gap-2">
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            onClick={() => {
+                              setViewingTicket(ticket);
+                              fetchTicketMessages(ticket.id);
+                            }}
+                          >
+                            <MessageSquare className="h-4 w-4 mr-1" />
+                            View Messages
+                          </Button>
+                          {ticket.status !== 'closed' && (
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button 
+                                  size="sm" 
+                                  onClick={() => setSelectedTicket(ticket)}
+                                >
+                                  <MessageSquare className="h-4 w-4 mr-1" />
+                                  Respond
+                                </Button>
+                              </DialogTrigger>
                             <DialogContent className="max-w-2xl">
                               <DialogHeader>
                                 <DialogTitle>Respond to Support Ticket</DialogTitle>
@@ -228,7 +284,8 @@ export const AdminSupportTab = () => {
                               </div>
                             </DialogContent>
                           </Dialog>
-                        )}
+                          )}
+                        </div>
                       </div>
                       
                       <div className="p-4 bg-muted/50 rounded-lg">
@@ -236,10 +293,57 @@ export const AdminSupportTab = () => {
                         <p className="text-sm">{ticket.message}</p>
                       </div>
                       
-                      {ticket.admin_response && (
-                        <div className="p-4 bg-primary/5 rounded-lg border-l-4 border-primary">
-                          <p className="text-sm font-medium mb-2">Admin Response:</p>
-                          <p className="text-sm">{ticket.admin_response}</p>
+                      {/* Ticket Messages Thread */}
+                      {viewingTicket?.id === ticket.id && (
+                        <div className="mt-4 border-t pt-4">
+                          <h4 className="font-medium mb-3">Message Thread</h4>
+                          <div className="space-y-3 max-h-96 overflow-y-auto">
+                            {/* Original ticket message */}
+                            <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                              <div className="flex items-center gap-2 mb-2">
+                                <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center">
+                                  <span className="text-xs font-medium text-blue-600">U</span>
+                                </div>
+                                <span className="text-sm font-medium">{ticket.user_name}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  {new Date(ticket.created_at).toLocaleString()}
+                                </span>
+                              </div>
+                              <p className="text-sm">{ticket.message}</p>
+                            </div>
+                            
+                            {/* Conversation messages */}
+                            {ticketMessages.map((message) => (
+                              <div key={message.id} className={`p-3 rounded-lg border ${
+                                message.is_admin_message 
+                                  ? 'bg-green-50 border-green-200 ml-4' 
+                                  : 'bg-blue-50 border-blue-200 mr-4'
+                              }`}>
+                                <div className="flex items-center gap-2 mb-2">
+                                  <div className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                                    message.is_admin_message 
+                                      ? 'bg-green-100' 
+                                      : 'bg-blue-100'
+                                  }`}>
+                                    <span className={`text-xs font-medium ${
+                                      message.is_admin_message 
+                                        ? 'text-green-600' 
+                                        : 'text-blue-600'
+                                    }`}>
+                                      {message.is_admin_message ? 'A' : 'U'}
+                                    </span>
+                                  </div>
+                                  <span className="text-sm font-medium">
+                                    {message.is_admin_message ? 'Support Team' : ticket.user_name}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {new Date(message.created_at).toLocaleString()}
+                                  </span>
+                                </div>
+                                <p className="text-sm">{message.message}</p>
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       )}
                     </div>
