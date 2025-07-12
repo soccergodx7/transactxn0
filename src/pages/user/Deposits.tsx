@@ -303,8 +303,8 @@ export const Deposits = () => {
   };
 
   const submitCryptoDeposit = async () => {
-    if (!cryptoForm.account_id || !cryptoForm.crypto_type || !cryptoForm.amount) {
-      toast({ title: "Error", description: "Please fill all required fields", variant: "destructive" });
+    if (!cryptoForm.account_id || !cryptoForm.crypto_type || !cryptoForm.amount || !cryptoForm.transaction_hash) {
+      toast({ title: "Error", description: "Please fill all required fields including transaction hash/reference", variant: "destructive" });
       return;
     }
 
@@ -588,6 +588,19 @@ export const Deposits = () => {
                       <div className="bg-background p-3 rounded border">
                         <code className="text-sm break-all">{selectedCryptoConfig.wallet_address}</code>
                       </div>
+                      <Card className="bg-blue-50 border-blue-200">
+                        <CardContent className="pt-4">
+                          <div className="text-sm text-blue-800">
+                            <p className="font-medium mb-2">📋 Important Instructions:</p>
+                            <ol className="list-decimal list-inside space-y-1 text-left">
+                              <li>Send your {selectedCryptoConfig.crypto_type} to the wallet address above</li>
+                              <li>Copy the transaction confirmation number or hash from your wallet</li>
+                              <li>Enter this reference number in the form below before submitting</li>
+                              <li>We need this reference to verify and process your deposit</li>
+                            </ol>
+                          </div>
+                        </CardContent>
+                      </Card>
                     </div>
                   </CardContent>
                 </Card>
@@ -608,14 +621,18 @@ export const Deposits = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="transaction-hash">Transaction Hash (Optional)</Label>
+                  <Label htmlFor="transaction-hash">Transaction Hash/Reference *</Label>
                   <Input
                     id="transaction-hash"
-                    placeholder="Enter transaction hash"
+                    placeholder="Enter transaction hash or reference number"
                     value={cryptoForm.transaction_hash}
                     onChange={(e) => setCryptoForm(prev => ({ ...prev, transaction_hash: e.target.value }))}
                     disabled={eligibleAccounts.length === 0}
+                    required
                   />
+                  <p className="text-xs text-muted-foreground">
+                    Required: Enter the transaction confirmation number from your crypto wallet
+                  </p>
                 </div>
               </div>
 

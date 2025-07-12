@@ -66,12 +66,12 @@ export const Support = () => {
     }
   }, [user]);
 
-  // Set up real-time subscription for ticket updates
+  // Set up real-time subscription for ticket updates and messages
   useEffect(() => {
     if (!user) return;
 
     const channel = supabase
-      .channel('support_tickets_changes')
+      .channel('support_updates')
       .on(
         'postgres_changes',
         {
@@ -93,12 +93,34 @@ export const Support = () => {
           }
         }
       )
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'support_ticket_messages'
+        },
+        (payload) => {
+          // Check if this message is for a ticket the user has selected
+          if (selectedTicket && payload.new.ticket_id === selectedTicket.id) {
+            fetchTicketMessages(selectedTicket.id);
+          }
+          
+          // Show notification for admin messages
+          if (payload.new.is_admin_message && payload.new.sender_id !== user.id) {
+            toast({
+              title: "New Support Message",
+              description: "You have received a new message from the support team.",
+            });
+          }
+        }
+      )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user, toast]);
+  }, [user, toast, selectedTicket]);
 
   const fetchTickets = async () => {
     try {
