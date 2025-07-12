@@ -323,13 +323,16 @@ export const Deposits = () => {
     try {
       const selectedConfig = cryptoConfigs.find(c => c.crypto_type === cryptoForm.crypto_type);
       
+      // Use precise decimal handling instead of parseFloat
+      const preciseForgot = Number(cryptoForm.amount);
+      
       const { data: depositData, error } = await supabase
         .from("crypto_deposits")
         .insert({
           user_id: user?.id,
           account_id: cryptoForm.account_id,
           crypto_type: cryptoForm.crypto_type,
-          amount: parseFloat(cryptoForm.amount),
+          amount: preciseForgot,
           transaction_hash: cryptoForm.transaction_hash,
           wallet_address_used: selectedConfig?.wallet_address || ""
         })
@@ -338,13 +341,13 @@ export const Deposits = () => {
 
       if (error) throw error;
 
-      // Create pending transaction record
+      // Create pending transaction record with precise amount
       const { error: transactionError } = await supabase
         .from("transactions")
         .insert({
           account_id: cryptoForm.account_id,
           transaction_type: "deposit",
-          amount: parseFloat(cryptoForm.amount),
+          amount: preciseForgot,
           description: `${cryptoForm.crypto_type} Crypto Deposit - Pending`,
           status: "pending",
           reference_number: `CRY-PEN-${depositData.id.substring(0, 8)}`

@@ -129,20 +129,20 @@ export const AdminUsersTab = () => {
 
   const handleDeleteUser = async (userId: string) => {
     try {
-      // Use the comprehensive deletion function
-      const { data, error } = await supabase.rpc('delete_user_completely', {
-        user_id_to_delete: userId
+      // Use the comprehensive deletion edge function that handles both public data and auth records
+      const { data, error } = await supabase.functions.invoke('delete-user-completely', {
+        body: { userId }
       });
 
       if (error) throw error;
 
-      if (!data || typeof data !== 'object' || !(data as any).success) {
-        throw new Error((data as any)?.error || "Failed to delete user");
+      if (!data || !data.success) {
+        throw new Error(data?.error || "Failed to delete user");
       }
 
       toast({
         title: "Success",
-        description: "User and all related data deleted successfully",
+        description: "User and all authentication records deleted successfully",
       });
 
       fetchUsers();

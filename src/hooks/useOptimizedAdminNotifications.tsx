@@ -114,6 +114,12 @@ export const useOptimizedAdminNotifications = () => {
           table: 'crypto_deposits',
           filter: 'status=eq.pending'
         }, fetchCounts)
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${user.id}`
+        }, fetchCounts)
         .subscribe();
 
       return () => {
