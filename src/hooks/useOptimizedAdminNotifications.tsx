@@ -81,8 +81,7 @@ export const useOptimizedAdminNotifications = () => {
         .on('postgres_changes', {
           event: '*',
           schema: 'public',
-          table: 'support_tickets',
-          filter: 'status=eq.open'
+          table: 'support_tickets'
         }, fetchCounts)
         .on('postgres_changes', {
           event: '*',

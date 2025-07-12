@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { formatAmount } from "@/lib/utils";
 import { FileText, Download, Users, DollarSign, Activity, AlertTriangle } from "lucide-react";
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 interface ReportStats {
   totalUsers: number;
@@ -83,11 +85,160 @@ export const AdminReports = () => {
     fetchReportData();
   }, []);
 
-  const downloadReport = (reportType: string) => {
-    // In a real implementation, this would generate and download actual reports
-    console.log(`Downloading ${reportType} report...`);
-    // For now, just show an alert
-    alert(`${reportType} report download initiated. Check your downloads folder.`);
+  const downloadReport = async (reportType: string) => {
+    try {
+      const doc = new jsPDF();
+      
+      // Add company header
+      doc.setFontSize(20);
+      doc.text('StarBank Financial Report', 20, 20);
+      doc.setFontSize(12);
+      doc.text(`Report Type: ${reportType}`, 20, 30);
+      doc.text(`Generated: ${new Date().toLocaleDateString()}`, 20, 40);
+      
+      let yPosition = 60;
+      
+      switch (reportType) {
+        case 'User Activity Report': {
+          const { data: users } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
+          const tableData = users?.map(user => [
+            user.full_name,
+            user.email,
+            user.role,
+            user.account_locked ? 'Locked' : 'Active',
+            new Date(user.created_at).toLocaleDateString()
+          ]) || [];
+          
+          autoTable(doc, {
+            head: [['Name', 'Email', 'Role', 'Status', 'Created']],
+            body: tableData,
+            startY: yPosition,
+          });
+          break;
+        }
+        
+        case 'Transaction Summary': {
+          const { data: transactions } = await supabase
+            .from('transactions')
+            .select(`*, accounts!inner(account_number, profiles!inner(full_name))`)
+            .order('created_at', { ascending: false })
+            .limit(100);
+            
+          const tableData = transactions?.map(tx => [
+            tx.accounts.profiles.full_name,
+            tx.accounts.account_number,
+            tx.transaction_type,
+            `$${formatAmount(tx.amount)}`,
+            tx.status,
+            new Date(tx.created_at).toLocaleDateString()
+          ]) || [];
+          
+          autoTable(doc, {
+            head: [['User', 'Account', 'Type', 'Amount', 'Status', 'Date']],
+            body: tableData,
+            startY: yPosition,
+          });
+          break;
+        }
+        
+        case 'Financial Overview': {
+          const { data: accounts } = await supabase
+            .from('accounts')
+            .select(`*, profiles!inner(full_name)`)
+            .order('balance', { ascending: false });
+            
+          const tableData = accounts?.map(acc => [
+            acc.profiles.full_name,
+            acc.account_number,
+            acc.account_type,
+            `$${formatAmount(acc.balance)}`,
+            acc.status
+          ]) || [];
+          
+          autoTable(doc, {
+            head: [['User', 'Account Number', 'Type', 'Balance', 'Status']],
+            body: tableData,
+            startY: yPosition,
+          });
+          break;
+        }
+        
+        case 'Support Tickets Report': {
+          const { data: tickets } = await supabase
+            .from('support_tickets')
+            .select(`*, profiles!inner(full_name, email)`)
+            .order('created_at', { ascending: false });
+            
+          const tableData = tickets?.map(ticket => [
+            ticket.profiles.full_name,
+            ticket.subject,
+            ticket.status,
+            ticket.priority,
+            new Date(ticket.created_at).toLocaleDateString()
+          ]) || [];
+          
+          autoTable(doc, {
+            head: [['User', 'Subject', 'Status', 'Priority', 'Created']],
+            body: tableData,
+            startY: yPosition,
+          });
+          break;
+        }
+        
+        case 'KYC Compliance Report': {
+          const { data: kyc } = await supabase
+            .from('kyc_documents')
+            .select(`*, profiles!inner(full_name, email)`)
+            .order('uploaded_at', { ascending: false });
+            
+          const tableData = kyc?.map(doc => [
+            doc.profiles.full_name,
+            doc.document_type,
+            doc.verification_status,
+            doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString() : 'N/A',
+            doc.reviewed_at ? new Date(doc.reviewed_at).toLocaleDateString() : 'Pending'
+          ]) || [];
+          
+          autoTable(doc, {
+            head: [['User', 'Document Type', 'Status', 'Uploaded', 'Reviewed']],
+            body: tableData,
+            startY: yPosition,
+          });
+          break;
+        }
+        
+        case 'Loan Portfolio Report': {
+          const { data: loans } = await supabase
+            .from('loans')
+            .select(`*, profiles!inner(full_name)`)
+            .order('created_at', { ascending: false });
+            
+          const tableData = loans?.map(loan => [
+            loan.profiles.full_name,
+            loan.loan_type,
+            `$${formatAmount(loan.principal_amount)}`,
+            `$${formatAmount(loan.remaining_balance)}`,
+            loan.status,
+            new Date(loan.created_at).toLocaleDateString()
+          ]) || [];
+          
+          autoTable(doc, {
+            head: [['User', 'Type', 'Principal', 'Remaining', 'Status', 'Created']],
+            body: tableData,
+            startY: yPosition,
+          });
+          break;
+        }
+      }
+      
+      // Save the PDF
+      const fileName = `${reportType.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`;
+      doc.save(fileName);
+      
+    } catch (error) {
+      console.error('Error generating report:', error);
+      alert('Failed to generate report. Please try again.');
+    }
   };
 
   if (isLoading) {

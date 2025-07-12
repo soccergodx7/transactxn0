@@ -61,6 +61,7 @@ export const AdminUsersTab = () => {
     account_type: "checking",
     balance: "0",
   });
+  const [deleteConfirmationText, setDeleteConfirmationText] = useState("");
 
   const fetchUsers = async () => {
     try {
@@ -148,6 +149,7 @@ export const AdminUsersTab = () => {
       fetchUsers();
       setDeleteDialogOpen(false);
       setUserToDelete(null);
+      setDeleteConfirmationText("");
     } catch (error) {
       console.error('Error deleting user:', error);
       toast({
@@ -269,12 +271,20 @@ export const AdminUsersTab = () => {
     if (!selectedUserForAccount) return;
 
     try {
+      // Generate proper account number using the database function
+      const { data: accountNumber, error: numberError } = await supabase
+        .rpc('generate_account_number', { 
+          account_type: newAccountForm.account_type 
+        });
+
+      if (numberError) throw numberError;
+
       const { data: accountData, error } = await supabase
         .from('accounts')
         .insert({
           user_id: selectedUserForAccount.id,
           account_type: newAccountForm.account_type,
-          account_number: `${newAccountForm.account_type.toUpperCase().substr(0, 3)}-${Math.random().toString(36).substr(2, 8).toUpperCase()}`,
+          account_number: accountNumber,
           balance: parseFloat(newAccountForm.balance),
           status: 'active',
         });
@@ -651,6 +661,7 @@ export const AdminUsersTab = () => {
                   <SelectItem value="trust account">Trust Account</SelectItem>
                   <SelectItem value="escrow account">Escrow Account</SelectItem>
                   <SelectItem value="investment account">Investment Account</SelectItem>
+                  <SelectItem value="business account">Business Account</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -683,15 +694,33 @@ export const AdminUsersTab = () => {
           <DialogHeader>
             <DialogTitle>Delete User</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete {userToDelete?.full_name}? This action cannot be undone.
+              This action will permanently delete {userToDelete?.full_name} and all associated data including authentication records. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="deleteConfirmation">
+                To confirm deletion, please type the user's email address: <strong>{userToDelete?.email}</strong>
+              </Label>
+              <Input
+                id="deleteConfirmation"
+                value={deleteConfirmationText}
+                onChange={(e) => setDeleteConfirmationText(e.target.value)}
+                placeholder="Type the email address to confirm"
+                className="mt-2"
+              />
+            </div>
+          </div>
           <div className="flex gap-2 justify-end">
-            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
+            <Button variant="outline" onClick={() => {
+              setDeleteDialogOpen(false);
+              setDeleteConfirmationText("");
+            }}>
               Cancel
             </Button>
             <Button 
               variant="destructive" 
+              disabled={deleteConfirmationText !== userToDelete?.email}
               onClick={() => userToDelete && handleDeleteUser(userToDelete.id)}
             >
               Delete User
