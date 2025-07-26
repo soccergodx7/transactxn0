@@ -73,7 +73,7 @@ const Dashboard = () => {
     // Check if account is locked first, before any redirects
     if (profile?.account_locked) {
       setShowAccountLockedDialog(true);
-      return;
+      return; // Don't perform any navigation when account is locked
     }
     
     // Only redirect to auth if not logged in and account is not locked
@@ -582,6 +582,7 @@ const Dashboard = () => {
       {/* Account Locked Dialog */}
       <AccountLockedDialog 
         open={showAccountLockedDialog}
+        onClose={() => setShowAccountLockedDialog(false)}
       />
     </div>;
 };
