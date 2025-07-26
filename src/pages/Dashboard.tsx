@@ -517,21 +517,23 @@ const Dashboard = () => {
                   <img 
                     src={settings.logoUrl} 
                     alt={`${settings.bankName} logo`}
-                    className="h-8 w-8 sm:h-10 sm:w-10 lg:h-12 lg:w-12 object-contain rounded-xl shadow-lg flex-shrink-0"
+                    className="h-8 sm:h-10 lg:h-12 w-auto object-contain max-w-[200px] shadow-lg flex-shrink-0"
                   />
                 ) : (
-                  <div className="w-8 h-8 sm:w-10 sm:h-10 lg:w-12 lg:h-12 gradient-primary rounded-xl flex items-center justify-center shadow-lg flex-shrink-0">
-                    <Vault className="h-5 w-5 sm:h-6 sm:w-6 lg:h-7 lg:w-7 text-white" />
-                  </div>
+                  <>
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 lg:w-12 lg:h-12 gradient-primary rounded-xl flex items-center justify-center shadow-lg flex-shrink-0">
+                      <Vault className="h-5 w-5 sm:h-6 sm:w-6 lg:h-7 lg:w-7 text-white" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center space-x-1">
+                        <span className="text-lg sm:text-xl lg:text-2xl xl:text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">
+                          {settings?.bankName || 'StarBank'}
+                        </span>
+                      </div>
+                      <span className="text-xs sm:text-sm text-muted-foreground hidden sm:block">Personal Banking</span>
+                    </div>
+                  </>
                 )}
-                <div className="min-w-0">
-                  <div className="flex items-center space-x-1">
-                    <span className="text-lg sm:text-xl lg:text-2xl xl:text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">
-                      {settings?.bankName || 'StarBank'}
-                    </span>
-                  </div>
-                  <span className="text-xs sm:text-sm text-muted-foreground hidden sm:block">Personal Banking</span>
-                </div>
               </div>
 
               {/* User Info & Actions */}

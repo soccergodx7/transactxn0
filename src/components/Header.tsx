@@ -25,18 +25,20 @@ const Header = () => {
               <img 
                 src={settings.logoUrl} 
                 alt={`${settings.bankName} logo`}
-                className="h-12 w-12 object-contain rounded-xl shadow-lg group-hover:shadow-primary/25 transition-all duration-300 group-hover:scale-105"
+                className="h-12 w-auto object-contain max-w-[200px] shadow-lg group-hover:shadow-primary/25 transition-all duration-300 group-hover:scale-105"
               />
             ) : (
-              <div className="w-12 h-12 gradient-primary rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-primary/25 transition-all duration-300 group-hover:scale-105">
-                <Vault className="h-7 w-7 text-white" />
-              </div>
+              <>
+                <div className="w-12 h-12 gradient-primary rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-primary/25 transition-all duration-300 group-hover:scale-105">
+                  <Vault className="h-7 w-7 text-white" />
+                </div>
+                <div className="hidden sm:block">
+                  <span className="text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">
+                    {settings?.bankName || 'StarBank'}
+                  </span>
+                </div>
+              </>
             )}
-            <div className="hidden sm:block">
-              <span className="text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">
-                {settings?.bankName || 'StarBank'}
-              </span>
-            </div>
           </Link>
 
           {/* Navigation */}
