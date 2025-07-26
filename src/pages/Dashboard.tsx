@@ -15,6 +15,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Vault, CreditCard, TrendingUp, Shield, LogOut, User, Bell, Settings, DollarSign, FileText, ArrowLeftRight, BarChart3, Menu, X, CheckCircle, AlertCircle, Eye, EyeOff, Lock, Calendar, Upload } from "lucide-react";
 import { useInactivityTimer } from "@/hooks/useInactivityTimer";
 import { useSecureNavigation } from "@/hooks/useSecureNavigation";
+import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
 import { Transactions } from "@/pages/user/Transactions";
 import { Transfers } from "@/pages/user/Transfers";
 import { Profile } from "@/pages/user/Profile";
@@ -34,6 +35,7 @@ const Dashboard = () => {
     accountLockedDuringSignIn,
     clearAccountLockedState
   } = useAuth();
+  const { settings } = useWebsiteSettings();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -511,13 +513,22 @@ const Dashboard = () => {
             <div className="flex items-center justify-between">
               {/* Logo */}
               <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
-                <div className="w-8 h-8 sm:w-10 sm:h-10 lg:w-12 lg:h-12 gradient-primary rounded-xl flex items-center justify-center shadow-lg flex-shrink-0">
-                  <Vault className="h-5 w-5 sm:h-6 sm:w-6 lg:h-7 lg:w-7 text-white" />
-                </div>
+                {settings?.logoUrl ? (
+                  <img 
+                    src={settings.logoUrl} 
+                    alt={`${settings.bankName} logo`}
+                    className="h-8 w-8 sm:h-10 sm:w-10 lg:h-12 lg:w-12 object-contain rounded-xl shadow-lg flex-shrink-0"
+                  />
+                ) : (
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 lg:w-12 lg:h-12 gradient-primary rounded-xl flex items-center justify-center shadow-lg flex-shrink-0">
+                    <Vault className="h-5 w-5 sm:h-6 sm:w-6 lg:h-7 lg:w-7 text-white" />
+                  </div>
+                )}
                 <div className="min-w-0">
                   <div className="flex items-center space-x-1">
-                    <span className="text-lg sm:text-xl lg:text-2xl xl:text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">Star</span>
-                    <span className="text-lg sm:text-xl lg:text-2xl xl:text-3xl font-light bg-gradient-to-r from-gold to-gold-light bg-clip-text text-transparent">Bank</span>
+                    <span className="text-lg sm:text-xl lg:text-2xl xl:text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">
+                      {settings?.bankName || 'StarBank'}
+                    </span>
                   </div>
                   <span className="text-xs sm:text-sm text-muted-foreground hidden sm:block">Personal Banking</span>
                 </div>
