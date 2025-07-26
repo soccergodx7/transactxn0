@@ -30,7 +30,9 @@ const Dashboard = () => {
   const {
     user,
     signOut,
-    profile
+    profile,
+    accountLockedDuringSignIn,
+    clearAccountLockedState
   } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
@@ -582,7 +584,10 @@ const Dashboard = () => {
       {/* Account Locked Dialog */}
       <AccountLockedDialog 
         open={showAccountLockedDialog}
-        onClose={() => setShowAccountLockedDialog(false)}
+        onClose={() => {
+          setShowAccountLockedDialog(false);
+          clearAccountLockedState();
+        }}
       />
     </div>;
 };

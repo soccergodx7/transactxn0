@@ -21,6 +21,8 @@ interface AuthContextType {
   session: Session | null;
   profile: Profile | null;
   loading: boolean;
+  accountLockedDuringSignIn: boolean;
+  clearAccountLockedState: () => void;
   signUp: (email: string, password: string, fullName: string, role?: string) => Promise<{ error: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
@@ -40,6 +42,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [initialCheckComplete, setInitialCheckComplete] = useState(false);
+  const [accountLockedDuringSignIn, setAccountLockedDuringSignIn] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -56,6 +59,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           setProfile(null);
           setLoading(false);
           setInitialCheckComplete(true);
+          // Don't clear accountLockedDuringSignIn here - let it persist
           return;
         }
         
@@ -166,6 +170,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const signIn = async (email: string, password: string) => {
     try {
+      // Clear any previous locked account state
+      setAccountLockedDuringSignIn(false);
+      
       // First, verify user credentials without signing them in
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
@@ -187,7 +194,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         if (profileData) {
           // Check if account is locked first
           if (profileData.account_locked) {
-            await supabase.auth.signOut();
+            // Set locked state but DON'T sign out immediately
+            setAccountLockedDuringSignIn(true);
+            // Keep the user signed in so Dashboard can show the dialog
             return { error: { message: 'ACCOUNT_FROZEN' } };
           }
 
@@ -214,6 +223,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const signOut = async () => {
     await supabase.auth.signOut();
+    setAccountLockedDuringSignIn(false);
+  };
+
+  const clearAccountLockedState = () => {
+    setAccountLockedDuringSignIn(false);
   };
 
   const updateProfile = async (updates: Partial<Profile>) => {
@@ -271,6 +285,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     session,
     profile,
     loading: loading || !initialCheckComplete,
+    accountLockedDuringSignIn,
+    clearAccountLockedState,
     signUp,
     signIn,
     signOut,
