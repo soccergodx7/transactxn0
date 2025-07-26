@@ -9,9 +9,11 @@ import {
   NavigationMenuTrigger,
 } from "@/components/ui/navigation-menu";
 import { Vault, Lock, ChevronDown } from "lucide-react";
+import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
 
 const Header = () => {
   const location = useLocation();
+  const { settings } = useWebsiteSettings();
   
   return (
     <header className="bg-white/95 backdrop-blur-md shadow-lg border-b border-white/20 sticky top-0 z-50 transition-all duration-300">
@@ -19,12 +21,21 @@ const Header = () => {
         <div className="flex items-center justify-between">
           {/* Logo */}
           <Link to="/" className="flex items-center space-x-3 group">
-            <div className="w-12 h-12 gradient-primary rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-primary/25 transition-all duration-300 group-hover:scale-105">
-              <Vault className="h-7 w-7 text-white" />
-            </div>
+            {settings?.logoUrl ? (
+              <img 
+                src={settings.logoUrl} 
+                alt={`${settings.bankName} logo`}
+                className="h-12 w-12 object-contain rounded-xl shadow-lg group-hover:shadow-primary/25 transition-all duration-300 group-hover:scale-105"
+              />
+            ) : (
+              <div className="w-12 h-12 gradient-primary rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-primary/25 transition-all duration-300 group-hover:scale-105">
+                <Vault className="h-7 w-7 text-white" />
+              </div>
+            )}
             <div className="hidden sm:block">
-              <span className="text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">Star</span>
-              <span className="text-3xl font-light bg-gradient-to-r from-gold to-gold-light bg-clip-text text-transparent">Bank</span>
+              <span className="text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">
+                {settings?.bankName || 'StarBank'}
+              </span>
             </div>
           </Link>
 

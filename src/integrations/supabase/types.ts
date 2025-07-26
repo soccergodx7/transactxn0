@@ -1086,6 +1086,42 @@ export type Database = {
           },
         ]
       }
+      website_settings: {
+        Row: {
+          bank_address: string
+          bank_name: string
+          bank_phone: string
+          contact_email: string
+          created_at: string
+          favicon_url: string | null
+          id: string
+          logo_url: string | null
+          updated_at: string
+        }
+        Insert: {
+          bank_address?: string
+          bank_name?: string
+          bank_phone?: string
+          contact_email?: string
+          created_at?: string
+          favicon_url?: string | null
+          id?: string
+          logo_url?: string | null
+          updated_at?: string
+        }
+        Update: {
+          bank_address?: string
+          bank_name?: string
+          bank_phone?: string
+          contact_email?: string
+          created_at?: string
+          favicon_url?: string | null
+          id?: string
+          logo_url?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       admin_stats_view: {
@@ -1171,6 +1207,17 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      get_website_settings: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          bank_name: string
+          bank_address: string
+          bank_phone: string
+          contact_email: string
+          logo_url: string
+          favicon_url: string
+        }[]
+      }
       process_bill_payment: {
         Args: {
           p_from_account_id: string
@@ -1208,6 +1255,17 @@ export type Database = {
       seed_user_data: {
         Args: { user_id: string; user_email: string }
         Returns: undefined
+      }
+      update_website_settings: {
+        Args: {
+          p_bank_name?: string
+          p_bank_address?: string
+          p_bank_phone?: string
+          p_contact_email?: string
+          p_logo_url?: string
+          p_favicon_url?: string
+        }
+        Returns: Json
       }
     }
     Enums: {

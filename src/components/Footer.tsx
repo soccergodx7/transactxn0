@@ -1,7 +1,10 @@
 import { Link } from "react-router-dom";
 import { Vault } from "lucide-react";
+import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
 
 const Footer = () => {
+  const { settings } = useWebsiteSettings();
+  
   return (
     <footer className="bg-primary text-primary-foreground">
       <div className="container mx-auto px-4 py-12">
@@ -9,12 +12,21 @@ const Footer = () => {
           {/* Logo and Description */}
           <div className="md:col-span-2">
             <div className="flex items-center space-x-2 mb-4">
-              <div className="w-8 h-8 bg-gold rounded-lg flex items-center justify-center">
-                <Vault className="h-5 w-5 text-primary" />
-              </div>
+              {settings?.logoUrl ? (
+                <img 
+                  src={settings.logoUrl} 
+                  alt={`${settings.bankName} logo`}
+                  className="h-8 w-8 object-contain"
+                />
+              ) : (
+                <div className="w-8 h-8 bg-gold rounded-lg flex items-center justify-center">
+                  <Vault className="h-5 w-5 text-primary" />
+                </div>
+              )}
               <div>
-                <span className="text-xl font-bold text-white">Star</span>
-                <span className="text-xl font-light text-gold">Bank</span>
+                <span className="text-xl font-bold text-white">
+                  {settings?.bankName || 'StarBank'}
+                </span>
               </div>
             </div>
             <p className="text-primary-foreground/80 mb-4 max-w-md">
@@ -22,7 +34,7 @@ const Footer = () => {
               with the highest standards of security and customer service.
             </p>
             <p className="text-sm text-primary-foreground/60">
-              © 2024 StarBank. All rights reserved. | Member FDIC
+              © 2024 {settings?.bankName || 'StarBank'}. All rights reserved. | Member FDIC
             </p>
           </div>
 
@@ -57,10 +69,9 @@ const Footer = () => {
           <div>
             <h3 className="font-semibold mb-4 text-gold">Contact Info</h3>
             <div className="space-y-2 text-primary-foreground/80">
-              <p>123 Main Street</p>
-              <p>Cityville, ST 12345</p>
-              <p>Phone: (555) 123-4567</p>
-              <p>Email: info@starbank.com</p>
+              <p>{settings?.bankAddress || '123 Main Street, Cityville, ST 12345'}</p>
+              <p>Phone: {settings?.bankPhone || '(555) 123-4567'}</p>
+              <p>Email: {settings?.contactEmail || 'info@starbank.com'}</p>
             </div>
           </div>
         </div>

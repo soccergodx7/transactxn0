@@ -1,0 +1,158 @@
+import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+
+interface WebsiteSettings {
+  bankName: string;
+  bankAddress: string;
+  bankPhone: string;
+  contactEmail: string;
+  logoUrl: string | null;
+  faviconUrl: string | null;
+}
+
+interface WebsiteSettingsContextType {
+  settings: WebsiteSettings | null;
+  isLoading: boolean;
+  updateSettings: (newSettings: Partial<WebsiteSettings>) => Promise<void>;
+  refreshSettings: () => Promise<void>;
+}
+
+const WebsiteSettingsContext = createContext<WebsiteSettingsContextType | undefined>(undefined);
+
+export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) => {
+  const [settings, setSettings] = useState<WebsiteSettings | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetchSettings = async () => {
+    try {
+      const { data, error } = await supabase.rpc('get_website_settings');
+      
+      if (error) throw error;
+      
+      if (data && data.length > 0) {
+        const settingsData = data[0];
+        setSettings({
+          bankName: settingsData.bank_name || 'StarBank',
+          bankAddress: settingsData.bank_address || '123 Main Street, Cityville, ST 12345',
+          bankPhone: settingsData.bank_phone || '(555) 123-4567',
+          contactEmail: settingsData.contact_email || 'info@starbank.com',
+          logoUrl: settingsData.logo_url,
+          faviconUrl: settingsData.favicon_url,
+        });
+      } else {
+        // Default settings if no data found
+        setSettings({
+          bankName: 'StarBank',
+          bankAddress: '123 Main Street, Cityville, ST 12345',
+          bankPhone: '(555) 123-4567',
+          contactEmail: 'info@starbank.com',
+          logoUrl: null,
+          faviconUrl: null,
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching website settings:', error);
+      // Set default settings on error
+      setSettings({
+        bankName: 'StarBank',
+        bankAddress: '123 Main Street, Cityville, ST 12345',
+        bankPhone: '(555) 123-4567',
+        contactEmail: 'info@starbank.com',
+        logoUrl: null,
+        faviconUrl: null,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const updateSettings = async (newSettings: Partial<WebsiteSettings>) => {
+    try {
+      const { data, error } = await supabase.rpc('update_website_settings', {
+        p_bank_name: newSettings.bankName,
+        p_bank_address: newSettings.bankAddress,
+        p_bank_phone: newSettings.bankPhone,
+        p_contact_email: newSettings.contactEmail,
+        p_logo_url: newSettings.logoUrl,
+        p_favicon_url: newSettings.faviconUrl,
+      });
+
+      if (error) throw error;
+      
+      const result = data as { success: boolean; error?: string; message?: string };
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to update settings');
+      }
+      
+      // Update favicon in DOM if changed
+      if (newSettings.faviconUrl !== undefined) {
+        updateFaviconInDOM(newSettings.faviconUrl);
+      }
+      
+      // Refresh settings from database
+      await fetchSettings();
+    } catch (error) {
+      console.error('Error updating website settings:', error);
+      throw error;
+    }
+  };
+
+  const updateFaviconInDOM = (faviconUrl: string | null) => {
+    const link = document.querySelector("link[rel~='icon']") as HTMLLinkElement;
+    if (link) {
+      link.href = faviconUrl || '/favicon.ico';
+    } else {
+      const newLink = document.createElement('link');
+      newLink.rel = 'icon';
+      newLink.href = faviconUrl || '/favicon.ico';
+      document.head.appendChild(newLink);
+    }
+  };
+
+  useEffect(() => {
+    fetchSettings();
+
+    // Set up real-time subscription
+    const channel = supabase
+      .channel('website-settings-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'website_settings'
+        },
+        () => {
+          fetchSettings();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
+  const refreshSettings = async () => {
+    await fetchSettings();
+  };
+
+  return (
+    <WebsiteSettingsContext.Provider value={{
+      settings,
+      isLoading,
+      updateSettings,
+      refreshSettings
+    }}>
+      {children}
+    </WebsiteSettingsContext.Provider>
+  );
+};
+
+export const useWebsiteSettings = () => {
+  const context = useContext(WebsiteSettingsContext);
+  if (context === undefined) {
+    throw new Error('useWebsiteSettings must be used within a WebsiteSettingsProvider');
+  }
+  return context;
+};

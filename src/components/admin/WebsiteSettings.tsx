@@ -1,0 +1,314 @@
+import { useState, useRef, useEffect } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
+import { useWebsiteSettings } from '@/hooks/useWebsiteSettings';
+import { supabase } from '@/integrations/supabase/client';
+import { Loader2, Upload, X, Eye } from 'lucide-react';
+
+export const WebsiteSettings = () => {
+  const { settings, updateSettings, isLoading } = useWebsiteSettings();
+  const { toast } = useToast();
+  const [isSaving, setIsSaving] = useState(false);
+  const [formData, setFormData] = useState({
+    bankName: '',
+    bankAddress: '',
+    bankPhone: '',
+    contactEmail: '',
+  });
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [faviconFile, setFaviconFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [faviconPreview, setFaviconPreview] = useState<string | null>(null);
+
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const faviconInputRef = useRef<HTMLInputElement>(null);
+
+  // Initialize form data when settings load
+  useEffect(() => {
+    if (settings) {
+      setFormData({
+        bankName: settings.bankName,
+        bankAddress: settings.bankAddress,
+        bankPhone: settings.bankPhone,
+        contactEmail: settings.contactEmail,
+      });
+      setLogoPreview(settings.logoUrl);
+      setFaviconPreview(settings.faviconUrl);
+    }
+  }, [settings]);
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleFileSelect = (type: 'logo' | 'favicon', file: File) => {
+    if (type === 'logo') {
+      setLogoFile(file);
+      const reader = new FileReader();
+      reader.onload = (e) => setLogoPreview(e.target?.result as string);
+      reader.readAsDataURL(file);
+    } else {
+      setFaviconFile(file);
+      const reader = new FileReader();
+      reader.onload = (e) => setFaviconPreview(e.target?.result as string);
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const uploadFile = async (file: File, bucket: string): Promise<string> => {
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
+    
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .upload(fileName, file);
+
+    if (error) throw error;
+
+    const { data: urlData } = supabase.storage
+      .from(bucket)
+      .getPublicUrl(fileName);
+
+    return urlData.publicUrl;
+  };
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      let logoUrl = settings?.logoUrl;
+      let faviconUrl = settings?.faviconUrl;
+
+      // Upload new logo if selected
+      if (logoFile) {
+        logoUrl = await uploadFile(logoFile, 'avatars');
+      }
+
+      // Upload new favicon if selected
+      if (faviconFile) {
+        faviconUrl = await uploadFile(faviconFile, 'avatars');
+      }
+
+      await updateSettings({
+        bankName: formData.bankName,
+        bankAddress: formData.bankAddress,
+        bankPhone: formData.bankPhone,
+        contactEmail: formData.contactEmail,
+        logoUrl,
+        faviconUrl,
+      });
+
+      // Update document title
+      document.title = `${formData.bankName} - Banking Portal`;
+
+      toast({
+        title: 'Settings Updated',
+        description: 'Website settings have been updated successfully.',
+      });
+
+      // Clear file inputs
+      setLogoFile(null);
+      setFaviconFile(null);
+      if (logoInputRef.current) logoInputRef.current.value = '';
+      if (faviconInputRef.current) faviconInputRef.current.value = '';
+
+    } catch (error) {
+      console.error('Error saving settings:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to update website settings. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const removeFile = (type: 'logo' | 'favicon') => {
+    if (type === 'logo') {
+      setLogoFile(null);
+      setLogoPreview(null);
+      if (logoInputRef.current) logoInputRef.current.value = '';
+    } else {
+      setFaviconFile(null);
+      setFaviconPreview(null);
+      if (faviconInputRef.current) faviconInputRef.current.value = '';
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Website Settings</CardTitle>
+          <CardDescription>
+            Customize your bank's branding and contact information across the entire website.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Bank Name */}
+          <div className="space-y-2">
+            <Label htmlFor="bankName">Bank Name</Label>
+            <Input
+              id="bankName"
+              value={formData.bankName}
+              onChange={(e) => handleInputChange('bankName', e.target.value)}
+              placeholder="Enter bank name"
+            />
+          </div>
+
+          {/* Bank Address */}
+          <div className="space-y-2">
+            <Label htmlFor="bankAddress">Bank Address</Label>
+            <Textarea
+              id="bankAddress"
+              value={formData.bankAddress}
+              onChange={(e) => handleInputChange('bankAddress', e.target.value)}
+              placeholder="Enter bank address"
+              rows={3}
+            />
+          </div>
+
+          {/* Phone Number */}
+          <div className="space-y-2">
+            <Label htmlFor="bankPhone">Phone Number</Label>
+            <Input
+              id="bankPhone"
+              value={formData.bankPhone}
+              onChange={(e) => handleInputChange('bankPhone', e.target.value)}
+              placeholder="Enter phone number"
+            />
+          </div>
+
+          {/* Contact Email */}
+          <div className="space-y-2">
+            <Label htmlFor="contactEmail">Contact Email</Label>
+            <Input
+              id="contactEmail"
+              type="email"
+              value={formData.contactEmail}
+              onChange={(e) => handleInputChange('contactEmail', e.target.value)}
+              placeholder="Enter contact email"
+            />
+          </div>
+
+          {/* Logo Upload */}
+          <div className="space-y-2">
+            <Label>Bank Logo</Label>
+            <div className="flex items-center space-x-4">
+              <Input
+                ref={logoInputRef}
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleFileSelect('logo', file);
+                }}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => logoInputRef.current?.click()}
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                Upload Logo
+              </Button>
+              {logoPreview && (
+                <div className="flex items-center space-x-2">
+                  <img
+                    src={logoPreview}
+                    alt="Logo preview"
+                    className="h-10 w-10 object-contain border rounded"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => removeFile('logo')}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Favicon Upload */}
+          <div className="space-y-2">
+            <Label>Favicon</Label>
+            <div className="flex items-center space-x-4">
+              <Input
+                ref={faviconInputRef}
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleFileSelect('favicon', file);
+                }}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => faviconInputRef.current?.click()}
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                Upload Favicon
+              </Button>
+              {faviconPreview && (
+                <div className="flex items-center space-x-2">
+                  <img
+                    src={faviconPreview}
+                    alt="Favicon preview"
+                    className="h-6 w-6 object-contain border rounded"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => removeFile('favicon')}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Recommended size: 32x32px or 16x16px. Supports PNG, JPG, or ICO formats.
+            </p>
+          </div>
+
+          {/* Save Button */}
+          <div className="flex justify-end space-x-4">
+            <Button
+              onClick={handleSave}
+              disabled={isSaving}
+              className="min-w-[120px]"
+            >
+              {isSaving ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                'Save Changes'
+              )}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};

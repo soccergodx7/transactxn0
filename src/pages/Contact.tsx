@@ -6,13 +6,16 @@ import { Textarea } from "@/components/ui/textarea";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import bankBuildingImage from "@/assets/bank-building.jpg";
+import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
 
 const Contact = () => {
+  const { settings } = useWebsiteSettings();
+  
   const branches = [
     {
       name: "Downtown Main Branch",
-      address: "123 Main Street, Cityville, ST 12345",
-      phone: "(555) 123-4567",
+      address: settings?.bankAddress || "123 Main Street, Cityville, ST 12345",
+      phone: settings?.bankPhone || "(555) 123-4567",
       hours: "Mon-Fri: 9AM-5PM, Sat: 9AM-2PM"
     },
     {
@@ -113,8 +116,8 @@ const Contact = () => {
                 <CardContent className="space-y-6">
                   <div>
                     <h3 className="font-semibold text-primary mb-2">Customer Service</h3>
-                    <p className="text-muted-foreground">Phone: (555) 123-4567</p>
-                    <p className="text-muted-foreground">Email: support@starbank.com</p>
+                    <p className="text-muted-foreground">Phone: {settings?.bankPhone || '(555) 123-4567'}</p>
+                    <p className="text-muted-foreground">Email: {settings?.contactEmail || 'support@starbank.com'}</p>
                     <p className="text-muted-foreground">Hours: 24/7 Support Available</p>
                   </div>
                   

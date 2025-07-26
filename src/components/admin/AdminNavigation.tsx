@@ -1,4 +1,4 @@
-import { BarChart3, Users, Activity, FileText, Archive, Settings, Lock, Upload } from "lucide-react";
+import { BarChart3, Users, Activity, FileText, Archive, Settings, Lock, Upload, Globe } from "lucide-react";
 
 interface NavigationItem {
   id: string;
@@ -19,6 +19,7 @@ const navigationItems: NavigationItem[] = [
   { id: "reports", label: "Reports", icon: FileText },
   { id: "audit", label: "Audit Logs", icon: Archive },
   { id: "database", label: "Database Admin", icon: Settings },
+  { id: "website", label: "Website Settings", icon: Globe },
   { id: "settings", label: "Settings", icon: Settings },
   { id: "security", label: "Security Center", icon: Lock }
 ];
