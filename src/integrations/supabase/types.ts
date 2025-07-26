@@ -1151,6 +1151,10 @@ export type Database = {
         Args: { p_account_id: string; p_start_date: string; p_end_date: string }
         Returns: string
       }
+      generate_loan_payment_schedule: {
+        Args: { p_loan_id: string }
+        Returns: undefined
+      }
       generate_monthly_statement: {
         Args: { p_account_id: string; p_year: number; p_month: number }
         Returns: string
