@@ -16,18 +16,20 @@ const Footer = () => {
                 <img 
                   src={settings.logoUrl} 
                   alt={`${settings.bankName} logo`}
-                  className="h-8 w-8 object-contain"
+                  className="h-12 w-auto object-contain max-w-[200px]"
                 />
               ) : (
-                <div className="w-8 h-8 bg-gold rounded-lg flex items-center justify-center">
-                  <Vault className="h-5 w-5 text-primary" />
-                </div>
+                <>
+                  <div className="w-8 h-8 bg-gold rounded-lg flex items-center justify-center">
+                    <Vault className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <span className="text-xl font-bold text-white">
+                      {settings?.bankName || 'StarBank'}
+                    </span>
+                  </div>
+                </>
               )}
-              <div>
-                <span className="text-xl font-bold text-white">
-                  {settings?.bankName || 'StarBank'}
-                </span>
-              </div>
             </div>
             <p className="text-primary-foreground/80 mb-4 max-w-md">
               Your trusted partner in secure digital banking. We provide innovative financial solutions 
