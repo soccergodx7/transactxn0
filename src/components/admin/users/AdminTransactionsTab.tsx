@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatAmount } from "@/lib/utils";
-import { Activity } from "lucide-react";
+import { Activity, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 
 interface Transaction {
   id: string;
@@ -31,47 +32,96 @@ interface Transaction {
 
 export const AdminTransactionsTab = () => {
   const { toast } = useToast();
+  const { profile, user } = useAuth();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [transactionsLoading, setTransactionsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchTransactions = async () => {
+    // Check if user is authenticated and is admin
+    if (!user || !profile || profile.role !== 'admin') {
+      setError('Admin access required');
+      toast({
+        title: "Access Denied",
+        description: "You need admin privileges to view transactions.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       setTransactionsLoading(true);
+      setError(null);
       
-      const { data, error } = await supabase
+      console.log('Fetching transactions for admin:', profile.full_name);
+      
+      // First, try a simple query to test basic access
+      const { data: transactionData, error: transactionError } = await supabase
         .from('transactions')
-        .select(`
-          id,
-          amount,
-          transaction_type,
-          description,
-          status,
-          created_at,
-          reference_number,
-          account_id,
-          accounts(
-            account_number,
-            user_id,
-            profiles(full_name)
-          )
-        `)
+        .select('id, amount, transaction_type, description, status, created_at, reference_number, account_id')
         .order('created_at', { ascending: false })
         .limit(100);
 
-      if (error) throw error;
+      if (transactionError) {
+        console.error('Transaction query error:', transactionError);
+        throw new Error(`Transaction fetch failed: ${transactionError.message}`);
+      }
 
-      const processedTransactions = (data || []).map(t => ({
-        ...t,
-        user_name: t.accounts?.profiles?.full_name || 'Unknown',
-        account_number: t.accounts?.account_number || 'Unknown'
-      }));
+      console.log('Successfully fetched', transactionData?.length || 0, 'transactions');
+
+      if (!transactionData || transactionData.length === 0) {
+        setTransactions([]);
+        return;
+      }
+
+      // Get unique account IDs
+      const accountIds = [...new Set(transactionData.map(t => t.account_id).filter(Boolean))];
       
+      // Fetch account details separately
+      const { data: accountData, error: accountError } = await supabase
+        .from('accounts')
+        .select('id, account_number, user_id')
+        .in('id', accountIds);
+
+      if (accountError) {
+        console.warn('Account fetch error:', accountError);
+      }
+
+      // Get unique user IDs from accounts
+      const userIds = [...new Set(accountData?.map(a => a.user_id).filter(Boolean) || [])];
+      
+      // Fetch profile details separately
+      const { data: profileData, error: profileError } = await supabase
+        .from('profiles')
+        .select('id, full_name')
+        .in('id', userIds);
+
+      if (profileError) {
+        console.warn('Profile fetch error:', profileError);
+      }
+
+      // Combine the data
+      const processedTransactions = transactionData.map(t => {
+        const account = accountData?.find(a => a.id === t.account_id);
+        const userProfile = profileData?.find(p => p.id === account?.user_id);
+        
+        return {
+          ...t,
+          user_name: userProfile?.full_name || 'Unknown User',
+          account_number: account?.account_number || 'Unknown Account'
+        };
+      });
+      
+      console.log('Processed transactions:', processedTransactions.length);
       setTransactions(processedTransactions);
-    } catch (error) {
+      
+    } catch (error: any) {
       console.error('Error fetching transactions:', error);
+      const errorMessage = error?.message || 'Failed to load transactions';
+      setError(errorMessage);
       toast({
         title: "Error",
-        description: "Failed to load transactions.",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
@@ -79,9 +129,13 @@ export const AdminTransactionsTab = () => {
     }
   };
 
+  const handleRetry = () => {
+    fetchTransactions();
+  };
+
   useEffect(() => {
     fetchTransactions();
-  }, []);
+  }, [user, profile]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -118,9 +172,29 @@ export const AdminTransactionsTab = () => {
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
+          {error && (
+            <div className="flex items-center justify-between p-4 border border-destructive/50 rounded-md bg-destructive/5">
+              <div className="text-sm text-destructive">{error}</div>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={handleRetry}
+                className="flex items-center gap-2"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Retry
+              </Button>
+            </div>
+          )}
+          
           {transactionsLoading ? (
             <div className="flex items-center justify-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+              <span className="ml-2 text-muted-foreground">Loading transactions...</span>
+            </div>
+          ) : transactions.length === 0 && !error ? (
+            <div className="text-center py-8 text-muted-foreground">
+              No transactions found
             </div>
           ) : (
             <div className="rounded-md border">
