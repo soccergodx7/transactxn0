@@ -159,6 +159,11 @@ export const OptimizedAuthProvider = ({ children }: AuthProviderProps) => {
   const updateProfile = async (updates: Partial<Profile>) => {
     if (!user) return { error: new Error('No user logged in') };
     
+    // Security fix: Prevent role escalation
+    if (updates.role && profile?.role !== 'admin') {
+      return { error: new Error('Unauthorized: Cannot modify user role') };
+    }
+    
     const { error } = await supabase
       .from('profiles')
       .update(updates)
