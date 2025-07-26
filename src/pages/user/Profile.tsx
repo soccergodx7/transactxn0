@@ -190,23 +190,6 @@ export const Profile = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email Address</Label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      id="email"
-                      type="email"
-                      value={profile?.email || ""}
-                      className="pl-10 bg-muted"
-                      disabled
-                    />
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    Email address cannot be changed for security reasons.
-                  </p>
-                </div>
-
-                <div className="space-y-2">
                   <Label htmlFor="date_of_birth">Date of Birth</Label>
                   <div className="relative">
                     <Calendar className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
@@ -220,6 +203,23 @@ export const Profile = () => {
                   </div>
                   <p className="text-sm text-muted-foreground">
                     Date of birth cannot be changed for security reasons.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email Address</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="email"
+                      type="email"
+                      value={profile?.email || ""}
+                      className="pl-10 bg-muted"
+                      disabled
+                    />
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Email address cannot be changed for security reasons.
                   </p>
                 </div>
 
