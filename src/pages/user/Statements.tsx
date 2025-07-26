@@ -98,11 +98,11 @@ export const Statements = () => {
 
   const filteredStatements = statements.filter(statement => {
     const account = accounts.find(acc => acc.id === statement.account_id);
-    if (filters.accountType && account?.account_type !== filters.accountType) return false;
+    if (filters.accountType && filters.accountType !== 'all' && account?.account_type !== filters.accountType) return false;
     
     const statementDate = new Date(statement.statement_period_start);
     if (filters.year && statementDate.getFullYear().toString() !== filters.year) return false;
-    if (filters.month && (statementDate.getMonth() + 1).toString().padStart(2, '0') !== filters.month) return false;
+    if (filters.month && filters.month !== 'all' && (statementDate.getMonth() + 1).toString().padStart(2, '0') !== filters.month) return false;
     
     return true;
   });
@@ -385,7 +385,7 @@ export const Statements = () => {
                   <SelectValue placeholder="All account types" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All account types</SelectItem>
+                  <SelectItem value="all">All account types</SelectItem>
                   <SelectItem value="checking">Checking</SelectItem>
                   <SelectItem value="savings">Savings</SelectItem>
                   <SelectItem value="premium checking">Premium Checking</SelectItem>
@@ -424,7 +424,7 @@ export const Statements = () => {
                   <SelectValue placeholder="All months" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All months</SelectItem>
+                  <SelectItem value="all">All months</SelectItem>
                   {Array.from({ length: 12 }, (_, i) => i + 1).map(month => (
                     <SelectItem key={month} value={month.toString().padStart(2, '0')}>
                       {new Date(2024, month - 1).toLocaleString('default', { month: 'long' })}
