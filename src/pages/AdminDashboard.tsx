@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useInactivityTimer } from "@/hooks/useInactivityTimer";
+import { useSecureNavigation } from "@/hooks/useSecureNavigation";
 import Footer from "@/components/Footer";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminWelcome } from "@/components/admin/AdminWelcome";
@@ -29,13 +30,31 @@ const AdminDashboard = () => {
   const [otpMessage, setOtpMessage] = useState("");
   const navigate = useNavigate();
 
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await signOut();
+      navigate("/admin-auth");
+    } catch (error) {
+      console.error("Logout error:", error);
+      navigate("/admin-auth");
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
+
   // Auto-logout functionality
   useInactivityTimer({
     timeout: 5 * 60 * 1000, // 5 minutes
-    onTimeout: () => {
-      handleLogout();
-      navigate("/admin-auth");
-    },
+    onTimeout: handleLogout,
+    enabled: !!user
+  });
+
+  // Secure navigation monitoring
+  useSecureNavigation({
+    isAuthenticated: !!user,
+    userRole: profile?.role || 'admin',
+    onLogout: handleLogout,
     enabled: !!user
   });
 
@@ -46,17 +65,6 @@ const AdminDashboard = () => {
     }
   }, [user, profile, loading, navigate]);
 
-  const handleLogout = async () => {
-    setIsLoggingOut(true);
-    try {
-      await signOut();
-      navigate("/admin-auth");
-    } catch (error) {
-      console.error('Admin logout error:', error);
-    } finally {
-      setIsLoggingOut(false);
-    }
-  };
 
   const handleAdminOtpChange = () => {
     if (newOtp !== confirmOtp) {

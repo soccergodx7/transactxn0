@@ -14,6 +14,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Vault, CreditCard, TrendingUp, Shield, LogOut, User, Bell, Settings, DollarSign, FileText, ArrowLeftRight, BarChart3, Menu, X, CheckCircle, AlertCircle, Eye, EyeOff, Lock, Calendar, Upload } from "lucide-react";
 import { useInactivityTimer } from "@/hooks/useInactivityTimer";
+import { useSecureNavigation } from "@/hooks/useSecureNavigation";
 import { Transactions } from "@/pages/user/Transactions";
 import { Transfers } from "@/pages/user/Transfers";
 import { Profile } from "@/pages/user/Profile";
@@ -41,13 +42,31 @@ const Dashboard = () => {
   const [showAccountLockedDialog, setShowAccountLockedDialog] = useState(false);
   const navigate = useNavigate();
 
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await signOut();
+      navigate("/auth");
+    } catch (error) {
+      console.error("Logout error:", error);
+      navigate("/auth");
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
+
   // Auto-logout functionality
   useInactivityTimer({
     timeout: 5 * 60 * 1000, // 5 minutes
-    onTimeout: () => {
-      handleLogout();
-      navigate("/auth");
-    },
+    onTimeout: handleLogout,
+    enabled: !!user
+  });
+
+  // Secure navigation monitoring
+  useSecureNavigation({
+    isAuthenticated: !!user,
+    userRole: profile?.role || 'user',
+    onLogout: handleLogout,
     enabled: !!user
   });
   useEffect(() => {
@@ -146,17 +165,6 @@ const Dashboard = () => {
       console.error('Error fetching dashboard data:', error);
     } finally {
       setLoading(false);
-    }
-  };
-  const handleLogout = async () => {
-    setIsLoggingOut(true);
-    try {
-      await signOut();
-      navigate("/auth");
-    } catch (error) {
-      console.error('Logout error:', error);
-    } finally {
-      setIsLoggingOut(false);
     }
   };
 
