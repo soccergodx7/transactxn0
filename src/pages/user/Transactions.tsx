@@ -45,68 +45,116 @@ export const Transactions = () => {
     try {
       setLoading(true);
       
-      // First get user's accounts
-      const { data: accounts } = await (supabase as any)
+      // Verify user authentication
+      if (!user?.id) {
+        console.error('No authenticated user found');
+        toast({
+          title: "Authentication Error",
+          description: "Please log in to view transactions.",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      console.log('Fetching transactions for user:', user.id);
+      
+      // Step 1: Get user's accounts with proper error handling
+      const { data: accounts, error: accountsError } = await supabase
         .from('accounts')
-        .select('id')
-        .eq('user_id', user?.id);
+        .select('id, account_number, account_type')
+        .eq('user_id', user.id);
 
-      if (accounts && accounts.length > 0) {
-        const accountIds = accounts.map((acc: any) => acc.id);
+      if (accountsError) {
+        console.error('Error fetching accounts:', accountsError);
+        throw new Error(`Failed to fetch accounts: ${accountsError.message}`);
+      }
+
+      if (!accounts || accounts.length === 0) {
+        console.log('No accounts found for user');
+        setTransactions([]);
+        return;
+      }
+
+      console.log('Found accounts:', accounts.length);
+      const accountIds = accounts.map(acc => acc.id);
+      const accountMap = new Map(accounts.map(acc => [acc.id, acc]));
         
-        // Fetch regular transactions
-        const { data: transactionsData, error: transactionsError } = await (supabase as any)
-          .from('transactions')
-          .select(`
-            *,
-            account:accounts(account_number, account_type)
-          `)
-          .in('account_id', accountIds)
-          .order('created_at', { ascending: false });
+      // Step 2: Fetch regular transactions
+      const { data: transactionsData, error: transactionsError } = await supabase
+        .from('transactions')
+        .select('*')
+        .in('account_id', accountIds)
+        .order('created_at', { ascending: false });
 
-        if (transactionsError) throw transactionsError;
+      if (transactionsError) {
+        console.error('Error fetching transactions:', transactionsError);
+        throw new Error(`Failed to fetch transactions: ${transactionsError.message}`);
+      }
 
-        // Fetch international transfers (foreign remittances)
-        const { data: remittancesData, error: remittancesError } = await (supabase as any)
-          .from('foreign_remittances')
-          .select(`
-            *,
-            account:accounts!foreign_remittances_from_account_id_fkey(account_number, account_type)
-          `)
-          .eq('user_id', user?.id)
-          .order('created_at', { ascending: false });
+      console.log('Found regular transactions:', transactionsData?.length || 0);
 
-        if (remittancesError) throw remittancesError;
+      // Step 3: Fetch international transfers (foreign remittances) - simplified query
+      const { data: remittancesData, error: remittancesError } = await supabase
+        .from('foreign_remittances')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
 
-        // Combine and format transactions
-        const regularTransactions = transactionsData || [];
-        const remittanceTransactions = (remittancesData || []).map((remittance: any) => ({
+      if (remittancesError) {
+        console.error('Error fetching remittances:', remittancesError);
+        // Don't throw here, just log the error and continue without remittances
+        console.warn('Continuing without foreign remittances data');
+      }
+
+      console.log('Found foreign remittances:', remittancesData?.length || 0);
+
+      // Step 4: Format and combine transactions
+      const regularTransactions = (transactionsData || []).map(transaction => ({
+        ...transaction,
+        account: accountMap.get(transaction.account_id) || { 
+          account_number: 'Unknown', 
+          account_type: 'Unknown' 
+        }
+      }));
+
+      const remittanceTransactions = (remittancesData || []).map(remittance => {
+        const account = accountMap.get(remittance.from_account_id) || { 
+          account_number: 'Unknown', 
+          account_type: 'Unknown' 
+        };
+        
+        return {
           id: remittance.id,
           account_id: remittance.from_account_id,
-          transaction_type: 'withdrawal',
+          transaction_type: 'withdrawal' as const,
           amount: remittance.amount,
           description: `International Transfer to ${remittance.recipient_name}`,
-          reference_number: remittance.reference_number,
+          reference_number: remittance.reference_number || '',
           status: remittance.status,
           created_at: remittance.created_at,
+          updated_at: remittance.updated_at,
           recipient_name: remittance.recipient_name,
-          recipient_account: remittance.recipient_account_number,
-          account: remittance.account
-        }));
+          recipient_account: remittance.recipient_account_number || '',
+          account
+        };
+      });
 
-        // Combine and sort by date
-        const allTransactions = [...regularTransactions, ...remittanceTransactions]
-          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      // Step 5: Combine and sort by date
+      const allTransactions = [...regularTransactions, ...remittanceTransactions]
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-        setTransactions(allTransactions);
-      }
+      console.log('Total transactions loaded:', allTransactions.length);
+      setTransactions(allTransactions);
+
     } catch (error) {
-      console.error('Error fetching transactions:', error);
+      console.error('Error in fetchTransactions:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
       toast({
         title: "Error",
-        description: "Failed to load transactions. Please try again.",
+        description: `Failed to load transactions: ${errorMessage}`,
         variant: "destructive",
       });
+      setTransactions([]); // Set empty array on error
     } finally {
       setLoading(false);
     }
