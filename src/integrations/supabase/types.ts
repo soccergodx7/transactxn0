@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instanciate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "12.2.3 (519615d)"
+    PostgrestVersion: "12.2.12 (cd3cf9e)"
   }
   public: {
     Tables: {
@@ -350,6 +350,7 @@ export type Database = {
           id: string
           priority: string
           purpose_of_transfer: string
+          recipient_account_number: string
           recipient_address: string
           recipient_name: string
           reference_number: string | null
@@ -372,6 +373,7 @@ export type Database = {
           id?: string
           priority?: string
           purpose_of_transfer: string
+          recipient_account_number?: string
           recipient_address: string
           recipient_name: string
           reference_number?: string | null
@@ -394,6 +396,7 @@ export type Database = {
           id?: string
           priority?: string
           purpose_of_transfer?: string
+          recipient_account_number?: string
           recipient_address?: string
           recipient_name?: string
           reference_number?: string | null
@@ -1083,6 +1086,14 @@ export type Database = {
           p_amount: number
           p_description: string
           p_transaction_date?: string
+        }
+        Returns: Json
+      }
+      approve_foreign_remittance: {
+        Args: {
+          p_remittance_id: string
+          p_action: string
+          p_admin_notes?: string
         }
         Returns: Json
       }

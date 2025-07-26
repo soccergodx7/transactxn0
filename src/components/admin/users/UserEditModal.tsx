@@ -135,6 +135,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
       const { error: profileError } = await supabase
         .from('profiles')
         .update({
+          email: formData.email,
           full_name: formData.full_name,
           middle_name: formData.middle_name || null,
           role: formData.role,
@@ -248,25 +249,22 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
 
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <Label htmlFor="email">Email Address *</Label>
-                        <Input
-                          id="email"
-                          type="email"
-                          value={formData.email}
-                          disabled
-                          className="bg-muted"
-                        />
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Email cannot be changed from this interface
-                        </p>
-                      </div>
-                      <div>
                         <Label htmlFor="date_of_birth">Date of Birth</Label>
                         <Input
                           id="date_of_birth"
                           type="date"
                           value={formData.date_of_birth}
                           onChange={(e) => handlePersonalInfoUpdate('date_of_birth', e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="email">Email Address *</Label>
+                        <Input
+                          id="email"
+                          type="email"
+                          value={formData.email}
+                          onChange={(e) => handlePersonalInfoUpdate('email', e.target.value)}
+                          placeholder="user@example.com"
                         />
                       </div>
                     </div>
