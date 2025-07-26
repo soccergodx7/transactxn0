@@ -1,27 +1,22 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
-import { formatAmount } from "@/lib/utils";
 import { Activity } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Transaction {
   id: string;
+  account_id?: string;
   transaction_type: string;
   amount: number;
   description: string;
-  status: string;
   created_at: string;
-  account_id: string;
-  reference_number: string;
-  accounts?: {
-    account_number: string;
-    user_id: string;
-    profiles?: {
-      full_name: string;
-    };
-  };
+  status: string;
+  type?: string;
+  user_name?: string;
+  user_email?: string;
+  account_number?: string;
+  account_type?: string;
 }
 
 export const AdminTransactions = () => {
@@ -31,50 +26,69 @@ export const AdminTransactions = () => {
   useEffect(() => {
     const fetchTransactions = async () => {
       try {
+        setIsLoading(true);
+        
         // Fetch regular transactions
-        const { data: transactionsData } = await supabase
+        const { data: transactionsData, error: transactionsError } = await supabase
           .from('transactions')
           .select(`
             *,
             accounts(
-              account_number,
+              account_number, 
+              account_type, 
               user_id,
-              profiles(full_name)
+              profiles(full_name, email)
             )
           `)
           .order('created_at', { ascending: false })
-          .limit(50);
+          .limit(25);
 
-        // Fetch international transfers (foreign remittances)
-        const { data: remittancesData } = await supabase
+        if (transactionsError) throw transactionsError;
+
+        // Fetch foreign remittances
+        const { data: remittancesData, error: remittancesError } = await supabase
           .from('foreign_remittances')
           .select(`
             *,
-            accounts!foreign_remittances_from_account_id_fkey(
-              account_number,
-              user_id,
-              profiles(full_name)
-            )
+            profiles(full_name, email)
           `)
           .order('created_at', { ascending: false })
-          .limit(50);
+          .limit(25);
 
-        // Combine and format transactions
-        const regularTransactions = transactionsData || [];
-        const remittanceTransactions = (remittancesData || []).map((remittance: any) => ({
-          id: remittance.id,
-          account_id: remittance.from_account_id,
-          transaction_type: 'withdrawal',
-          amount: remittance.amount,
-          description: `International Transfer to ${remittance.recipient_name}`,
-          reference_number: remittance.reference_number,
-          status: remittance.status,
-          created_at: remittance.created_at,
-          recipient_name: remittance.recipient_name,
-          accounts: remittance.accounts
+        if (remittancesError) throw remittancesError;
+
+        // Format regular transactions
+        const regularTransactions: Transaction[] = (transactionsData || []).map(t => ({
+          id: t.id,
+          account_id: t.account_id,
+          transaction_type: t.transaction_type || 'transaction',
+          amount: t.amount,
+          description: t.description,
+          created_at: t.created_at,
+          status: t.status,
+          type: t.transaction_type || 'transaction',
+          user_name: t.accounts?.profiles?.full_name,
+          user_email: t.accounts?.profiles?.email,
+          account_number: t.accounts?.account_number,
+          account_type: t.accounts?.account_type
         }));
 
-        // Combine and sort by date
+        // Format remittance transactions
+        const remittanceTransactions: Transaction[] = (remittancesData || []).map(r => ({
+          id: r.id,
+          account_id: r.from_account_id,
+          transaction_type: 'international_transfer',
+          amount: r.amount,
+          description: `International Transfer to ${r.recipient_name}`,
+          created_at: r.created_at,
+          status: r.status,
+          type: 'international_transfer',
+          user_name: r.profiles?.full_name,
+          user_email: r.profiles?.email,
+          account_number: 'N/A',
+          account_type: 'International'
+        }));
+
         const allTransactions = [...regularTransactions, ...remittanceTransactions]
           .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
           .slice(0, 50);
@@ -95,6 +109,7 @@ export const AdminTransactions = () => {
       case 'completed': return 'bg-green-100 text-green-800';
       case 'pending': return 'bg-yellow-100 text-yellow-800';
       case 'failed': return 'bg-red-100 text-red-800';
+      case 'rejected': return 'bg-red-100 text-red-800';
       default: return 'bg-gray-100 text-gray-800';
     }
   };
@@ -104,6 +119,7 @@ export const AdminTransactions = () => {
       case 'deposit': return 'bg-green-100 text-green-800';
       case 'withdrawal': return 'bg-red-100 text-red-800';
       case 'transfer': return 'bg-blue-100 text-blue-800';
+      case 'international_transfer': return 'bg-purple-100 text-purple-800';
       default: return 'bg-gray-100 text-gray-800';
     }
   };
@@ -122,60 +138,66 @@ export const AdminTransactions = () => {
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <div className="flex justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            <div className="flex items-center justify-center py-8">
+              <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Amount</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>User/Account</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Reference</TableHead>
-                    <TableHead>Date</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-3 font-medium">Date</th>
+                    <th className="text-left p-3 font-medium">User</th>
+                    <th className="text-left p-3 font-medium">Account</th>
+                    <th className="text-left p-3 font-medium">Type</th>
+                    <th className="text-left p-3 font-medium">Description</th>
+                    <th className="text-right p-3 font-medium">Amount</th>
+                    <th className="text-center p-3 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
                   {transactions.map((transaction) => (
-                    <TableRow key={transaction.id}>
-                      <TableCell>
-                        <Badge className={getTypeColor(transaction.transaction_type)}>
-                          {transaction.transaction_type}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        ${formatAmount(transaction.amount)}
-                      </TableCell>
-                      <TableCell className="max-w-xs truncate">
-                        {transaction.description || 'N/A'}
-                      </TableCell>
-                      <TableCell>
-                        <div>
-                          <div className="font-medium">{transaction.accounts?.profiles?.full_name || 'Unknown'}</div>
-                          <div className="text-sm text-muted-foreground font-mono">
-                            {transaction.accounts?.account_number || 'Unknown'}
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge className={getStatusColor(transaction.status)}>
-                          {transaction.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-mono text-sm">
-                        {transaction.reference_number || 'N/A'}
-                      </TableCell>
-                      <TableCell>
+                    <tr key={transaction.id} className="border-b hover:bg-gray-50">
+                      <td className="p-3 text-sm">
                         {new Date(transaction.created_at).toLocaleDateString()}
-                      </TableCell>
-                    </TableRow>
+                      </td>
+                      <td className="p-3">
+                        <div>
+                          <p className="font-medium text-sm">{transaction.user_name || 'Unknown'}</p>
+                          <p className="text-xs text-muted-foreground">{transaction.user_email}</p>
+                        </div>
+                      </td>
+                      <td className="p-3">
+                        <div>
+                          <p className="font-medium text-sm capitalize">{transaction.account_type}</p>
+                          <p className="text-xs text-muted-foreground">{transaction.account_number}</p>
+                        </div>
+                      </td>
+                      <td className="p-3">
+                        <Badge className={getTypeColor(transaction.type || transaction.transaction_type)}>
+                          {(transaction.type || transaction.transaction_type)?.replace('_', ' ').toUpperCase()}
+                        </Badge>
+                      </td>
+                      <td className="p-3 text-sm max-w-xs truncate">
+                        {transaction.description}
+                      </td>
+                      <td className="p-3 text-right font-semibold">
+                        ${transaction.amount?.toFixed(2)}
+                      </td>
+                      <td className="p-3 text-center">
+                        <Badge className={getStatusColor(transaction.status)}>
+                          {transaction.status?.toUpperCase()}
+                        </Badge>
+                      </td>
+                    </tr>
                   ))}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
+              {transactions.length === 0 && (
+                <div className="text-center py-8 text-muted-foreground">
+                  No transactions found
+                </div>
+              )}
             </div>
           )}
         </CardContent>

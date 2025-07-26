@@ -1,24 +1,24 @@
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { 
-  FileText, 
-  Download, 
-  Calendar as CalendarIcon, 
-  Filter,
-  Eye,
-  Search
-} from "lucide-react";
-import { format } from "date-fns";
-import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Calendar, Download, FileText, Filter, Eye, Vault } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { formatAmount } from "@/lib/utils";
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+
+declare module 'jspdf' {
+  interface jsPDF {
+    autoTable: (options: any) => jsPDF;
+  }
+}
 
 interface Account {
   id: string;
@@ -50,17 +50,19 @@ interface Transaction {
 }
 
 export const Statements = () => {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { toast } = useToast();
-  const [selectedDate, setSelectedDate] = useState<Date>();
-  const [accountFilter, setAccountFilter] = useState("all");
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [statements, setStatements] = useState<Statement[]>([]);
-  const [selectedStatement, setSelectedStatement] = useState<Statement | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [selectedStatement, setSelectedStatement] = useState<Statement | null>(null);
   const [viewDialogOpen, setViewDialogOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
+  const [filters, setFilters] = useState({
+    accountType: '',
+    year: new Date().getFullYear().toString(),
+    month: ''
+  });
 
   useEffect(() => {
     if (user) {
@@ -70,106 +72,261 @@ export const Statements = () => {
 
   const fetchAccountsAndStatements = async () => {
     try {
-      const { data: accountsData, error: accountsError } = await supabase
-        .from('accounts')
-        .select('*')
-        .eq('user_id', user?.id);
+      setLoading(true);
+      
+      const [accountsResult, statementsResult] = await Promise.all([
+        supabase.from('accounts').select('*').eq('user_id', user?.id),
+        supabase.from('account_statements').select('*').eq('user_id', user?.id).order('created_at', { ascending: false })
+      ]);
 
-      if (accountsError) throw accountsError;
-      setAccounts(accountsData || []);
+      if (accountsResult.error) throw accountsResult.error;
+      if (statementsResult.error) throw statementsResult.error;
 
-      if (accountsData && accountsData.length > 0) {
-        const accountIds = accountsData.map(acc => acc.id);
-        
-        const { data: statementsData, error: statementsError } = await supabase
-          .from('account_statements')
-          .select('*')
-          .in('account_id', accountIds)
-          .order('statement_period_start', { ascending: false });
-
-        if (statementsError) throw statementsError;
-        setStatements(statementsData || []);
-      }
+      setAccounts(accountsResult.data || []);
+      setStatements(statementsResult.data || []);
     } catch (error) {
-      console.error('Error fetching data:', error);
+      console.error('Error fetching accounts and statements:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load statements.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
   };
 
   const filteredStatements = statements.filter(statement => {
-    if (accountFilter !== "all") {
-      const account = accounts.find(acc => acc.id === statement.account_id);
-      if (!account || account.account_type.toLowerCase() !== accountFilter) {
-        return false;
-      }
-    }
+    const account = accounts.find(acc => acc.id === statement.account_id);
+    if (filters.accountType && account?.account_type !== filters.accountType) return false;
+    
+    const statementDate = new Date(statement.statement_period_start);
+    if (filters.year && statementDate.getFullYear().toString() !== filters.year) return false;
+    if (filters.month && (statementDate.getMonth() + 1).toString().padStart(2, '0') !== filters.month) return false;
+    
     return true;
   });
 
   const generateStatement = async (accountId: string) => {
-    setGenerating(true);
     try {
-      const currentDate = new Date();
-      const { data, error } = await supabase
-        .rpc('generate_monthly_statement', {
-          p_account_id: accountId,
-          p_year: currentDate.getFullYear(),
-          p_month: currentDate.getMonth() + 1
-        });
+      const { data, error } = await supabase.rpc('generate_monthly_statement', {
+        p_account_id: accountId,
+        p_year: new Date().getFullYear(),
+        p_month: new Date().getMonth() + 1
+      });
 
       if (error) throw error;
 
       toast({
         title: "Statement Generated",
-        description: "Statement has been generated successfully.",
+        description: "Your monthly statement has been generated successfully.",
       });
 
       fetchAccountsAndStatements();
     } catch (error) {
       console.error('Error generating statement:', error);
       toast({
-        title: "Generation Failed",
-        description: "Unable to generate statement. Please try again.",
+        title: "Error",
+        description: "Failed to generate statement.",
         variant: "destructive",
       });
-    } finally {
-      setGenerating(false);
     }
   };
 
-  const handleDownload = (statement: Statement) => {
-    const account = accounts.find(acc => acc.id === statement.account_id);
-    const startDate = new Date(statement.statement_period_start).toLocaleDateString();
-    const endDate = new Date(statement.statement_period_end).toLocaleDateString();
+  const generatePDF = async (statement: Statement, account: Account, transactions: Transaction[]) => {
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
     
-    let content = `STARBANK ACCOUNT STATEMENT\n`;
-    content += `Account: ${account?.account_type} - ${account?.account_number}\n`;
-    content += `Statement Period: ${startDate} - ${endDate}\n`;
-    content += `\n`;
-    content += `SUMMARY:\n`;
-    content += `Opening Balance: $${formatAmount(statement.opening_balance)}\n`;
-    content += `Total Deposits: $${formatAmount(statement.total_deposits)}\n`;
-    content += `Total Withdrawals: $${formatAmount(statement.total_withdrawals)}\n`;
-    content += `Closing Balance: $${formatAmount(statement.closing_balance)}\n`;
-    content += `Total Transactions: ${statement.transaction_count}\n`;
-    content += `\n`;
-    content += `Generated on: ${new Date().toLocaleDateString()}\n`;
-
-    const blob = new Blob([content], { type: 'text/plain' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `statement-${account?.account_number}-${startDate.replace(/\//g, '-')}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    window.URL.revokeObjectURL(url);
-    document.body.removeChild(a);
-
-    toast({
-      title: "Download Started",
-      description: "Your statement is being downloaded.",
+    // Header with bank logo and name
+    doc.setFillColor(25, 25, 112); // Dark blue background
+    doc.rect(0, 0, pageWidth, 35, 'F');
+    
+    // Bank name and logo area
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(24);
+    doc.setFont('helvetica', 'bold');
+    doc.text('StarBank', 20, 20);
+    
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Personal Banking Services', 20, 28);
+    
+    // Date generated
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(8);
+    doc.text(`Generated: ${new Date().toLocaleDateString()}`, pageWidth - 70, 25);
+    
+    // Customer information section
+    let yPos = 50;
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.text('ACCOUNT STATEMENT', 20, yPos);
+    
+    yPos += 15;
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    
+    // Customer details
+    if (profile) {
+      doc.text('Account Holder:', 20, yPos);
+      doc.setFont('helvetica', 'bold');
+      doc.text(profile.full_name || 'N/A', 70, yPos);
+      doc.setFont('helvetica', 'normal');
+      
+      yPos += 8;
+      doc.text('Email:', 20, yPos);
+      doc.text(profile.email || 'N/A', 70, yPos);
+      
+      if (profile.phone) {
+        yPos += 8;
+        doc.text('Phone:', 20, yPos);
+        doc.text(profile.phone, 70, yPos);
+      }
+      
+      // Address - use generic address field if available
+      if (profile.address) {
+        yPos += 8;
+        doc.text('Address:', 20, yPos);
+        const lines = doc.splitTextToSize(profile.address, 100);
+        doc.text(lines, 70, yPos);
+        yPos += lines.length * 4;
+      }
+    }
+    
+    // Account information
+    yPos += 10;
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text('ACCOUNT INFORMATION', 20, yPos);
+    
+    yPos += 10;
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    
+    const accountInfo = [
+      ['Account Type:', account.account_type.toUpperCase()],
+      ['Account Number:', account.account_number],
+      ['Statement Period:', `${new Date(statement.statement_period_start).toLocaleDateString()} - ${new Date(statement.statement_period_end).toLocaleDateString()}`],
+      ['Opening Balance:', `$${formatAmount(statement.opening_balance)}`],
+      ['Closing Balance:', `$${formatAmount(statement.closing_balance)}`],
+      ['Total Deposits:', `$${formatAmount(statement.total_deposits)}`],
+      ['Total Withdrawals:', `$${formatAmount(statement.total_withdrawals)}`],
+      ['Transaction Count:', statement.transaction_count.toString()]
+    ];
+    
+    accountInfo.forEach(([label, value]) => {
+      doc.text(label, 20, yPos);
+      doc.setFont('helvetica', 'bold');
+      doc.text(value, 80, yPos);
+      doc.setFont('helvetica', 'normal');
+      yPos += 6;
     });
+    
+    // Transaction history
+    yPos += 15;
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text('TRANSACTION HISTORY', 20, yPos);
+    
+    yPos += 10;
+    
+    if (transactions.length > 0) {
+      const tableData = transactions.map(transaction => [
+        new Date(transaction.created_at).toLocaleDateString(),
+        transaction.description || 'Transaction',
+        transaction.transaction_type.toUpperCase(),
+        transaction.transaction_type === 'deposit' ? `+$${formatAmount(transaction.amount)}` : `-$${formatAmount(transaction.amount)}`,
+        transaction.status.toUpperCase()
+      ]);
+      
+      doc.autoTable({
+        head: [['Date', 'Description', 'Type', 'Amount', 'Status']],
+        body: tableData,
+        startY: yPos,
+        headStyles: {
+          fillColor: [25, 25, 112],
+          textColor: [255, 255, 255],
+          fontSize: 9,
+          fontStyle: 'bold'
+        },
+        bodyStyles: {
+          fontSize: 8,
+          cellPadding: 3
+        },
+        alternateRowStyles: {
+          fillColor: [245, 245, 245]
+        },
+        columnStyles: {
+          0: { cellWidth: 25 },
+          1: { cellWidth: 60 },
+          2: { cellWidth: 20 },
+          3: { cellWidth: 25, halign: 'right' },
+          4: { cellWidth: 20, halign: 'center' }
+        },
+        margin: { left: 20, right: 20 }
+      });
+    } else {
+      doc.setFontSize(10);
+      doc.text('No transactions found for this period.', 20, yPos);
+    }
+    
+    // Footer
+    const footerY = pageHeight - 30;
+    doc.setDrawColor(25, 25, 112);
+    doc.line(20, footerY, pageWidth - 20, footerY);
+    
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    doc.text('StarBank - Secure. Reliable. Trusted.', 20, footerY + 8);
+    doc.text('Customer Service: 1-800-STARBANK (1-800-782-7226)', 20, footerY + 15);
+    doc.text('Available 24/7 | starbank.com', 20, footerY + 22);
+    
+    doc.text(`Page 1 of 1`, pageWidth - 40, footerY + 8);
+    
+    // Save the PDF
+    const fileName = `statement-${account.account_number}-${new Date(statement.statement_period_start).toISOString().slice(0,7).replace('-', '')}.pdf`;
+    doc.save(fileName);
+  };
+
+  const handleDownload = async (statement: Statement) => {
+    try {
+      const account = accounts.find(acc => acc.id === statement.account_id);
+      if (!account) {
+        toast({
+          title: "Error",
+          description: "Account information not found.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Fetch transactions for the statement period
+      const { data: transactions, error } = await supabase
+        .from('transactions')
+        .select('*')
+        .eq('account_id', statement.account_id)
+        .gte('created_at', statement.statement_period_start)
+        .lte('created_at', statement.statement_period_end)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      // Generate and download PDF
+      await generatePDF(statement, account, transactions || []);
+      
+      toast({
+        title: "PDF Downloaded",
+        description: "Your statement has been downloaded as a PDF.",
+      });
+    } catch (error) {
+      console.error('Error preparing statement download:', error);
+      toast({
+        title: "Error",
+        description: "Unable to prepare statement for download.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleView = async (statement: Statement) => {
@@ -197,7 +354,6 @@ export const Statements = () => {
     }
   };
 
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -220,16 +376,38 @@ export const Statements = () => {
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Account Type</label>
-              <Select value={accountFilter} onValueChange={setAccountFilter}>
+              <Label htmlFor="accountType">Account Type</Label>
+              <Select
+                value={filters.accountType}
+                onValueChange={(value) => setFilters(prev => ({ ...prev, accountType: value }))}
+              >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select account type" />
+                  <SelectValue placeholder="All account types" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Accounts</SelectItem>
-                  {Array.from(new Set(accounts.map(acc => acc.account_type.toLowerCase()))).map(type => (
-                    <SelectItem key={type} value={type}>
-                      {type.charAt(0).toUpperCase() + type.slice(1)}
+                  <SelectItem value="">All account types</SelectItem>
+                  <SelectItem value="checking">Checking</SelectItem>
+                  <SelectItem value="savings">Savings</SelectItem>
+                  <SelectItem value="premium checking">Premium Checking</SelectItem>
+                  <SelectItem value="premium savings">Premium Savings</SelectItem>
+                  <SelectItem value="high yield savings">High Yield Savings</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="year">Year</Label>
+              <Select
+                value={filters.year}
+                onValueChange={(value) => setFilters(prev => ({ ...prev, year: value }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 3 }, (_, i) => new Date().getFullYear() - i).map(year => (
+                    <SelectItem key={year} value={year.toString()}>
+                      {year}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -237,57 +415,73 @@ export const Statements = () => {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium">Date Range</label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start text-left font-normal"
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {selectedDate ? format(selectedDate, "PPP") : "Select date"}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={selectedDate}
-                    onSelect={setSelectedDate}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Actions</label>
-              <div className="flex gap-2">
-                <Button variant="outline" className="flex-1">
-                  <Search className="h-4 w-4 mr-2" />
-                  Search
-                </Button>
-                <Button 
-                  onClick={() => accountFilter !== "all" ? generateStatement(accounts.find(acc => acc.account_type.toLowerCase() === accountFilter)?.id || '') : null}
-                  disabled={accountFilter === "all" || generating}
-                  className="flex-1"
-                >
-                  {generating ? "Generating..." : "Generate"}
-                </Button>
-              </div>
+              <Label htmlFor="month">Month</Label>
+              <Select
+                value={filters.month}
+                onValueChange={(value) => setFilters(prev => ({ ...prev, month: value }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="All months" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">All months</SelectItem>
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map(month => (
+                    <SelectItem key={month} value={month.toString().padStart(2, '0')}>
+                      {new Date(2024, month - 1).toLocaleString('default', { month: 'long' })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Statements List */}
+      {/* Generate Statement Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Calendar className="h-5 w-5" />
+            Generate New Statement
+          </CardTitle>
+          <CardDescription>
+            Generate monthly statements for your accounts
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {accounts.map((account) => (
+              <div key={account.id} className="p-4 border rounded-lg">
+                <div className="flex items-center justify-between mb-2">
+                  <div>
+                    <p className="font-medium capitalize">{account.account_type}</p>
+                    <p className="text-sm text-muted-foreground">{account.account_number}</p>
+                  </div>
+                  <Badge variant="outline">${formatAmount(account.balance)}</Badge>
+                </div>
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="w-full"
+                  onClick={() => generateStatement(account.id)}
+                >
+                  Generate Statement
+                </Button>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Available Statements */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
-            Available Statements ({filteredStatements.length})
+            Available Statements
           </CardTitle>
           <CardDescription>
-            Your account statements are available for download
+            Download or view your account statements
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -296,10 +490,9 @@ export const Statements = () => {
               <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
             </div>
           ) : filteredStatements.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              <FileText className="h-8 w-8 mx-auto mb-2" />
-              <p>No statements available</p>
-              <p className="text-sm mt-2">Generate your first statement using the button above.</p>
+            <div className="text-center py-8">
+              <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <p className="text-muted-foreground">No statements found for the selected criteria</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -309,45 +502,34 @@ export const Statements = () => {
                 const endDate = new Date(statement.statement_period_end).toLocaleDateString();
                 
                 return (
-                  <div
-                    key={statement.id}
-                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
-                        <FileText className="h-6 w-6 text-primary" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <h3 className="font-medium">Statement: {startDate} - {endDate}</h3>
-                          <Badge variant="outline">{account?.account_type}</Badge>
-                          <Badge className="bg-green-100 text-green-800">Available</Badge>
-                        </div>
-                        <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                          <span>
-                            {statement.transaction_count} transactions
-                          </span>
-                          <span>•</span>
-                          <span>Ending balance: ${formatAmount(statement.closing_balance)}</span>
-                        </div>
+                  <div key={statement.id} className="flex items-center justify-between p-4 border rounded-lg">
+                    <div>
+                      <p className="font-medium">
+                        {account?.account_type?.toUpperCase()} - {account?.account_number}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {startDate} to {endDate}
+                      </p>
+                      <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                        <span>Transactions: {statement.transaction_count}</span>
+                        <span>Closing Balance: ${formatAmount(statement.closing_balance)}</span>
                       </div>
                     </div>
-                    
                     <div className="flex items-center gap-2">
-                      <Button
+                      <Button 
+                        size="sm" 
                         variant="outline"
-                        size="sm"
                         onClick={() => handleView(statement)}
                       >
-                        <Eye className="h-4 w-4 mr-2" />
+                        <Eye className="h-4 w-4 mr-1" />
                         View
                       </Button>
-                      <Button
+                      <Button 
                         size="sm"
                         onClick={() => handleDownload(statement)}
                       >
-                        <Download className="h-4 w-4 mr-2" />
-                        Download
+                        <Download className="h-4 w-4 mr-1" />
+                        Download PDF
                       </Button>
                     </div>
                   </div>
@@ -358,139 +540,99 @@ export const Statements = () => {
         </CardContent>
       </Card>
 
-      {/* Quick Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Statements</CardTitle>
-            <FileText className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{statements.length}</div>
-            <p className="text-xs text-muted-foreground">
-              Across all accounts
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Available Downloads</CardTitle>
-            <Download className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {statements.length}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Ready for download
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Processing</CardTitle>
-            <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              0
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Being generated
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Help Section */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Statement Information</CardTitle>
-          <CardDescription>
-            Important details about your account statements
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-              <h4 className="font-medium">Statement Schedule</h4>
-              <ul className="text-sm text-muted-foreground space-y-1">
-                <li>• Monthly statements are generated on the 1st of each month</li>
-                <li>• Statements are available for download within 3-5 business days</li>
-                <li>• Statements include all transactions from the previous month</li>
-                <li>• You can download statements for up to 7 years</li>
-              </ul>
-            </div>
-            <div className="space-y-2">
-              <h4 className="font-medium">Need Help?</h4>
-              <ul className="text-sm text-muted-foreground space-y-1">
-                <li>• Missing a statement? Contact our support team</li>
-                <li>• Need a custom date range? Use the generate feature</li>
-                <li>• Statements are available in PDF format</li>
-                <li>• All downloads are secure and encrypted</li>
-              </ul>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Statement View Dialog */}
+      {/* View Statement Dialog */}
       <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Statement Details</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <Vault className="h-5 w-5" />
+              Statement Details - {selectedStatement && accounts.find(acc => acc.id === selectedStatement.account_id)?.account_type.toUpperCase()} {selectedStatement && accounts.find(acc => acc.id === selectedStatement.account_id)?.account_number}
+            </DialogTitle>
+            <DialogDescription>
+              {selectedStatement && (
+                `${new Date(selectedStatement.statement_period_start).toLocaleDateString()} to ${new Date(selectedStatement.statement_period_end).toLocaleDateString()}`
+              )}
+            </DialogDescription>
           </DialogHeader>
+          
           {selectedStatement && (
             <div className="space-y-6">
-              <div className="bg-muted/50 p-4 rounded-lg">
-                <h3 className="font-semibold mb-3">Statement Summary</h3>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Period</p>
-                    <p className="font-medium">
-                      {new Date(selectedStatement.statement_period_start).toLocaleDateString()} - 
-                      {new Date(selectedStatement.statement_period_end).toLocaleDateString()}
-                    </p>
-                  </div>
+              {/* Statement Summary */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Statement Summary</CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div>
                     <p className="text-sm text-muted-foreground">Opening Balance</p>
-                    <p className="font-medium">${formatAmount(selectedStatement.opening_balance)}</p>
+                    <p className="text-lg font-semibold">${formatAmount(selectedStatement.opening_balance)}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Closing Balance</p>
-                    <p className="font-medium">${formatAmount(selectedStatement.closing_balance)}</p>
+                    <p className="text-lg font-semibold">${formatAmount(selectedStatement.closing_balance)}</p>
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">Transactions</p>
-                    <p className="font-medium">{selectedStatement.transaction_count}</p>
+                    <p className="text-sm text-muted-foreground">Total Deposits</p>
+                    <p className="text-lg font-semibold text-green-600">${formatAmount(selectedStatement.total_deposits)}</p>
                   </div>
-                </div>
-              </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Total Withdrawals</p>
+                    <p className="text-lg font-semibold text-red-600">${formatAmount(selectedStatement.total_withdrawals)}</p>
+                  </div>
+                </CardContent>
+              </Card>
 
-              <div>
-                <h3 className="font-semibold mb-3">Transaction History</h3>
-                <div className="space-y-2 max-h-60 overflow-y-auto">
-                  {transactions.map((transaction) => (
-                    <div key={transaction.id} className="flex justify-between items-center p-3 border rounded">
-                      <div>
-                        <p className="font-medium">{transaction.description}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {new Date(transaction.created_at).toLocaleDateString()} • {transaction.transaction_type}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className={`font-semibold ${transaction.transaction_type === 'deposit' ? 'text-green-600' : 'text-red-600'}`}>
-                          {transaction.transaction_type === 'deposit' ? '+' : '-'}${formatAmount(Math.abs(transaction.amount))}
-                        </p>
-                        <Badge variant={transaction.status === 'completed' ? 'default' : 'secondary'} className="text-xs">
-                          {transaction.status}
-                        </Badge>
-                      </div>
+              {/* Transactions */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Transactions ({selectedStatement.transaction_count})</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {transactions.length === 0 ? (
+                    <p className="text-center text-muted-foreground py-4">No transactions found for this period</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {transactions.map((transaction) => (
+                        <div key={transaction.id} className="flex items-center justify-between p-3 border rounded-lg">
+                          <div>
+                            <p className="font-medium">{transaction.description}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {new Date(transaction.created_at).toLocaleDateString()} • {transaction.transaction_type.toUpperCase()}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className={`font-semibold ${transaction.transaction_type === 'deposit' ? 'text-green-600' : 'text-red-600'}`}>
+                              {transaction.transaction_type === 'deposit' ? '+' : '-'}${formatAmount(transaction.amount)}
+                            </p>
+                            <p className="text-sm text-muted-foreground">{transaction.status}</p>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <div className="flex justify-end space-x-2">
+                <Button variant="outline" onClick={() => setViewDialogOpen(false)}>
+                  Close
+                </Button>
+                <Button 
+                  onClick={async () => {
+                    const account = accounts.find(acc => acc.id === selectedStatement.account_id);
+                    if (account && selectedStatement) {
+                      await generatePDF(selectedStatement, account, transactions);
+                      toast({
+                        title: "PDF Downloaded",
+                        description: "Your statement has been downloaded as a PDF.",
+                      });
+                    }
+                  }} 
+                  className="flex items-center gap-2"
+                >
+                  <Download className="h-4 w-4" />
+                  Download PDF
+                </Button>
               </div>
             </div>
           )}
