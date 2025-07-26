@@ -271,13 +271,20 @@ export const AdminUsersTab = () => {
     if (!selectedUserForAccount) return;
 
     try {
+      console.log('Creating account with type:', newAccountForm.account_type);
+      
       // Generate proper account number using the database function
       const { data: accountNumber, error: numberError } = await supabase
         .rpc('generate_account_number', { 
           account_type: newAccountForm.account_type 
         });
 
-      if (numberError) throw numberError;
+      if (numberError) {
+        console.error('Error generating account number:', numberError);
+        throw numberError;
+      }
+
+      console.log('Generated account number:', accountNumber);
 
       const { data: accountData, error } = await supabase
         .from('accounts')
@@ -289,7 +296,12 @@ export const AdminUsersTab = () => {
           status: 'active',
         });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error inserting account:', error);
+        throw error;
+      }
+
+      console.log('Account created successfully:', accountData);
 
       toast({
         title: "Success",
@@ -303,7 +315,7 @@ export const AdminUsersTab = () => {
       console.error('Error creating account:', error);
       toast({
         title: "Error",
-        description: "Failed to create account",
+        description: `Failed to create account: ${error.message || 'Unknown error'}`,
         variant: "destructive",
       });
     }

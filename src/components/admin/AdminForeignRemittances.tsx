@@ -281,8 +281,8 @@ export const AdminForeignRemittances = () => {
                 
                 <div>
                   <h4 className="font-semibold mb-2">Banking Details</h4>
-                  <p><strong>Bank:</strong> {remittance.bank_name}</p>
-                  <p><strong>Bank Address:</strong> {remittance.bank_address}</p>
+                  <p><strong>Recipient Bank Name:</strong> {remittance.bank_name}</p>
+                  <p><strong>Recipient Bank Address:</strong> {remittance.bank_address}</p>
                   <p><strong>SWIFT:</strong> {remittance.swift_code}</p>
                   {remittance.iban && <p><strong>IBAN:</strong> {remittance.iban}</p>}
                   {remittance.correspondent_bank && <p><strong>Correspondent Bank:</strong> {remittance.correspondent_bank}</p>}

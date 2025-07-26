@@ -60,10 +60,13 @@ export const InternationalTransfer = () => {
     bankAddress: "",
     recipientName: "",
     recipientAddress: "",
+    recipientAccountNumber: "",
     amount: "",
     purposeOfTransfer: "",
     priority: "normal"
   });
+  
+  const [validationErrors, setValidationErrors] = useState<{[key: string]: string}>({});
 
   useEffect(() => {
     if (user) {
@@ -120,39 +123,35 @@ export const InternationalTransfer = () => {
   };
 
   const validateForm = () => {
-    const required = ['fromAccount', 'swiftCode', 'bankName', 'bankAddress', 'recipientName', 'recipientAddress', 'amount', 'purposeOfTransfer'];
-    const missing = required.filter(field => !formData[field as keyof typeof formData]);
+    const errors: {[key: string]: string} = {};
+    const required = ['fromAccount', 'swiftCode', 'bankName', 'bankAddress', 'recipientName', 'recipientAddress', 'recipientAccountNumber', 'amount', 'purposeOfTransfer'];
     
-    if (missing.length > 0) {
-      toast({
-        title: "Validation Error",
-        description: `Please fill in all required fields: ${missing.join(', ')}`,
-        variant: "destructive",
-      });
-      return false;
-    }
+    // Check required fields
+    required.forEach(field => {
+      if (!formData[field as keyof typeof formData]) {
+        errors[field] = 'This field is required';
+      }
+    });
 
+    // Validate amount
     const amount = parseFloat(formData.amount);
-    if (isNaN(amount) || amount <= 0) {
-      toast({
-        title: "Invalid Amount",
-        description: "Please enter a valid amount greater than 0",
-        variant: "destructive",
-      });
-      return false;
+    if (formData.amount && (isNaN(amount) || amount <= 0)) {
+      errors.amount = 'Please enter a valid amount greater than 0';
     }
 
+    // Check sufficient balance
     const selectedAccount = accounts.find(acc => acc.id === formData.fromAccount);
     if (selectedAccount && amount > selectedAccount.balance) {
-      toast({
-        title: "Insufficient Funds",
-        description: "Your account balance is insufficient for this transfer",
-        variant: "destructive",
-      });
-      return false;
+      errors.amount = 'Your account balance is insufficient for this transfer';
     }
 
-    return true;
+    // Validate SWIFT code format
+    if (formData.swiftCode && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(formData.swiftCode.toUpperCase())) {
+      errors.swiftCode = 'Please enter a valid SWIFT/BIC code';
+    }
+
+    setValidationErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -186,6 +185,7 @@ export const InternationalTransfer = () => {
           bank_address: formData.bankAddress,
           recipient_name: formData.recipientName,
           recipient_address: formData.recipientAddress,
+          recipient_account_number: formData.recipientAccountNumber,
           amount: parseFloat(formData.amount),
           purpose_of_transfer: formData.purposeOfTransfer,
           priority: formData.priority,
@@ -237,10 +237,12 @@ export const InternationalTransfer = () => {
       bankAddress: "",
       recipientName: "",
       recipientAddress: "",
+      recipientAccountNumber: "",
       amount: "",
       purposeOfTransfer: "",
       priority: "normal"
     });
+    setValidationErrors({});
     setTransferStep('form');
     setTransferResult(null);
   };
@@ -326,9 +328,12 @@ export const InternationalTransfer = () => {
                       value={formData.swiftCode}
                       onChange={(e) => handleInputChange('swiftCode', e.target.value)}
                       placeholder="e.g., CHASUS33"
-                      className="uppercase"
+                      className={`uppercase ${validationErrors.swiftCode ? 'border-red-500' : ''}`}
                       maxLength={11}
                     />
+                    {validationErrors.swiftCode && (
+                      <p className="text-sm text-red-500">{validationErrors.swiftCode}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="iban">IBAN (if applicable)</Label>
@@ -343,32 +348,41 @@ export const InternationalTransfer = () => {
 
                 <div className="space-y-2">
                   <Label htmlFor="correspondentBank">Correspondent Bank (if required)</Label>
-                  <Input
+                  <Textarea
                     id="correspondentBank"
                     value={formData.correspondentBank}
                     onChange={(e) => handleInputChange('correspondentBank', e.target.value)}
                     placeholder="Correspondent bank name and SWIFT code"
+                    rows={3}
                   />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="bankName">Bank Name *</Label>
+                    <Label htmlFor="bankName">Recipient Bank Name *</Label>
                     <Input
                       id="bankName"
                       value={formData.bankName}
                       onChange={(e) => handleInputChange('bankName', e.target.value)}
                       placeholder="Recipient's bank name"
+                      className={validationErrors.bankName ? 'border-red-500' : ''}
                     />
+                    {validationErrors.bankName && (
+                      <p className="text-sm text-red-500">{validationErrors.bankName}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="bankAddress">Bank Address *</Label>
+                    <Label htmlFor="bankAddress">Recipient Bank Address *</Label>
                     <Input
                       id="bankAddress"
                       value={formData.bankAddress}
                       onChange={(e) => handleInputChange('bankAddress', e.target.value)}
                       placeholder="Bank's full address"
+                      className={validationErrors.bankAddress ? 'border-red-500' : ''}
                     />
+                    {validationErrors.bankAddress && (
+                      <p className="text-sm text-red-500">{validationErrors.bankAddress}</p>
+                    )}
                   </div>
                 </div>
 
@@ -381,7 +395,11 @@ export const InternationalTransfer = () => {
                       value={formData.recipientName}
                       onChange={(e) => handleInputChange('recipientName', e.target.value)}
                       placeholder="Full name as on bank account"
+                      className={validationErrors.recipientName ? 'border-red-500' : ''}
                     />
+                    {validationErrors.recipientName && (
+                      <p className="text-sm text-red-500">{validationErrors.recipientName}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="recipientAddress">Recipient Address *</Label>
@@ -390,8 +408,26 @@ export const InternationalTransfer = () => {
                       value={formData.recipientAddress}
                       onChange={(e) => handleInputChange('recipientAddress', e.target.value)}
                       placeholder="Recipient's full address"
+                      className={validationErrors.recipientAddress ? 'border-red-500' : ''}
                     />
+                    {validationErrors.recipientAddress && (
+                      <p className="text-sm text-red-500">{validationErrors.recipientAddress}</p>
+                    )}
                   </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="recipientAccountNumber">Recipient Bank Account Number *</Label>
+                  <Input
+                    id="recipientAccountNumber"
+                    value={formData.recipientAccountNumber}
+                    onChange={(e) => handleInputChange('recipientAccountNumber', e.target.value)}
+                    placeholder="Recipient's bank account number"
+                    className={validationErrors.recipientAccountNumber ? 'border-red-500' : ''}
+                  />
+                  {validationErrors.recipientAccountNumber && (
+                    <p className="text-sm text-red-500">{validationErrors.recipientAccountNumber}</p>
+                  )}
                 </div>
 
                 {/* Transfer Details */}
@@ -406,7 +442,11 @@ export const InternationalTransfer = () => {
                       value={formData.amount}
                       onChange={(e) => handleInputChange('amount', e.target.value)}
                       placeholder="0.00"
+                      className={validationErrors.amount ? 'border-red-500' : ''}
                     />
+                    {validationErrors.amount && (
+                      <p className="text-sm text-red-500">{validationErrors.amount}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="priority">Priority</Label>
@@ -434,7 +474,11 @@ export const InternationalTransfer = () => {
                     onChange={(e) => handleInputChange('purposeOfTransfer', e.target.value)}
                     placeholder="e.g., Family support, Business payment, Property purchase"
                     rows={3}
+                    className={validationErrors.purposeOfTransfer ? 'border-red-500' : ''}
                   />
+                  {validationErrors.purposeOfTransfer && (
+                    <p className="text-sm text-red-500">{validationErrors.purposeOfTransfer}</p>
+                  )}
                 </div>
 
                 <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
