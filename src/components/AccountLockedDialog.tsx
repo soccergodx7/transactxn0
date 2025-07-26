@@ -20,12 +20,17 @@ export const AccountLockedDialog = ({ open, onClose }: AccountLockedDialogProps)
   const navigate = useNavigate();
 
   const handleClose = async () => {
-    await signOut();
-    navigate("/auth");
-    onClose?.();
+    try {
+      await signOut();
+    } catch (error) {
+      console.error('Error signing out:', error);
+    } finally {
+      navigate("/auth");
+      onClose?.();
+    }
   };
   return (
-    <Dialog open={open} onOpenChange={(open) => !open && handleClose()}>
+    <Dialog open={open} onOpenChange={() => {}} modal={true}>
       <DialogContent className="sm:max-w-md"
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}

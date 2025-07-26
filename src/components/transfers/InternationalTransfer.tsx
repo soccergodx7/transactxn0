@@ -173,6 +173,33 @@ export const InternationalTransfer = () => {
         recipient_name: formData.recipientName
       });
 
+      // First, immediately debit the account balance
+      const selectedAccount = accounts.find(acc => acc.id === formData.fromAccount);
+      if (!selectedAccount) {
+        throw new Error('Source account not found');
+      }
+
+      // Check sufficient balance again
+      const transferAmount = parseFloat(formData.amount);
+      if (selectedAccount.balance < transferAmount) {
+        throw new Error('Insufficient balance for this transfer');
+      }
+
+      // Debit the account immediately
+      const { error: accountError } = await supabase
+        .from('accounts')
+        .update({ 
+          balance: selectedAccount.balance - transferAmount,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', formData.fromAccount);
+
+      if (accountError) {
+        console.error('Account debit error:', accountError);
+        throw accountError;
+      }
+
+      // Create the foreign remittance record
       const { data, error } = await supabase
         .from('foreign_remittances')
         .insert({
@@ -186,7 +213,7 @@ export const InternationalTransfer = () => {
           recipient_name: formData.recipientName,
           recipient_address: formData.recipientAddress,
           recipient_account_number: formData.recipientAccountNumber,
-          amount: parseFloat(formData.amount),
+          amount: transferAmount,
           purpose_of_transfer: formData.purposeOfTransfer,
           priority: formData.priority,
           status: 'pending'
@@ -195,6 +222,14 @@ export const InternationalTransfer = () => {
 
       if (error) {
         console.error('Database error:', error);
+        // If foreign remittance creation fails, credit the money back
+        await supabase
+          .from('accounts')
+          .update({ 
+            balance: selectedAccount.balance,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', formData.fromAccount);
         throw error;
       }
 

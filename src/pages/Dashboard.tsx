@@ -52,18 +52,18 @@ const Dashboard = () => {
   });
   useEffect(() => {
     // Check if account is locked first, before any redirects
-    if (user && profile?.account_locked) {
+    if (profile?.account_locked) {
       setShowAccountLockedDialog(true);
       return;
     }
     
-    // Redirect to auth if not logged in (but not if account is locked)
-    if (!user && !showAccountLockedDialog) {
+    // Only redirect to auth if not logged in and account is not locked
+    if (!user && !profile?.account_locked) {
       navigate("/auth");
     } else if (user?.id && profile && !profile.account_locked) {
       fetchDashboardData();
     }
-  }, [user, profile, navigate, showAccountLockedDialog]);
+  }, [user, profile, navigate]);
 
   const fetchDashboardData = async () => {
     try {
