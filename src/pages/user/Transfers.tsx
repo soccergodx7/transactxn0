@@ -45,14 +45,40 @@ export const Transfers = () => {
       if (userAccounts && userAccounts.length > 0) {
         const accountIds = userAccounts.map((acc: any) => acc.id);
         
-        const { data, error } = await (supabase as any)
+        // Fetch internal transfers
+        const { data: transfersData, error: transfersError } = await (supabase as any)
           .from('transfers')
           .select('*')
           .or(`from_account_id.in.(${accountIds.join(',')}),to_account_id.in.(${accountIds.join(',')})`)
           .order('created_at', { ascending: false });
 
-        if (error) throw error;
-        setTransfers(data || []);
+        if (transfersError) throw transfersError;
+
+        // Fetch international transfers (foreign remittances)
+        const { data: remittancesData, error: remittancesError } = await (supabase as any)
+          .from('foreign_remittances')
+          .select('*')
+          .eq('user_id', user?.id)
+          .order('created_at', { ascending: false });
+
+        if (remittancesError) throw remittancesError;
+
+        // Combine and format transfers
+        const allTransfers = [
+          ...(transfersData || []),
+          ...(remittancesData || []).map((remittance: any) => ({
+            id: remittance.id,
+            from_account_id: remittance.from_account_id,
+            to_account_id: null,
+            amount: remittance.amount,
+            description: `International Transfer to ${remittance.recipient_name}`,
+            status: remittance.status,
+            reference_number: remittance.reference_number,
+            created_at: remittance.created_at
+          }))
+        ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+        setTransfers(allTransfers);
       }
     } catch (error) {
       console.error('Error fetching transfers:', error);

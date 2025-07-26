@@ -71,12 +71,42 @@ const Dashboard = () => {
 
       const [accountsResult, transactionsResult, loanPaymentsResult] = await Promise.all([
         supabase.from('accounts').select('*').eq('user_id', user.id),
-        supabase
-          .from('transactions')
-          .select('*')
-          .in('account_id', (await supabase.from('accounts').select('id').eq('user_id', user.id)).data?.map(acc => acc.id) || [])
-          .order('created_at', { ascending: false })
-          .limit(5),
+        Promise.all([
+          // Regular transactions
+          supabase
+            .from('transactions')
+            .select('*')
+            .in('account_id', (await supabase.from('accounts').select('id').eq('user_id', user.id)).data?.map(acc => acc.id) || [])
+            .order('created_at', { ascending: false })
+            .limit(5),
+          // International transfers (foreign remittances) as transactions
+          supabase
+            .from('foreign_remittances')
+            .select('*')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(5)
+        ]).then(([transactionsResult, remittancesResult]) => {
+          const transactions = transactionsResult.data || [];
+          const remittances = (remittancesResult.data || []).map((remittance: any) => ({
+            id: remittance.id,
+            account_id: remittance.from_account_id,
+            transaction_type: 'withdrawal',
+            amount: remittance.amount,
+            description: `International Transfer to ${remittance.recipient_name}`,
+            reference_number: remittance.reference_number,
+            status: remittance.status,
+            created_at: remittance.created_at,
+            recipient_name: remittance.recipient_name
+          }));
+          
+          // Combine and sort by date, then take top 5
+          const allTransactions = [...transactions, ...remittances]
+            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+            .slice(0, 5);
+            
+          return { data: allTransactions, error: null };
+        }),
         supabase
           .from('loan_payments')
           .select(`

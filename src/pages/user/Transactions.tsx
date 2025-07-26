@@ -54,7 +54,8 @@ export const Transactions = () => {
       if (accounts && accounts.length > 0) {
         const accountIds = accounts.map((acc: any) => acc.id);
         
-        const { data, error } = await (supabase as any)
+        // Fetch regular transactions
+        const { data: transactionsData, error: transactionsError } = await (supabase as any)
           .from('transactions')
           .select(`
             *,
@@ -63,8 +64,41 @@ export const Transactions = () => {
           .in('account_id', accountIds)
           .order('created_at', { ascending: false });
 
-        if (error) throw error;
-        setTransactions(data || []);
+        if (transactionsError) throw transactionsError;
+
+        // Fetch international transfers (foreign remittances)
+        const { data: remittancesData, error: remittancesError } = await (supabase as any)
+          .from('foreign_remittances')
+          .select(`
+            *,
+            account:accounts!foreign_remittances_from_account_id_fkey(account_number, account_type)
+          `)
+          .eq('user_id', user?.id)
+          .order('created_at', { ascending: false });
+
+        if (remittancesError) throw remittancesError;
+
+        // Combine and format transactions
+        const regularTransactions = transactionsData || [];
+        const remittanceTransactions = (remittancesData || []).map((remittance: any) => ({
+          id: remittance.id,
+          account_id: remittance.from_account_id,
+          transaction_type: 'withdrawal',
+          amount: remittance.amount,
+          description: `International Transfer to ${remittance.recipient_name}`,
+          reference_number: remittance.reference_number,
+          status: remittance.status,
+          created_at: remittance.created_at,
+          recipient_name: remittance.recipient_name,
+          recipient_account: remittance.recipient_account_number,
+          account: remittance.account
+        }));
+
+        // Combine and sort by date
+        const allTransactions = [...regularTransactions, ...remittanceTransactions]
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+        setTransactions(allTransactions);
       }
     } catch (error) {
       console.error('Error fetching transactions:', error);

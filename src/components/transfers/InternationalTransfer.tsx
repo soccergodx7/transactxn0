@@ -200,6 +200,23 @@ export const InternationalTransfer = () => {
 
       console.log('Transfer created successfully:', data);
 
+      // Create a pending transaction record for visibility in transaction lists
+      if (data && data[0]) {
+        const remittance = data[0];
+        await supabase
+          .from('transactions')
+          .insert({
+            account_id: formData.fromAccount,
+            transaction_type: 'withdrawal',
+            amount: parseFloat(formData.amount),
+            description: `International Transfer to ${formData.recipientName} - Pending`,
+            reference_number: remittance.reference_number,
+            status: 'pending',
+            recipient_name: formData.recipientName,
+            recipient_account: formData.recipientAccountNumber
+          });
+      }
+
       const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
       
       setTransferResult({

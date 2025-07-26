@@ -31,7 +31,8 @@ export const AdminTransactions = () => {
   useEffect(() => {
     const fetchTransactions = async () => {
       try {
-        const { data } = await supabase
+        // Fetch regular transactions
+        const { data: transactionsData } = await supabase
           .from('transactions')
           .select(`
             *,
@@ -44,7 +45,41 @@ export const AdminTransactions = () => {
           .order('created_at', { ascending: false })
           .limit(50);
 
-        setTransactions(data || []);
+        // Fetch international transfers (foreign remittances)
+        const { data: remittancesData } = await supabase
+          .from('foreign_remittances')
+          .select(`
+            *,
+            accounts!foreign_remittances_from_account_id_fkey(
+              account_number,
+              user_id,
+              profiles(full_name)
+            )
+          `)
+          .order('created_at', { ascending: false })
+          .limit(50);
+
+        // Combine and format transactions
+        const regularTransactions = transactionsData || [];
+        const remittanceTransactions = (remittancesData || []).map((remittance: any) => ({
+          id: remittance.id,
+          account_id: remittance.from_account_id,
+          transaction_type: 'withdrawal',
+          amount: remittance.amount,
+          description: `International Transfer to ${remittance.recipient_name}`,
+          reference_number: remittance.reference_number,
+          status: remittance.status,
+          created_at: remittance.created_at,
+          recipient_name: remittance.recipient_name,
+          accounts: remittance.accounts
+        }));
+
+        // Combine and sort by date
+        const allTransactions = [...regularTransactions, ...remittanceTransactions]
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+          .slice(0, 50);
+
+        setTransactions(allTransactions);
       } catch (error) {
         console.error('Error fetching transactions:', error);
       } finally {
