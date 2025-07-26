@@ -63,16 +63,27 @@ export const WebsiteSettings = () => {
     const fileExt = file.name.split('.').pop();
     const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
     
+    console.log('Uploading file:', fileName, 'to bucket:', bucket);
+    
     const { data, error } = await supabase.storage
       .from(bucket)
-      .upload(fileName, file);
+      .upload(fileName, file, {
+        cacheControl: '3600',
+        upsert: false
+      });
 
-    if (error) throw error;
+    if (error) {
+      console.error('Storage upload error:', error);
+      throw new Error(`Upload failed: ${error.message}`);
+    }
+
+    console.log('Upload successful:', data);
 
     const { data: urlData } = supabase.storage
       .from(bucket)
       .getPublicUrl(fileName);
 
+    console.log('Public URL generated:', urlData.publicUrl);
     return urlData.publicUrl;
   };
 
@@ -117,9 +128,10 @@ export const WebsiteSettings = () => {
 
     } catch (error) {
       console.error('Error saving settings:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
       toast({
         title: 'Error',
-        description: 'Failed to update website settings. Please try again.',
+        description: `Failed to update website settings: ${errorMessage}`,
         variant: 'destructive',
       });
     } finally {
