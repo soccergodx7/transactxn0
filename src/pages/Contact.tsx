@@ -7,44 +7,35 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import bankBuildingImage from "@/assets/bank-building.jpg";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
-
 const Contact = () => {
-  const { settings } = useWebsiteSettings();
-  
-  const branches = [
-    {
-      name: "Downtown Main Branch",
-      address: settings?.bankAddress || "123 Main Street, Cityville, ST 12345",
-      phone: settings?.bankPhone || "(555) 123-4567",
-      hours: "Mon-Fri: 9AM-5PM, Sat: 9AM-2PM"
-    },
-    {
-      name: "Westside Branch",
-      address: "456 Oak Avenue, Cityville, ST 12345",
-      phone: "(555) 123-4568",
-      hours: "Mon-Fri: 9AM-5PM, Sat: 9AM-2PM"
-    },
-    {
-      name: "Eastgate Branch",
-      address: "789 Pine Boulevard, Cityville, ST 12345",
-      phone: "(555) 123-4569",
-      hours: "Mon-Fri: 9AM-5PM, Sat: 9AM-2PM"
-    }
-  ];
-
-  return (
-    <div className="min-h-screen bg-background">
+  const {
+    settings
+  } = useWebsiteSettings();
+  const branches = [{
+    name: "Downtown Main Branch",
+    address: settings?.bankAddress || "123 Main Street, Cityville, ST 12345",
+    phone: settings?.bankPhone || "(555) 123-4567",
+    hours: "Mon-Fri: 9AM-5PM, Sat: 9AM-2PM"
+  }, {
+    name: "Westside Branch",
+    address: "456 Oak Avenue, Cityville, ST 12345",
+    phone: "(555) 123-4568",
+    hours: "Mon-Fri: 9AM-5PM, Sat: 9AM-2PM"
+  }, {
+    name: "Eastgate Branch",
+    address: "789 Pine Boulevard, Cityville, ST 12345",
+    phone: "(555) 123-4569",
+    hours: "Mon-Fri: 9AM-5PM, Sat: 9AM-2PM"
+  }];
+  return <div className="min-h-screen bg-background">
       <Header />
       
       {/* Hero Section */}
-      <section 
-        className="relative min-h-[400px] flex items-center justify-center text-white"
-        style={{
-          backgroundImage: `linear-gradient(rgba(0, 53, 102, 0.8), rgba(0, 53, 102, 0.8)), url(${bankBuildingImage})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center'
-        }}
-      >
+      <section className="relative min-h-[400px] flex items-center justify-center text-white" style={{
+      backgroundImage: `linear-gradient(rgba(0, 53, 102, 0.8), rgba(0, 53, 102, 0.8)), url(${bankBuildingImage})`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center'
+    }}>
         <div className="container mx-auto px-4 text-center animate-fade-in">
           <h1 className="text-5xl font-bold mb-6">Contact Us</h1>
           <p className="text-xl max-w-3xl mx-auto text-primary-foreground/90">
@@ -94,11 +85,7 @@ const Contact = () => {
                 
                 <div className="space-y-2">
                   <Label htmlFor="message">Message</Label>
-                  <Textarea 
-                    id="message" 
-                    placeholder="Please describe your inquiry in detail..."
-                    className="min-h-[120px]"
-                  />
+                  <Textarea id="message" placeholder="Please describe your inquiry in detail..." className="min-h-[120px]" />
                 </div>
                 
                 <Button variant="banking" className="w-full">
@@ -121,19 +108,9 @@ const Contact = () => {
                     <p className="text-muted-foreground">Hours: 24/7 Support Available</p>
                   </div>
                   
-                  <div>
-                    <h3 className="font-semibold text-primary mb-2">Business Banking</h3>
-                    <p className="text-muted-foreground">Phone: (555) 123-4570</p>
-                    <p className="text-muted-foreground">Email: business@starbank.com</p>
-                    <p className="text-muted-foreground">Hours: Mon-Fri 8AM-6PM</p>
-                  </div>
                   
-                  <div>
-                    <h3 className="font-semibold text-primary mb-2">Investment Services</h3>
-                    <p className="text-muted-foreground">Phone: (555) 123-4571</p>
-                    <p className="text-muted-foreground">Email: investments@starbank.com</p>
-                    <p className="text-muted-foreground">Hours: Mon-Fri 9AM-5PM</p>
-                  </div>
+                  
+                  
                   
                   <div>
                     <h3 className="font-semibold text-primary mb-2">Emergency Hotline</h3>
@@ -158,8 +135,7 @@ const Contact = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {branches.map((branch, index) => (
-              <Card key={index} className="hover-lift">
+            {branches.map((branch, index) => <Card key={index} className="hover-lift">
                 <CardHeader>
                   <CardTitle className="text-primary">{branch.name}</CardTitle>
                 </CardHeader>
@@ -177,15 +153,12 @@ const Contact = () => {
                     <p className="text-sm">{branch.hours}</p>
                   </div>
                 </CardContent>
-              </Card>
-            ))}
+              </Card>)}
           </div>
         </div>
       </section>
 
       <Footer />
-    </div>
-  );
+    </div>;
 };
-
 export default Contact;
