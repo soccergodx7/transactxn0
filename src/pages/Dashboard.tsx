@@ -586,7 +586,7 @@ const Dashboard = () => {
 
         {/* Currency Exchange Ticker */}
         {activeSection === "overview" && (
-          <div className="w-full mr-2">
+          <div className="px-4 sm:px-6 lg:px-8 mb-6">
             <CurrencyTicker />
           </div>
         )}
