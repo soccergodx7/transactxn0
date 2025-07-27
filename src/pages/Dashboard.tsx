@@ -573,7 +573,7 @@ const Dashboard = () => {
             </div>
             
             <div className="flex items-center space-x-1 sm:space-x-2 flex-shrink-0">
-              <Badge variant="secondary" className="hidden sm:flex">
+              <Badge variant="success" className="hidden sm:flex">
                 <Shield className="w-3 h-3 mr-1" />
                 <span className="hidden md:inline">Verified Account</span>
                 <span className="md:hidden">Verified</span>
