@@ -306,7 +306,6 @@ export const AdminForeignRemittances = () => {
                   <Button 
                     onClick={() => {
                       handleApproval(remittance.id, 'approved');
-                      setDetailsOpen(false);
                     }} 
                     disabled={loading} 
                     className="flex-1"
@@ -318,7 +317,6 @@ export const AdminForeignRemittances = () => {
                     variant="destructive" 
                     onClick={() => {
                       handleApproval(remittance.id, 'rejected');
-                      setDetailsOpen(false);
                     }} 
                     disabled={loading} 
                     className="flex-1"

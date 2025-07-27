@@ -133,10 +133,10 @@ export const TransferReviewModal = ({
                   <p className="text-sm text-muted-foreground">Recipient</p>
                   <p className="font-medium">{reviewData.recipientName}</p>
                   {reviewData.recipientAccount && (
-                    <p className="text-sm text-muted-foreground">Account: {reviewData.recipientAccount}</p>
+                    <p className="text-sm text-muted-foreground">Account Number: {reviewData.recipientAccount}</p>
                   )}
                   {reviewData.recipientAddress && (
-                    <p className="text-sm text-muted-foreground">{reviewData.recipientAddress}</p>
+                    <p className="text-sm text-muted-foreground">Address: {reviewData.recipientAddress}</p>
                   )}
                 </div>
               )}
@@ -184,7 +184,7 @@ export const TransferReviewModal = ({
 
                   {reviewData.bankAddress && (
                     <div className="md:col-span-2">
-                      <p className="text-sm text-muted-foreground">Bank Address</p>
+                      <p className="text-sm text-muted-foreground">Recipient Bank Address</p>
                       <p className="font-medium">{reviewData.bankAddress}</p>
                     </div>
                   )}
@@ -206,13 +206,6 @@ export const TransferReviewModal = ({
             <h4 className="font-semibold">Transfer Details</h4>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {reviewData.description && (
-                <div>
-                  <p className="text-sm text-muted-foreground">Description</p>
-                  <p className="font-medium">{reviewData.description}</p>
-                </div>
-              )}
-
               {reviewData.priority && (
                 <div>
                   <p className="text-sm text-muted-foreground">Priority</p>
