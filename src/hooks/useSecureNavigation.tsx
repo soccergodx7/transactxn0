@@ -34,6 +34,9 @@ export const useSecureNavigation = ({
     const fromCategory = getRouteCategory(fromRoute);
     const toCategory = getRouteCategory(toRoute);
 
+    // Allow legitimate admin login transition from auth to dashboard
+    if (fromCategory === 'auth' && toCategory === 'secure-admin' && role === 'admin') return false;
+
     // Don't logout if not coming from a secure route
     if (!fromCategory.startsWith('secure')) return false;
 
@@ -56,10 +59,15 @@ export const useSecureNavigation = ({
     const currentPath = location.pathname;
     const previousPath = previousLocation.current;
 
+    // Add debug logging to track navigation
+    console.log(`[SecureNav] Navigation: ${previousPath} -> ${currentPath}, Role: ${userRole}`);
+
     // Check if we should trigger logout
     if (shouldTriggerLogout(previousPath, currentPath, userRole)) {
       if (!hasShownWarning.current) {
         hasShownWarning.current = true;
+        
+        console.log(`[SecureNav] Triggering logout due to navigation violation`);
         
         toast({
           title: "Session Terminated",

@@ -44,19 +44,19 @@ const AdminDashboard = () => {
     }
   };
 
-  // Auto-logout functionality
+  // Auto-logout functionality - only enable after profile is loaded
   useInactivityTimer({
-    timeout: 5 * 60 * 1000, // 5 minutes
+    timeout: 15 * 60 * 1000, // 15 minutes (increased from 5)
     onTimeout: handleLogout,
-    enabled: !!user
+    enabled: !!user && !!profile && !loading
   });
 
-  // Secure navigation monitoring
+  // Secure navigation monitoring - only enable after profile is loaded
   useSecureNavigation({
     isAuthenticated: !!user,
     userRole: profile?.role || 'admin',
     onLogout: handleLogout,
-    enabled: !!user
+    enabled: !!user && !!profile && !loading
   });
 
   useEffect(() => {
