@@ -2,9 +2,9 @@ const CurrencyTicker = () => {
   return (
     <div className="w-full">
       <iframe 
-        src="//www.exchangerates.org.uk/widget/ER-LRTICKER.php?w=600&s=1&mc=GBP&mbg=FFFFFF&bs=yes&bc=000044&f=verdana&fs=10px&fc=000044&lc=000044&lhc=FE9A00&vc=FE9A00&vcu=008000&vcd=FF0000&" 
+        src="//www.exchangerates.org.uk/widget/ER-LRTICKER.php?w=600&s=1&mc=GBP&mbg=FFFFFF&bs=yes&bc=000044&f=verdana&fs=14px&fc=000044&lc=000044&lhc=FE9A00&vc=FE9A00&vcu=008000&vcd=FF0000&" 
         width="100%" 
-        height={30} 
+        height={40}
         frameBorder={0} 
         scrolling="no" 
         marginWidth={0} 
