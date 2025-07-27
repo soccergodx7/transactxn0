@@ -1248,6 +1248,23 @@ export type Database = {
         }
         Returns: Json
       }
+      process_international_transfer: {
+        Args: {
+          p_from_account_id: string
+          p_swift_code: string
+          p_bank_name: string
+          p_bank_address: string
+          p_recipient_name: string
+          p_recipient_address: string
+          p_recipient_account_number: string
+          p_amount: number
+          p_purpose_of_transfer: string
+          p_priority?: string
+          p_iban?: string
+          p_correspondent_bank?: string
+        }
+        Returns: Json
+      }
       refresh_admin_stats: {
         Args: Record<PropertyKey, never>
         Returns: undefined

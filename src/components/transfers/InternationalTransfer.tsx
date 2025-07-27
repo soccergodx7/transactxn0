@@ -173,89 +173,40 @@ export const InternationalTransfer = () => {
         recipient_name: formData.recipientName
       });
 
-      // First, immediately debit the account balance
-      const selectedAccount = accounts.find(acc => acc.id === formData.fromAccount);
-      if (!selectedAccount) {
-        throw new Error('Source account not found');
-      }
-
-      // Check sufficient balance again
-      const transferAmount = parseFloat(formData.amount);
-      if (selectedAccount.balance < transferAmount) {
-        throw new Error('Insufficient balance for this transfer');
-      }
-
-      // Debit the account immediately
-      const { error: accountError } = await supabase
-        .from('accounts')
-        .update({ 
-          balance: selectedAccount.balance - transferAmount,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', formData.fromAccount);
-
-      if (accountError) {
-        console.error('Account debit error:', accountError);
-        throw accountError;
-      }
-
-      // Create the foreign remittance record
+      // Call the secure database function to process the transfer
       const { data, error } = await supabase
-        .from('foreign_remittances')
-        .insert({
-          user_id: user?.id,
-          from_account_id: formData.fromAccount,
-          swift_code: formData.swiftCode,
-          iban: formData.iban || null,
-          correspondent_bank: formData.correspondentBank || null,
-          bank_name: formData.bankName,
-          bank_address: formData.bankAddress,
-          recipient_name: formData.recipientName,
-          recipient_address: formData.recipientAddress,
-          recipient_account_number: formData.recipientAccountNumber,
-          amount: transferAmount,
-          purpose_of_transfer: formData.purposeOfTransfer,
-          priority: formData.priority,
-          status: 'pending'
-        })
-        .select();
+        .rpc('process_international_transfer', {
+          p_from_account_id: formData.fromAccount,
+          p_swift_code: formData.swiftCode,
+          p_bank_name: formData.bankName,
+          p_bank_address: formData.bankAddress,
+          p_recipient_name: formData.recipientName,
+          p_recipient_address: formData.recipientAddress,
+          p_recipient_account_number: formData.recipientAccountNumber,
+          p_amount: parseFloat(formData.amount),
+          p_purpose_of_transfer: formData.purposeOfTransfer,
+          p_priority: formData.priority,
+          p_iban: formData.iban || null,
+          p_correspondent_bank: formData.correspondentBank || null
+        });
 
       if (error) {
-        console.error('Database error:', error);
-        // If foreign remittance creation fails, credit the money back
-        await supabase
-          .from('accounts')
-          .update({ 
-            balance: selectedAccount.balance,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', formData.fromAccount);
-        throw error;
+        console.error('Transfer processing error:', error);
+        throw new Error(error.message || 'Failed to process transfer');
+      }
+
+      // Type guard for the response data
+      const responseData = data as any;
+      if (!responseData?.success) {
+        throw new Error(responseData?.error || 'Transfer failed');
       }
 
       console.log('Transfer created successfully:', data);
 
-      // Create a pending transaction record for visibility in transaction lists
-      if (data && data[0]) {
-        const remittance = data[0];
-        await supabase
-          .from('transactions')
-          .insert({
-            account_id: formData.fromAccount,
-            transaction_type: 'withdrawal',
-            amount: parseFloat(formData.amount),
-            description: `International Transfer to ${formData.recipientName} - Pending`,
-            reference_number: remittance.reference_number,
-            status: 'pending',
-            recipient_name: formData.recipientName,
-            recipient_account: formData.recipientAccountNumber
-          });
-      }
-
       const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
       
       setTransferResult({
-        referenceNumber: `SWIFT-${Date.now()}`,
+        referenceNumber: responseData.reference_number,
         amount: parseFloat(formData.amount),
         fromAccount: `${fromAccount?.account_type} - ${fromAccount?.account_number}`,
         recipientName: formData.recipientName,
@@ -265,12 +216,14 @@ export const InternationalTransfer = () => {
         priority: formData.priority
       });
 
+      // Refresh data to show updated balance and transfer history
+      fetchAccounts();
       fetchTransfers();
     } catch (error) {
       console.error('Error submitting international transfer:', error);
       toast({
         title: "Error",
-        description: "Failed to submit transfer request",
+        description: error instanceof Error ? error.message : "Failed to submit transfer request",
         variant: "destructive",
       });
       setTransferStep('form');
