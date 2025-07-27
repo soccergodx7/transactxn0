@@ -201,7 +201,7 @@ export const InternationalTransfer = () => {
         throw new Error(responseData?.error || 'Transfer failed');
       }
 
-      console.log('Transfer created successfully:', data);
+      console.log('Transfer created successfully - amount debited from account:', data);
 
       const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
       
@@ -216,9 +216,17 @@ export const InternationalTransfer = () => {
         priority: formData.priority
       });
 
+      // Show success message confirming debit
+      toast({
+        title: "Transfer Submitted Successfully",
+        description: `$${parseFloat(formData.amount).toFixed(2)} has been debited from your account and is pending approval.`,
+        variant: "default",
+      });
+
       // Refresh data to show updated balance and transfer history
-      fetchAccounts();
-      fetchTransfers();
+      console.log('Refreshing accounts and transfers data...');
+      await fetchAccounts();
+      await fetchTransfers();
     } catch (error) {
       console.error('Error submitting international transfer:', error);
       toast({

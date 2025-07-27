@@ -76,7 +76,12 @@ export const Transfers = () => {
             reference_number: remittance.reference_number,
             created_at: remittance.created_at
           }))
-        ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        ].sort((a, b) => {
+          // Sort pending transfers first, then by creation date (newest first)
+          if (a.status === 'pending' && b.status !== 'pending') return -1;
+          if (b.status === 'pending' && a.status !== 'pending') return 1;
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        });
 
         setTransfers(allTransfers);
       }
