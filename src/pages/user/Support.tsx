@@ -100,18 +100,22 @@ export const Support = () => {
           schema: 'public',
           table: 'support_ticket_messages'
         },
-        (payload) => {
+        async (payload) => {
           // Check if this message is for a ticket the user has selected
           if (selectedTicket && payload.new.ticket_id === selectedTicket.id) {
             fetchTicketMessages(selectedTicket.id);
           }
           
-          // Show notification for admin messages
+          // Show notification for admin messages to current user's tickets only
           if (payload.new.is_admin_message && payload.new.sender_id !== user.id) {
-            toast({
-              title: "New Support Message",
-              description: "You have received a new message from the support team.",
-            });
+            // Check if this message is for one of the current user's tickets
+            const userTicket = tickets.find(ticket => ticket.id === payload.new.ticket_id);
+            if (userTicket) {
+              toast({
+                title: "New Support Message",
+                description: `You have received a new response for your ticket: "${userTicket.subject}"`,
+              });
+            }
           }
         }
       )
@@ -440,8 +444,8 @@ export const Support = () => {
                             ))}
                           </div>
                           
-                          {/* Reply form - only show if ticket is not closed */}
-                          {ticket.status !== 'closed' && (
+                          {/* Reply form - only show if ticket is not closed or resolved */}
+                          {ticket.status !== 'closed' && ticket.status !== 'resolved' ? (
                             <div className="mt-4 p-4 bg-muted/30 rounded-lg">
                               <Label htmlFor="reply">Reply to Support Team</Label>
                               <div className="flex gap-2 mt-2">
@@ -461,6 +465,15 @@ export const Support = () => {
                                   <Send className="h-4 w-4" />
                                 </Button>
                               </div>
+                            </div>
+                          ) : (
+                            <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+                              <p className="text-sm text-red-700 font-medium">
+                                This ticket has been {ticket.status === 'resolved' ? 'resolved' : 'closed'} by our support team.
+                              </p>
+                              <p className="text-sm text-red-600 mt-1">
+                                To discuss a new issue, please create a new support ticket.
+                              </p>
                             </div>
                           )}
                         </div>
