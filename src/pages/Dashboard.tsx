@@ -250,7 +250,7 @@ const Dashboard = () => {
               <>
                 {/* Account Summary */}
                 <Card className="shadow-banking">
-                  <CardHeader>
+                  <CardHeader className="pt-1">
                     <CardTitle className="flex items-center gap-2">
                       <BarChart3 className="h-5 w-5" />
                       Account Summary
