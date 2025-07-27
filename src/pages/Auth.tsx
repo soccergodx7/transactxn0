@@ -11,6 +11,7 @@ import { Vault, Lock, CreditCard, AlertCircle, UserPlus, Ban } from "lucide-reac
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { useAuth } from "@/hooks/useAuth";
+import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
 import securityImage from "@/assets/security-lock.jpg";
 const Auth = () => {
   const {
@@ -18,6 +19,7 @@ const Auth = () => {
     signUp,
     user
   } = useAuth();
+  const { settings } = useWebsiteSettings();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   // Removed activeTab since we only have signin now
@@ -113,7 +115,7 @@ const Auth = () => {
               </div>
               <h1 className="text-4xl font-bold text-primary mb-4">Customer Portal</h1>
               <p className="text-xl text-muted-foreground">
-                Secure access to your StarBank account
+                Secure access to your {settings?.bankName || 'StarBank'} account
               </p>
               
             </div>
@@ -148,7 +150,7 @@ const Auth = () => {
                       Welcome Back
                     </CardTitle>
                     <CardDescription>
-                      Sign in to your StarBank account
+                      Sign in to your {settings?.bankName || 'StarBank'} account
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -236,8 +238,8 @@ const Auth = () => {
             <div className="bg-red-50 border border-red-200 rounded-lg p-4">
               <h4 className="font-semibold text-red-800 mb-2">Contact Support</h4>
               <div className="space-y-1 text-sm text-red-700">
-                <p>📞 Phone: 1-800-STARBANK</p>
-                <p>✉️ Email: support@starbank.com</p>
+                <p>📞 Phone: {settings?.bankPhone || '1-800-STARBANK'}</p>
+                <p>✉️ Email: {settings?.contactEmail || 'support@starbank.com'}</p>
                 <p>🕒 Available 24/7 for urgent matters</p>
               </div>
             </div>

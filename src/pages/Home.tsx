@@ -5,12 +5,15 @@ import { Vault, Lock, CreditCard } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { ScrollAnimation, StaggerChildren } from "@/components/ScrollAnimations";
+import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
 import heroImage from "@/assets/hero-banking.jpg";
 import creditCardImage from "@/assets/credit-card.jpg";
 import securityImage from "@/assets/security-lock.jpg";
 import bankBuildingImage from "@/assets/bank-building.jpg";
 
 const Home = () => {
+  const { settings } = useWebsiteSettings();
+  
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -31,7 +34,7 @@ const Home = () => {
               <span className="block text-gold mt-2">For Your Future</span>
             </h1>
             <p className="text-xl md:text-2xl mb-8 max-w-3xl mx-auto text-primary-foreground/90">
-              Experience the next generation of banking with StarBank. Your security is our priority, 
+              Experience the next generation of banking with {settings?.bankName || 'StarBank'}. Your security is our priority, 
               your success is our mission.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
@@ -52,12 +55,12 @@ const Home = () => {
         </ScrollAnimation>
       </section>
 
-      {/* About StarBank Section */}
+      {/* About Section */}
       <section className="py-20 bg-secondary/30">
         <div className="container mx-auto px-4">
           <ScrollAnimation direction="up">
             <div className="text-center mb-16">
-              <h2 className="text-4xl font-bold text-primary mb-4">Why Choose StarBank?</h2>
+              <h2 className="text-4xl font-bold text-primary mb-4">Why Choose {settings?.bankName || 'StarBank'}?</h2>
               <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
                 We combine cutting-edge technology with personalized service to deliver 
                 the banking experience you deserve.
@@ -109,7 +112,7 @@ const Home = () => {
               <CardContent>
                 <CardDescription className="text-center">
                   With decades of experience and a commitment to excellence, 
-                  StarBank has been the foundation of financial security for families nationwide.
+                  {settings?.bankName || 'StarBank'} has been the foundation of financial security for families nationwide.
                 </CardDescription>
               </CardContent>
             </Card>
@@ -163,7 +166,7 @@ const Home = () => {
           <div className="container mx-auto px-4 text-center text-white">
             <h2 className="text-4xl font-bold mb-4">Ready to Get Started?</h2>
             <p className="text-xl mb-8 max-w-2xl mx-auto text-primary-foreground/90">
-              Join thousands of satisfied customers who trust StarBank with their financial future.
+              Join thousands of satisfied customers who trust {settings?.bankName || 'StarBank'} with their financial future.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Button variant="gold" size="lg" asChild>
