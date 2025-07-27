@@ -75,7 +75,7 @@ export const AdminForeignRemittances = () => {
       });
     }
   };
-  const handleApproval = async (remittanceId: string, action: 'approved' | 'rejected') => {
+  const handleApproval = async (remittanceId: string, action: 'approved' | 'rejected', closeDialog = false, dialogSetter?: (open: boolean) => void) => {
     if (!adminNotes.trim() && action === 'rejected') {
       toast({
         title: "Error",
@@ -86,27 +86,39 @@ export const AdminForeignRemittances = () => {
     }
     setLoading(true);
     try {
-      const {
-        error
-      } = await supabase.from('foreign_remittances').update({
-        status: action,
-        approved_by: user?.id,
-        approved_at: new Date().toISOString(),
-        admin_notes: adminNotes.trim() || null
-      }).eq('id', remittanceId);
-      if (error) throw error;
-      toast({
-        title: `Transfer ${action}`,
-        description: `Foreign remittance has been ${action} successfully.`
+      // Use the proper database function that handles refunds correctly
+      const { data, error } = await supabase.rpc('approve_foreign_remittance', {
+        p_remittance_id: remittanceId,
+        p_action: action,
+        p_admin_notes: adminNotes.trim() || null
       });
-      setAdminNotes("");
-      setSelectedRemittance(null);
-      fetchRemittances();
-    } catch (error) {
+      
+      if (error) throw error;
+      
+      const result = data as { success: boolean; message?: string; error?: string };
+      
+      if (result.success) {
+        toast({
+          title: `Transfer ${action}`,
+          description: result.message || `Foreign remittance has been ${action} successfully.`
+        });
+        setAdminNotes("");
+        setSelectedRemittance(null);
+        
+        // Only close dialog if requested (from dialog buttons, not quick action buttons)
+        if (closeDialog && dialogSetter) {
+          dialogSetter(false);
+        }
+        
+        fetchRemittances();
+      } else {
+        throw new Error(result.error || 'Unknown error occurred');
+      }
+    } catch (error: any) {
       console.error(`Error ${action} remittance:`, error);
       toast({
         title: "Error",
-        description: `Failed to ${action} remittance.`,
+        description: `Failed to ${action} remittance: ${error.message}`,
         variant: "destructive"
       });
     } finally {
@@ -305,7 +317,7 @@ export const AdminForeignRemittances = () => {
                 <div className="flex gap-2">
                   <Button 
                     onClick={() => {
-                      handleApproval(remittance.id, 'approved');
+                      handleApproval(remittance.id, 'approved', true, setDetailsOpen);
                     }} 
                     disabled={loading} 
                     className="flex-1"
@@ -316,7 +328,7 @@ export const AdminForeignRemittances = () => {
                   <Button 
                     variant="destructive" 
                     onClick={() => {
-                      handleApproval(remittance.id, 'rejected');
+                      handleApproval(remittance.id, 'rejected', true, setDetailsOpen);
                     }} 
                     disabled={loading} 
                     className="flex-1"
