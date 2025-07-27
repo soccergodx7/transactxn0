@@ -27,6 +27,7 @@ import { PayBills } from "@/pages/user/PayBills";
 import { Loans } from "@/pages/user/Loans";
 import { Deposits } from "@/pages/user/Deposits";
 import { NotificationDropdown } from "@/components/NotificationDropdown";
+import CurrencyTicker from "@/components/CurrencyTicker";
 const Dashboard = () => {
   const {
     user,
@@ -582,6 +583,13 @@ const Dashboard = () => {
             </div>
           </div>
         </div>
+
+        {/* Currency Exchange Ticker */}
+        {activeSection === "overview" && (
+          <div className="px-2 sm:px-4 py-2">
+            <CurrencyTicker />
+          </div>
+        )}
 
         {/* Page Content */}
         <main className="flex-1 p-3 sm:p-4 lg:p-6">
