@@ -407,7 +407,7 @@ export const AdminUsersTab = () => {
                             }}
                           >
                             <Edit className="h-4 w-4 mr-1" />
-                            Edit
+                            User Profile Settings
                           </Button>
                           {user.role !== 'admin' && (
                             <Button

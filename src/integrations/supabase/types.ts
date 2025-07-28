@@ -1158,6 +1158,10 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_approve_loan_with_disbursement: {
+        Args: { p_application_id: string; p_admin_notes?: string }
+        Returns: Json
+      }
       admin_create_transaction: {
         Args: {
           p_account_id: string
@@ -1166,6 +1170,10 @@ export type Database = {
           p_description: string
           p_transaction_date?: string
         }
+        Returns: Json
+      }
+      admin_delete_loan: {
+        Args: { p_loan_id: string }
         Returns: Json
       }
       approve_foreign_remittance: {

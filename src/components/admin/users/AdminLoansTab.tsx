@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -6,10 +5,11 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatAmount } from "@/lib/utils";
-import { DollarSign, Check, X } from "lucide-react";
+import { DollarSign, Check, X, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -27,6 +27,13 @@ interface Loan {
     full_name: string;
     email: string;
   };
+}
+
+interface GroupedLoans {
+  user_id: string;
+  user_name: string;
+  user_email: string;
+  loans: Loan[];
 }
 
 interface LoanApplication {
@@ -48,6 +55,7 @@ interface LoanApplication {
 export const AdminLoansTab = () => {
   const { toast } = useToast();
   const [loans, setLoans] = useState<Loan[]>([]);
+  const [groupedLoans, setGroupedLoans] = useState<GroupedLoans[]>([]);
   const [loanApplications, setLoanApplications] = useState<LoanApplication[]>([]);
   const [loansLoading, setLoansLoading] = useState(false);
   const [selectedLoanApplication, setSelectedLoanApplication] = useState<LoanApplication | null>(null);
@@ -65,6 +73,7 @@ export const AdminLoansTab = () => {
             *,
             profiles!loans_user_id_fkey(full_name, email)
           `)
+          .eq('status', 'active')
           .order('created_at', { ascending: false }),
         supabase
           .from('loan_applications')
@@ -78,7 +87,24 @@ export const AdminLoansTab = () => {
       if (loansResult.error) throw loansResult.error;
       if (applicationsResult.error) throw applicationsResult.error;
 
+      // Group loans by user
+      const grouped = (loansResult.data || []).reduce((acc: GroupedLoans[], loan) => {
+        const existingUser = acc.find(group => group.user_id === loan.user_id);
+        if (existingUser) {
+          existingUser.loans.push(loan);
+        } else {
+          acc.push({
+            user_id: loan.user_id,
+            user_name: loan.profiles?.full_name || 'Unknown User',
+            user_email: loan.profiles?.email || '',
+            loans: [loan]
+          });
+        }
+        return acc;
+      }, []);
+
       setLoans(loansResult.data || []);
+      setGroupedLoans(grouped);
       setLoanApplications(applicationsResult.data || []);
     } catch (error) {
       console.error('Error fetching loans:', error);
@@ -98,21 +124,55 @@ export const AdminLoansTab = () => {
 
   const handleLoanApplicationDecision = async (applicationId: string, decision: 'approve' | 'deny', notes: string = '') => {
     try {
-      const { error } = await supabase
-        .from('loan_applications')
-        .update({
-          status: decision === 'approve' ? 'approved' : 'denied',
-          admin_notes: notes,
-          reviewed_at: new Date().toISOString()
-        })
-        .eq('id', applicationId);
+      if (decision === 'approve') {
+        // Use new approval function that handles disbursement
+        const { data, error } = await supabase.rpc('admin_approve_loan_with_disbursement', {
+          p_application_id: applicationId,
+          p_admin_notes: notes
+        });
 
-      if (error) throw error;
+        if (error) {
+          console.error('Error approving loan application:', error);
+          toast({
+            title: "Error",
+            description: error.message || 'Failed to approve loan application',
+            variant: "destructive",
+          });
+          return;
+        }
 
-      toast({
-        title: "Success",
-        description: `Loan application ${decision}d successfully`,
-      });
+        const result = data as { success: boolean; error?: string };
+        if (!result.success) {
+          toast({
+            title: "Error",
+            description: result.error || 'Failed to approve loan application',
+            variant: "destructive",
+          });
+          return;
+        }
+
+        toast({
+          title: "Success",
+          description: "Loan approved and amount disbursed successfully",
+        });
+      } else {
+        // Handle denial
+        const { error } = await supabase
+          .from('loan_applications')
+          .update({
+            status: 'denied',
+            admin_notes: notes,
+            reviewed_at: new Date().toISOString()
+          })
+          .eq('id', applicationId);
+
+        if (error) throw error;
+
+        toast({
+          title: "Success",
+          description: "Loan application denied successfully",
+        });
+      }
 
       fetchLoans();
       setSelectedLoanApplication(null);
@@ -122,6 +182,48 @@ export const AdminLoansTab = () => {
       toast({
         title: "Error",
         description: "Failed to update loan application",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDeleteLoan = async (loanId: string) => {
+    try {
+      const { data, error } = await supabase.rpc('admin_delete_loan', {
+        p_loan_id: loanId
+      });
+
+      if (error) {
+        console.error('Error deleting loan:', error);
+        toast({
+          title: "Error",
+          description: error.message || 'Failed to delete loan',
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const result = data as { success: boolean; error?: string };
+      if (!result.success) {
+        toast({
+          title: "Error",
+          description: result.error || 'Failed to delete loan',
+          variant: "destructive",
+        });
+        return;
+      }
+
+      toast({
+        title: "Success",
+        description: "Loan deleted successfully",
+      });
+      
+      fetchLoans();
+    } catch (error) {
+      console.error('Error in handleDeleteLoan:', error);
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred",
         variant: "destructive",
       });
     }
@@ -265,44 +367,87 @@ export const AdminLoansTab = () => {
                 </TabsContent>
                 
                 <TabsContent value="active">
-                  <div className="rounded-md border">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Borrower</TableHead>
-                          <TableHead>Loan Type</TableHead>
-                          <TableHead>Principal</TableHead>
-                          <TableHead>Remaining</TableHead>
-                          <TableHead>Interest Rate</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead>Created</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {loans.map((loan) => (
-                          <TableRow key={loan.id}>
-                            <TableCell>
-                              <div>
-                                <div className="font-medium">{loan.profiles?.full_name}</div>
-                                <div className="text-sm text-muted-foreground">{loan.profiles?.email}</div>
-                              </div>
-                            </TableCell>
-                            <TableCell className="capitalize">{loan.loan_type}</TableCell>
-                            <TableCell>${formatAmount(loan.principal_amount)}</TableCell>
-                            <TableCell>${formatAmount(loan.remaining_balance)}</TableCell>
-                            <TableCell>{loan.interest_rate}%</TableCell>
-                            <TableCell>
-                              <Badge className={getStatusColor(loan.status)}>
-                                {loan.status}
+                  <div className="space-y-6">
+                    {groupedLoans.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">No active loans found</div>
+                    ) : (
+                      groupedLoans.map((userGroup) => (
+                        <Card key={userGroup.user_id}>
+                          <CardHeader>
+                            <CardTitle className="text-lg">
+                              {userGroup.user_name}
+                              <span className="text-sm font-normal text-muted-foreground ml-2">
+                                ({userGroup.user_email})
+                              </span>
+                              <Badge variant="secondary" className="ml-2">
+                                {userGroup.loans.length} loan{userGroup.loans.length !== 1 ? 's' : ''}
                               </Badge>
-                            </TableCell>
-                            <TableCell>
-                              {new Date(loan.created_at).toLocaleDateString()}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="rounded-md border">
+                              <Table>
+                                <TableHeader>
+                                  <TableRow>
+                                    <TableHead>Loan Type</TableHead>
+                                    <TableHead>Principal</TableHead>
+                                    <TableHead>Remaining</TableHead>
+                                    <TableHead>Interest Rate</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead>Created</TableHead>
+                                    <TableHead>Actions</TableHead>
+                                  </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                  {userGroup.loans.map((loan) => (
+                                    <TableRow key={loan.id}>
+                                      <TableCell className="capitalize">{loan.loan_type}</TableCell>
+                                      <TableCell>${formatAmount(loan.principal_amount)}</TableCell>
+                                      <TableCell>${formatAmount(loan.remaining_balance)}</TableCell>
+                                      <TableCell>{loan.interest_rate}%</TableCell>
+                                      <TableCell>
+                                        <Badge className={getStatusColor(loan.status)}>
+                                          {loan.status}
+                                        </Badge>
+                                      </TableCell>
+                                      <TableCell>
+                                        {new Date(loan.created_at).toLocaleDateString()}
+                                      </TableCell>
+                                      <TableCell>
+                                        <AlertDialog>
+                                          <AlertDialogTrigger asChild>
+                                            <Button variant="destructive" size="sm">
+                                              <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                          </AlertDialogTrigger>
+                                          <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                              <AlertDialogTitle>Delete Loan</AlertDialogTitle>
+                                              <AlertDialogDescription>
+                                                Are you sure you want to delete this loan? This action will permanently delete the loan and all associated payment records. This action cannot be undone.
+                                              </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                              <AlertDialogAction
+                                                onClick={() => handleDeleteLoan(loan.id)}
+                                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                              >
+                                                Delete Loan
+                                              </AlertDialogAction>
+                                            </AlertDialogFooter>
+                                          </AlertDialogContent>
+                                        </AlertDialog>
+                                      </TableCell>
+                                    </TableRow>
+                                  ))}
+                                </TableBody>
+                              </Table>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))
+                    )}
                   </div>
                 </TabsContent>
               </Tabs>
