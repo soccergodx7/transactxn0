@@ -46,9 +46,16 @@ interface LoanApplication {
   employment_status?: string;
   monthly_income?: number;
   admin_notes?: string;
+  loan_purpose?: string;
+  loan_term_months?: number;
+  disbursement_account_id?: string;
   profiles?: {
     full_name: string;
     email: string;
+  };
+  accounts?: {
+    account_type: string;
+    account_number: string;
   };
 }
 
@@ -79,7 +86,8 @@ export const AdminLoansTab = () => {
           .from('loan_applications')
           .select(`
             *,
-            profiles!loan_applications_user_id_fkey(full_name, email)
+            profiles!loan_applications_user_id_fkey(full_name, email),
+            accounts!loan_applications_disbursement_account_id_fkey(account_type, account_number)
           `)
           .order('created_at', { ascending: false })
       ]);
@@ -320,42 +328,83 @@ export const AdminLoansTab = () => {
                                       Review
                                     </Button>
                                   </DialogTrigger>
-                                  <DialogContent>
-                                    <DialogHeader>
-                                      <DialogTitle>Review Loan Application</DialogTitle>
-                                      <DialogDescription>
-                                        Application for {selectedLoanApplication?.profiles?.full_name}
-                                      </DialogDescription>
-                                    </DialogHeader>
-                                    <div className="space-y-4">
-                                      <div>
-                                        <Label htmlFor="adminNotes">Admin Notes</Label>
-                                        <Textarea
-                                          id="adminNotes"
-                                          value={adminNotes}
-                                          onChange={(e) => setAdminNotes(e.target.value)}
-                                          placeholder="Add notes for approval/rejection..."
-                                        />
-                                      </div>
-                                      <div className="flex gap-2">
-                                        <Button
-                                          onClick={() => selectedLoanApplication && handleLoanApplicationDecision(selectedLoanApplication.id, 'approve', adminNotes)}
-                                          className="flex-1"
-                                        >
-                                          <Check className="h-4 w-4 mr-1" />
-                                          Approve
-                                        </Button>
-                                        <Button
-                                          variant="destructive"
-                                          onClick={() => selectedLoanApplication && handleLoanApplicationDecision(selectedLoanApplication.id, 'deny', adminNotes)}
-                                          className="flex-1"
-                                        >
-                                          <X className="h-4 w-4 mr-1" />
-                                          Deny
-                                        </Button>
-                                      </div>
-                                    </div>
-                                  </DialogContent>
+                                   <DialogContent className="max-w-2xl">
+                                     <DialogHeader>
+                                       <DialogTitle>Review Loan Application</DialogTitle>
+                                       <DialogDescription>
+                                         Application for {selectedLoanApplication?.profiles?.full_name}
+                                       </DialogDescription>
+                                     </DialogHeader>
+                                     <div className="space-y-6">
+                                       {selectedLoanApplication && (
+                                         <div className="grid grid-cols-2 gap-4">
+                                           <div className="space-y-2">
+                                             <Label className="text-sm font-medium text-muted-foreground">Requested Amount</Label>
+                                             <p className="text-lg font-semibold">${formatAmount(selectedLoanApplication.requested_amount)}</p>
+                                           </div>
+                                           <div className="space-y-2">
+                                             <Label className="text-sm font-medium text-muted-foreground">Loan Type</Label>
+                                             <p className="capitalize">{selectedLoanApplication.loan_type}</p>
+                                           </div>
+                                           <div className="space-y-2">
+                                             <Label className="text-sm font-medium text-muted-foreground">Loan Term</Label>
+                                             <p>{selectedLoanApplication.loan_term_months || 12} months</p>
+                                           </div>
+                                           <div className="space-y-2">
+                                             <Label className="text-sm font-medium text-muted-foreground">Employment Status</Label>
+                                             <p className="capitalize">{selectedLoanApplication.employment_status || 'Not specified'}</p>
+                                           </div>
+                                           <div className="space-y-2">
+                                             <Label className="text-sm font-medium text-muted-foreground">Monthly Income</Label>
+                                             <p>{selectedLoanApplication.monthly_income ? `$${formatAmount(selectedLoanApplication.monthly_income)}` : 'Not specified'}</p>
+                                           </div>
+                                           <div className="space-y-2">
+                                             <Label className="text-sm font-medium text-muted-foreground">Disbursement Account</Label>
+                                             <p>
+                                               {selectedLoanApplication.accounts ? 
+                                                 `${selectedLoanApplication.accounts.account_type.charAt(0).toUpperCase() + selectedLoanApplication.accounts.account_type.slice(1)} - ${selectedLoanApplication.accounts.account_number}` :
+                                                 'Not specified'
+                                               }
+                                             </p>
+                                           </div>
+                                         </div>
+                                       )}
+                                       
+                                       {selectedLoanApplication?.loan_purpose && (
+                                         <div className="space-y-2">
+                                           <Label className="text-sm font-medium text-muted-foreground">Loan Purpose</Label>
+                                           <p className="text-sm bg-muted p-3 rounded-md">{selectedLoanApplication.loan_purpose}</p>
+                                         </div>
+                                       )}
+
+                                       <div>
+                                         <Label htmlFor="adminNotes">Admin Notes</Label>
+                                         <Textarea
+                                           id="adminNotes"
+                                           value={adminNotes}
+                                           onChange={(e) => setAdminNotes(e.target.value)}
+                                           placeholder="Add notes for approval/rejection..."
+                                         />
+                                       </div>
+                                       <div className="flex gap-2">
+                                         <Button
+                                           onClick={() => selectedLoanApplication && handleLoanApplicationDecision(selectedLoanApplication.id, 'approve', adminNotes)}
+                                           className="flex-1"
+                                         >
+                                           <Check className="h-4 w-4 mr-1" />
+                                           Approve
+                                         </Button>
+                                         <Button
+                                           variant="destructive"
+                                           onClick={() => selectedLoanApplication && handleLoanApplicationDecision(selectedLoanApplication.id, 'deny', adminNotes)}
+                                           className="flex-1"
+                                         >
+                                           <X className="h-4 w-4 mr-1" />
+                                           Deny
+                                         </Button>
+                                       </div>
+                                     </div>
+                                   </DialogContent>
                                 </Dialog>
                               </div>
                             )}

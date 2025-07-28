@@ -497,6 +497,7 @@ export type Database = {
           employment_status: string | null
           id: string
           loan_purpose: string | null
+          loan_term_months: number | null
           loan_type: string
           monthly_income: number | null
           requested_amount: number
@@ -513,6 +514,7 @@ export type Database = {
           employment_status?: string | null
           id?: string
           loan_purpose?: string | null
+          loan_term_months?: number | null
           loan_type?: string
           monthly_income?: number | null
           requested_amount: number
@@ -529,6 +531,7 @@ export type Database = {
           employment_status?: string | null
           id?: string
           loan_purpose?: string | null
+          loan_term_months?: number | null
           loan_type?: string
           monthly_income?: number | null
           requested_amount?: number
@@ -810,6 +813,7 @@ export type Database = {
           email: string
           full_name: string
           id: string
+          loan_applications_allowed: boolean | null
           middle_name: string | null
           phone: string | null
           role: string | null
@@ -831,6 +835,7 @@ export type Database = {
           email: string
           full_name: string
           id: string
+          loan_applications_allowed?: boolean | null
           middle_name?: string | null
           phone?: string | null
           role?: string | null
@@ -852,6 +857,7 @@ export type Database = {
           email?: string
           full_name?: string
           id?: string
+          loan_applications_allowed?: boolean | null
           middle_name?: string | null
           phone?: string | null
           role?: string | null

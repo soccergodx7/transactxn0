@@ -8,7 +8,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { User, Contact, Users, Save, X } from "lucide-react";
+import { User, Contact, Users, Save, X, DollarSign, AlertCircle } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 
 interface UserData {
   id: string;
@@ -58,6 +59,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     phone_number: "",
     email: "",
   });
+  const [loanApplicationsAllowed, setLoanApplicationsAllowed] = useState(true);
 
   useEffect(() => {
     if (user && open) {
@@ -73,10 +75,29 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
         account_locked: user.account_locked || false,
       });
       
+      // Fetch loan applications allowed status
+      fetchUserProfile(user.id);
+      
       // Fetch next of kin data
       fetchNextOfKin(user.id);
     }
   }, [user, open]);
+
+  const fetchUserProfile = async (userId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('loan_applications_allowed')
+        .eq('id', userId)
+        .single();
+
+      if (error) throw error;
+      
+      setLoanApplicationsAllowed(data.loan_applications_allowed ?? true);
+    } catch (error) {
+      console.error('Error fetching user profile:', error);
+    }
+  };
 
   const fetchNextOfKin = async (userId: string) => {
     try {
@@ -143,6 +164,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
           date_of_birth: formData.date_of_birth || null,
           address: formData.address || null,
           account_locked: formData.account_locked,
+          loan_applications_allowed: loanApplicationsAllowed,
         })
         .eq('id', user.id);
 
@@ -212,16 +234,17 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <User className="h-5 w-5" />
-            Edit User - {user?.full_name}
+            User Profile Settings - {user?.full_name}
           </DialogTitle>
         </DialogHeader>
 
         <div className="flex-1 overflow-hidden">
           <Tabs defaultValue="personal" className="h-full flex flex-col">
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="personal">Personal Information</TabsTrigger>
               <TabsTrigger value="contact">Contact Information</TabsTrigger>
               <TabsTrigger value="nextofkin">Next of Kin</TabsTrigger>
+              <TabsTrigger value="loansettings">Loan Settings</TabsTrigger>
             </TabsList>
 
             <div className="flex-1 overflow-y-auto space-y-4 mt-4">
@@ -408,6 +431,51 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                         />
                       </div>
                     </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="loansettings" className="space-y-4 mt-0">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <DollarSign className="h-4 w-4" />
+                      Loan Settings
+                    </CardTitle>
+                    <CardDescription>
+                      Configure loan application eligibility for this user
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-0.5">
+                        <Label htmlFor="loan-applications-toggle">Allow Loan Applications</Label>
+                        <p className="text-sm text-muted-foreground">
+                          When enabled, this user can apply for loans. When disabled, they will see a message directing them to contact support.
+                        </p>
+                      </div>
+                      <Switch 
+                        id="loan-applications-toggle"
+                        checked={loanApplicationsAllowed}
+                        onCheckedChange={setLoanApplicationsAllowed}
+                      />
+                    </div>
+                    
+                    {!loanApplicationsAllowed && (
+                      <Card className="bg-muted/50 border-muted">
+                        <CardContent className="p-4">
+                          <div className="flex items-start gap-3">
+                            <AlertCircle className="h-5 w-5 text-amber-500 mt-0.5" />
+                            <div className="space-y-1">
+                              <p className="text-sm font-medium">Loan applications disabled</p>
+                              <p className="text-sm text-muted-foreground">
+                                This user will see: "You are not qualified for a loan at this time. Please contact loans@guybank.com for more details."
+                              </p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
                   </CardContent>
                 </Card>
               </TabsContent>

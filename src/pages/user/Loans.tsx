@@ -31,14 +31,32 @@ export const Loans = () => {
     loan_purpose: '',
     employment_status: 'employed',
     monthly_income: '',
-    disbursement_account_id: ''
+    disbursement_account_id: '',
+    loan_term_months: '12'
   });
+  const [profile, setProfile] = useState<any>(null);
 
   useEffect(() => {
     if (user) {
       fetchLoansData();
+      fetchProfile();
     }
   }, [user]);
+
+  const fetchProfile = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('loan_applications_allowed')
+        .eq('id', user?.id)
+        .single();
+      
+      if (error) throw error;
+      setProfile(data);
+    } catch (error) {
+      console.error('Error fetching profile:', error);
+    }
+  };
 
   const fetchLoansData = async () => {
     try {
@@ -97,7 +115,8 @@ export const Loans = () => {
           loan_purpose: applicationForm.loan_purpose,
           employment_status: applicationForm.employment_status,
           monthly_income: parseFloat(applicationForm.monthly_income),
-          disbursement_account_id: applicationForm.disbursement_account_id
+          disbursement_account_id: applicationForm.disbursement_account_id,
+          loan_term_months: parseInt(applicationForm.loan_term_months)
         }]);
 
       if (error) throw error;
@@ -114,7 +133,8 @@ export const Loans = () => {
         loan_purpose: '',
         employment_status: 'employed',
         monthly_income: '',
-        disbursement_account_id: ''
+        disbursement_account_id: '',
+        loan_term_months: '12'
       });
       fetchLoansData();
     } catch (error) {
@@ -206,13 +226,14 @@ export const Loans = () => {
           <h1 className="text-2xl font-bold text-foreground">My Loans</h1>
           <p className="text-muted-foreground">Manage your loans and applications</p>
         </div>
-        <Dialog open={showApplicationForm} onOpenChange={setShowApplicationForm}>
-          <DialogTrigger asChild>
-            <Button className="gap-2">
-              <Plus className="h-4 w-4" />
-              Apply for Loan
-            </Button>
-          </DialogTrigger>
+        {profile?.loan_applications_allowed !== false ? (
+          <Dialog open={showApplicationForm} onOpenChange={setShowApplicationForm}>
+            <DialogTrigger asChild>
+              <Button className="gap-2">
+                <Plus className="h-4 w-4" />
+                Apply for Loan
+              </Button>
+            </DialogTrigger>
           <DialogContent className="sm:max-w-[500px]">
             <DialogHeader>
               <DialogTitle>Apply for a Loan</DialogTitle>
@@ -305,6 +326,22 @@ export const Loans = () => {
                 </div>
               </div>
 
+              <div className="space-y-2">
+                <Label htmlFor="loan-term">Loan Term</Label>
+                <Select value={applicationForm.loan_term_months} onValueChange={(value) => setApplicationForm(prev => ({ ...prev, loan_term_months: value }))}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="12">12 months</SelectItem>
+                    <SelectItem value="24">24 months</SelectItem>
+                    <SelectItem value="36">36 months</SelectItem>
+                    <SelectItem value="48">48 months</SelectItem>
+                    <SelectItem value="60">60 months</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div className="flex justify-end space-x-2">
                 <Button type="button" variant="outline" onClick={() => setShowApplicationForm(false)}>
                   Cancel
@@ -314,6 +351,23 @@ export const Loans = () => {
             </form>
           </DialogContent>
         </Dialog>
+        ) : (
+          <Card className="p-6 bg-destructive/10 border-destructive/20">
+            <div className="flex items-center gap-3">
+              <AlertCircle className="h-5 w-5 text-destructive" />
+              <div>
+                <h3 className="font-semibold text-destructive">Loan Applications Not Available</h3>
+                <p className="text-sm text-destructive/80">
+                  You are not qualified for a loan at this time. Please contact{" "}
+                  <a href="mailto:loans@guybank.com" className="underline font-medium">
+                    loans@guybank.com
+                  </a>{" "}
+                  for more details.
+                </p>
+              </div>
+            </div>
+          </Card>
+        )}
       </div>
 
       <Tabs defaultValue="overview" className="space-y-6">
