@@ -493,6 +493,7 @@ export type Database = {
         Row: {
           admin_notes: string | null
           created_at: string
+          disbursement_account_id: string | null
           employment_status: string | null
           id: string
           loan_purpose: string | null
@@ -508,6 +509,7 @@ export type Database = {
         Insert: {
           admin_notes?: string | null
           created_at?: string
+          disbursement_account_id?: string | null
           employment_status?: string | null
           id?: string
           loan_purpose?: string | null
@@ -523,6 +525,7 @@ export type Database = {
         Update: {
           admin_notes?: string | null
           created_at?: string
+          disbursement_account_id?: string | null
           employment_status?: string | null
           id?: string
           loan_purpose?: string | null
@@ -536,6 +539,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "loan_applications_disbursement_account_id_fkey"
+            columns: ["disbursement_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "loan_applications_reviewed_by_fkey"
             columns: ["reviewed_by"]

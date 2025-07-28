@@ -21,6 +21,8 @@ export const Loans = () => {
   const [loans, setLoans] = useState<any[]>([]);
   const [loanApplications, setLoanApplications] = useState<any[]>([]);
   const [loanPayments, setLoanPayments] = useState<any[]>([]);
+  const [upcomingPayments, setUpcomingPayments] = useState<any[]>([]);
+  const [accounts, setAccounts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showApplicationForm, setShowApplicationForm] = useState(false);
   const [applicationForm, setApplicationForm] = useState({
@@ -28,7 +30,8 @@ export const Loans = () => {
     loan_type: 'personal',
     loan_purpose: '',
     employment_status: 'employed',
-    monthly_income: ''
+    monthly_income: '',
+    disbursement_account_id: ''
   });
 
   useEffect(() => {
@@ -39,23 +42,36 @@ export const Loans = () => {
 
   const fetchLoansData = async () => {
     try {
-      const [loansResult, applicationsResult, paymentsResult] = await Promise.all([
+      const [loansResult, applicationsResult, paymentsResult, upcomingResult, accountsResult] = await Promise.all([
         supabase.from('loans').select('*').eq('user_id', user?.id),
         supabase.from('loan_applications').select('*').eq('user_id', user?.id).order('created_at', { ascending: false }),
         supabase
           .from('loan_payments')
           .select('*, loans!inner(user_id)')
           .eq('loans.user_id', user?.id)
-          .order('payment_date', { ascending: false })
+          .eq('status', 'completed')
+          .order('payment_date', { ascending: false }),
+        supabase
+          .from('loan_payments')
+          .select('*, loans!inner(user_id)')
+          .eq('loans.user_id', user?.id)
+          .gte('due_date', new Date().toISOString().split('T')[0])
+          .lte('due_date', new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0])
+          .order('due_date', { ascending: true }),
+        supabase.from('accounts').select('*').eq('user_id', user?.id).eq('status', 'active')
       ]);
 
       if (loansResult.error) throw loansResult.error;
       if (applicationsResult.error) throw applicationsResult.error;
       if (paymentsResult.error) throw paymentsResult.error;
+      if (upcomingResult.error) throw upcomingResult.error;
+      if (accountsResult.error) throw accountsResult.error;
 
       setLoans(loansResult.data || []);
       setLoanApplications(applicationsResult.data || []);
       setLoanPayments(paymentsResult.data || []);
+      setUpcomingPayments(upcomingResult.data || []);
+      setAccounts(accountsResult.data || []);
     } catch (error) {
       console.error('Error fetching loans data:', error);
       toast({
@@ -80,7 +96,8 @@ export const Loans = () => {
           loan_type: applicationForm.loan_type,
           loan_purpose: applicationForm.loan_purpose,
           employment_status: applicationForm.employment_status,
-          monthly_income: parseFloat(applicationForm.monthly_income)
+          monthly_income: parseFloat(applicationForm.monthly_income),
+          disbursement_account_id: applicationForm.disbursement_account_id
         }]);
 
       if (error) throw error;
@@ -96,7 +113,8 @@ export const Loans = () => {
         loan_type: 'personal',
         loan_purpose: '',
         employment_status: 'employed',
-        monthly_income: ''
+        monthly_income: '',
+        disbursement_account_id: ''
       });
       fetchLoansData();
     } catch (error) {
@@ -128,6 +146,48 @@ export const Loans = () => {
         {config.label}
       </Badge>
     );
+  };
+
+  const getPaymentStatusBadge = (payment: any) => {
+    if (!payment.payment_date) {
+      return <Badge variant="secondary" className="gap-1"><Clock className="h-3 w-3" />Pending</Badge>;
+    }
+
+    const dueDate = new Date(payment.due_date);
+    const paymentDate = new Date(payment.payment_date);
+    const daysDifference = Math.floor((paymentDate.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
+
+    if (daysDifference <= 0) {
+      return <Badge variant="default" className="gap-1 bg-green-500"><CheckCircle className="h-3 w-3" />Paid On Date</Badge>;
+    } else if (daysDifference <= 30) {
+      return <Badge variant="default" className="gap-1"><CheckCircle className="h-3 w-3" />Paid</Badge>;
+    } else {
+      return <Badge variant="destructive" className="gap-1"><AlertCircle className="h-3 w-3" />Defaulted</Badge>;
+    }
+  };
+
+  const calculatePaymentScore = () => {
+    if (loanPayments.length === 0) return "No History";
+    
+    let onTimePayments = 0;
+    loanPayments.forEach(payment => {
+      if (payment.payment_date) {
+        const dueDate = new Date(payment.due_date);
+        const paymentDate = new Date(payment.payment_date);
+        const daysDifference = Math.floor((paymentDate.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
+        
+        if (daysDifference <= 0) {
+          onTimePayments++;
+        }
+      }
+    });
+
+    const onTimePercentage = (onTimePayments / loanPayments.length) * 100;
+    
+    if (onTimePercentage >= 95) return "Excellent";
+    if (onTimePercentage >= 80) return "Good";
+    if (onTimePercentage >= 60) return "Fair";
+    return "Poor";
   };
 
   if (loading) {
@@ -200,6 +260,22 @@ export const Loans = () => {
                 />
               </div>
 
+              <div className="space-y-2">
+                <Label htmlFor="disbursement-account">Disbursement Account</Label>
+                <Select value={applicationForm.disbursement_account_id} onValueChange={(value) => setApplicationForm(prev => ({ ...prev, disbursement_account_id: value }))}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select account to receive loan funds" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {accounts.map((account) => (
+                      <SelectItem key={account.id} value={account.id}>
+                        {account.account_type.charAt(0).toUpperCase() + account.account_type.slice(1)} - {account.account_number} (${formatAmount(account.balance)})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="employment">Employment Status</Label>
@@ -245,6 +321,7 @@ export const Loans = () => {
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="applications">Applications</TabsTrigger>
           <TabsTrigger value="payments">Payment History</TabsTrigger>
+          <TabsTrigger value="upcoming">Upcoming Payments</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
@@ -282,7 +359,14 @@ export const Loans = () => {
                 <TrendingUp className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-green-600">Good</div>
+                <div className={`text-2xl font-bold ${
+                  calculatePaymentScore() === 'Excellent' ? 'text-green-600' :
+                  calculatePaymentScore() === 'Good' ? 'text-blue-600' :
+                  calculatePaymentScore() === 'Fair' ? 'text-yellow-600' :
+                  calculatePaymentScore() === 'Poor' ? 'text-red-600' : 'text-gray-600'
+                }`}>
+                  {calculatePaymentScore()}
+                </div>
                 <p className="text-xs text-muted-foreground">
                   On-time payment history
                 </p>
@@ -421,15 +505,18 @@ export const Loans = () => {
                 <div className="space-y-4">
                   {loanPayments.map((payment) => (
                     <div key={payment.id} className="border rounded-lg p-4">
-                      <div className="flex justify-between items-start mb-2">
-                        <div>
-                          <h3 className="font-semibold">Payment #{payment.reference_number}</h3>
-                          <p className="text-sm text-muted-foreground">
-                            Payment Date: {new Date(payment.payment_date).toLocaleDateString()}
-                          </p>
-                        </div>
-                        {getStatusBadge(payment.status)}
-                      </div>
+                       <div className="flex justify-between items-start mb-2">
+                         <div>
+                           <h3 className="font-semibold">Payment #{payment.reference_number || payment.id.slice(0, 8)}</h3>
+                           <p className="text-sm text-muted-foreground">
+                             Payment Date: {new Date(payment.payment_date).toLocaleDateString()}
+                           </p>
+                           <p className="text-sm text-muted-foreground">
+                             Due Date: {new Date(payment.due_date).toLocaleDateString()}
+                           </p>
+                         </div>
+                         {getPaymentStatusBadge(payment)}
+                       </div>
                       
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
                         <div>
@@ -446,6 +533,61 @@ export const Loans = () => {
                         </div>
                         <div>
                           <p className="text-xs text-muted-foreground">Remaining Balance</p>
+                          <p className="font-semibold">${formatAmount(payment.remaining_balance || 0)}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="upcoming" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Upcoming Payments</CardTitle>
+              <CardDescription>Your scheduled loan payments for the next 12 months</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {upcomingPayments.length === 0 ? (
+                <div className="text-center py-8">
+                  <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <p className="text-muted-foreground">No upcoming payments found</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {upcomingPayments.map((payment) => (
+                    <div key={payment.id} className="border rounded-lg p-4">
+                      <div className="flex justify-between items-start mb-2">
+                        <div>
+                          <h3 className="font-semibold">Payment #{payment.reference_number || payment.id.slice(0, 8)}</h3>
+                          <p className="text-sm text-muted-foreground">
+                            Due Date: {new Date(payment.due_date).toLocaleDateString()}
+                          </p>
+                        </div>
+                        <Badge variant="secondary" className="gap-1">
+                          <Clock className="h-3 w-3" />
+                          Due
+                        </Badge>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Total Payment</p>
+                          <p className="font-semibold">${formatAmount(payment.payment_amount || 0)}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Principal</p>
+                          <p className="font-semibold">${formatAmount(payment.principal_amount || 0)}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Interest</p>
+                          <p className="font-semibold">${formatAmount(payment.interest_amount || 0)}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">After Payment Balance</p>
                           <p className="font-semibold">${formatAmount(payment.remaining_balance || 0)}</p>
                         </div>
                       </div>
