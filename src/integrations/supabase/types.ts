@@ -922,6 +922,36 @@ export type Database = {
         }
         Relationships: []
       }
+      security_code_attempts: {
+        Row: {
+          attempt_type: string
+          attempted_at: string
+          id: string
+          ip_address: string | null
+          success: boolean
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          attempt_type: string
+          attempted_at?: string
+          id?: string
+          ip_address?: string | null
+          success?: boolean
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          attempt_type?: string
+          attempted_at?: string
+          id?: string
+          ip_address?: string | null
+          success?: boolean
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       support_ticket_messages: {
         Row: {
           created_at: string
@@ -1120,6 +1150,11 @@ export type Database = {
           last_login: string | null
           login_attempts: number | null
           otp_secret: string | null
+          security_code_backup_codes: Json | null
+          security_code_created_at: string | null
+          security_code_enabled: boolean | null
+          security_code_hash: string | null
+          security_code_updated_at: string | null
           two_factor_enabled: boolean | null
           updated_at: string | null
           user_id: string | null
@@ -1131,6 +1166,11 @@ export type Database = {
           last_login?: string | null
           login_attempts?: number | null
           otp_secret?: string | null
+          security_code_backup_codes?: Json | null
+          security_code_created_at?: string | null
+          security_code_enabled?: boolean | null
+          security_code_hash?: string | null
+          security_code_updated_at?: string | null
           two_factor_enabled?: boolean | null
           updated_at?: string | null
           user_id?: string | null
@@ -1142,6 +1182,11 @@ export type Database = {
           last_login?: string | null
           login_attempts?: number | null
           otp_secret?: string | null
+          security_code_backup_codes?: Json | null
+          security_code_created_at?: string | null
+          security_code_enabled?: boolean | null
+          security_code_hash?: string | null
+          security_code_updated_at?: string | null
           two_factor_enabled?: boolean | null
           updated_at?: string | null
           user_id?: string | null
@@ -1264,6 +1309,10 @@ export type Database = {
         Args: { account_type: string }
         Returns: string
       }
+      generate_backup_codes: {
+        Args: { p_user_id: string }
+        Returns: Json
+      }
       generate_custom_statement: {
         Args: { p_account_id: string; p_start_date: string; p_end_date: string }
         Returns: string
@@ -1378,6 +1427,10 @@ export type Database = {
         Args: { user_id: string; user_email: string }
         Returns: undefined
       }
+      toggle_security_code: {
+        Args: { p_user_id: string; p_enabled: boolean }
+        Returns: Json
+      }
       update_email_template: {
         Args: {
           p_template_name: string
@@ -1386,6 +1439,10 @@ export type Database = {
           p_template_variables?: Json
           p_is_active?: boolean
         }
+        Returns: Json
+      }
+      update_security_code: {
+        Args: { p_user_id: string; p_old_code: string; p_new_code: string }
         Returns: Json
       }
       update_website_settings: {
@@ -1407,6 +1464,15 @@ export type Database = {
               p_favicon_url?: string
               p_email_alerts_enabled?: boolean
             }
+        Returns: Json
+      }
+      verify_security_code: {
+        Args: {
+          p_user_id: string
+          p_code: string
+          p_ip_address?: string
+          p_user_agent?: string
+        }
         Returns: Json
       }
     }
