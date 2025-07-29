@@ -8,6 +8,7 @@ interface WebsiteSettings {
   contactEmail: string;
   logoUrl: string | null;
   faviconUrl: string | null;
+  emailAlertsEnabled: boolean;
 }
 
 interface WebsiteSettingsContextType {
@@ -38,6 +39,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           contactEmail: settingsData.contact_email || 'info@starbank.com',
           logoUrl: settingsData.logo_url,
           faviconUrl: settingsData.favicon_url,
+          emailAlertsEnabled: settingsData.email_alerts_enabled ?? true,
         });
       } else {
         // Default settings if no data found
@@ -48,6 +50,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           contactEmail: 'info@starbank.com',
           logoUrl: null,
           faviconUrl: null,
+          emailAlertsEnabled: true,
         });
       }
     } catch (error) {
@@ -60,6 +63,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
         contactEmail: 'info@starbank.com',
         logoUrl: null,
         faviconUrl: null,
+        emailAlertsEnabled: true,
       });
     } finally {
       setIsLoading(false);
@@ -75,6 +79,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
         p_contact_email: newSettings.contactEmail,
         p_logo_url: newSettings.logoUrl,
         p_favicon_url: newSettings.faviconUrl,
+        p_email_alerts_enabled: newSettings.emailAlertsEnabled,
       });
 
       if (error) throw error;

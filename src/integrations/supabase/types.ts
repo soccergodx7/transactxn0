@@ -1109,6 +1109,7 @@ export type Database = {
           bank_phone: string
           contact_email: string
           created_at: string
+          email_alerts_enabled: boolean
           favicon_url: string | null
           id: string
           logo_url: string | null
@@ -1120,6 +1121,7 @@ export type Database = {
           bank_phone?: string
           contact_email?: string
           created_at?: string
+          email_alerts_enabled?: boolean
           favicon_url?: string | null
           id?: string
           logo_url?: string | null
@@ -1131,6 +1133,7 @@ export type Database = {
           bank_phone?: string
           contact_email?: string
           created_at?: string
+          email_alerts_enabled?: boolean
           favicon_url?: string | null
           id?: string
           logo_url?: string | null
@@ -1240,6 +1243,7 @@ export type Database = {
           contact_email: string
           logo_url: string
           favicon_url: string
+          email_alerts_enabled: boolean
         }[]
       }
       process_bill_payment: {
@@ -1298,14 +1302,24 @@ export type Database = {
         Returns: undefined
       }
       update_website_settings: {
-        Args: {
-          p_bank_name?: string
-          p_bank_address?: string
-          p_bank_phone?: string
-          p_contact_email?: string
-          p_logo_url?: string
-          p_favicon_url?: string
-        }
+        Args:
+          | {
+              p_bank_name?: string
+              p_bank_address?: string
+              p_bank_phone?: string
+              p_contact_email?: string
+              p_logo_url?: string
+              p_favicon_url?: string
+            }
+          | {
+              p_bank_name?: string
+              p_bank_address?: string
+              p_bank_phone?: string
+              p_contact_email?: string
+              p_logo_url?: string
+              p_favicon_url?: string
+              p_email_alerts_enabled?: boolean
+            }
         Returns: Json
       }
     }

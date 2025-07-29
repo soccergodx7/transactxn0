@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useWebsiteSettings } from '@/hooks/useWebsiteSettings';
 import { supabase } from '@/integrations/supabase/client';
@@ -18,6 +19,7 @@ export const WebsiteSettings = () => {
     bankAddress: '',
     bankPhone: '',
     contactEmail: '',
+    emailAlertsEnabled: true,
   });
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [faviconFile, setFaviconFile] = useState<File | null>(null);
@@ -35,13 +37,14 @@ export const WebsiteSettings = () => {
         bankAddress: settings.bankAddress,
         bankPhone: settings.bankPhone,
         contactEmail: settings.contactEmail,
+        emailAlertsEnabled: settings.emailAlertsEnabled,
       });
       setLogoPreview(settings.logoUrl);
       setFaviconPreview(settings.faviconUrl);
     }
   }, [settings]);
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: string | boolean) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
@@ -110,6 +113,7 @@ export const WebsiteSettings = () => {
         contactEmail: formData.contactEmail,
         logoUrl,
         faviconUrl,
+        emailAlertsEnabled: formData.emailAlertsEnabled,
       });
 
       // Update document title
@@ -300,6 +304,27 @@ export const WebsiteSettings = () => {
             <p className="text-sm text-muted-foreground">
               Recommended size: 32x32px or 16x16px. Supports PNG, JPG, or ICO formats.
             </p>
+          </div>
+
+          {/* Email Alerts Toggle */}
+          <div className="space-y-2">
+            <Label htmlFor="emailAlerts">Email Alerts</Label>
+            <div className="flex items-center space-x-3">
+              <Switch
+                id="emailAlerts"
+                checked={formData.emailAlertsEnabled}
+                onCheckedChange={(checked) => handleInputChange('emailAlertsEnabled', checked)}
+              />
+              <div className="space-y-1">
+                <p className="text-sm font-medium">
+                  {formData.emailAlertsEnabled ? 'Enabled' : 'Disabled'}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  When enabled, users will receive email notifications for account transactions 
+                  including credits, debits, transfers, loan disbursements, and deposit approvals.
+                </p>
+              </div>
+            </div>
           </div>
 
           {/* Save Button */}
