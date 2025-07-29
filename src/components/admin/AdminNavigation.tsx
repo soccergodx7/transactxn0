@@ -19,8 +19,7 @@ const navigationItems: NavigationItem[] = [
   { id: "reports", label: "Reports", icon: FileText },
   { id: "website", label: "Website Settings", icon: Globe },
   { id: "email-templates", label: "Email Templates", icon: Mail },
-  { id: "settings", label: "Settings", icon: Settings },
-  { id: "security", label: "Security Center", icon: Lock }
+  { id: "settings", label: "Settings", icon: Settings }
 ];
 
 export const AdminNavigation = ({ activeSection, onSectionChange }: AdminNavigationProps) => {

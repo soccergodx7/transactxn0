@@ -98,8 +98,6 @@ const AdminDashboard = () => {
         return <AdminDeposits />;
       case "reports":
         return <AdminReports />;
-      case "security":
-        return <AdminSecurityCenter />;
       case "website":
         return <WebsiteSettings />;
       case "email-templates":
