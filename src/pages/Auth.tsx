@@ -40,6 +40,7 @@ const Auth = () => {
   const [securityCode, setSecurityCode] = useState("");
   const [tempUserId, setTempUserId] = useState<string | null>(null);
   const [securityCodeAttempts, setSecurityCodeAttempts] = useState(0);
+  const [tempSession, setTempSession] = useState<any>(null);
   useEffect(() => {
     // Redirect if already logged in
     if (user) {
@@ -109,14 +110,17 @@ const Auth = () => {
         }
 
         if (securityData?.security_code_enabled) {
-          // Security code required - sign out temporarily and show security code form
-          await supabase.auth.signOut();
+          // Security code required - store session temporarily and show security code form
+          setTempSession(signInData.session);
           setTempUserId(signInData.user.id);
           setRequiresSecurityCode(true);
           setSecurityCodeAttempts(0);
+          
+          // Sign out but keep temp data for restoration
+          await supabase.auth.signOut();
         } else {
-          // No security code required - sign in directly using the auth hook
-          await signIn(formData.email, formData.password);
+          // No security code required - user is already signed in, navigation will happen automatically
+          // Do nothing as the auth state change will handle navigation
         }
       }
     } catch (error) {
@@ -142,16 +146,32 @@ const Auth = () => {
       const typedResult = result as { success: boolean; error?: string; type?: string };
       
       if (typedResult.success) {
-        // Security code verified - now complete the sign in
-        const { error } = await signIn(formData.email, formData.password);
-        if (error) {
-          setErrors([error.message]);
+        // Security code verified - restore the session
+        if (tempSession) {
+          const { error } = await supabase.auth.setSession(tempSession);
+          if (error) {
+            console.error('Error restoring session:', error);
+            setErrors(["Failed to complete sign in. Please try again."]);
+          } else {
+            // Reset security code state
+            setRequiresSecurityCode(false);
+            setSecurityCode("");
+            setTempUserId(null);
+            setSecurityCodeAttempts(0);
+            setTempSession(null);
+            // Navigation will happen automatically via useAuth's useEffect
+          }
         } else {
-          // Reset security code state
-          setRequiresSecurityCode(false);
-          setSecurityCode("");
-          setTempUserId(null);
-          setSecurityCodeAttempts(0);
+          // Fallback: sign in again if no session stored
+          const { error } = await signIn(formData.email, formData.password);
+          if (error) {
+            setErrors([error.message]);
+          } else {
+            setRequiresSecurityCode(false);
+            setSecurityCode("");
+            setTempUserId(null);
+            setSecurityCodeAttempts(0);
+          }
         }
       } else {
         setSecurityCodeAttempts(prev => prev + 1);
@@ -162,6 +182,7 @@ const Auth = () => {
           setRequiresSecurityCode(false);
           setTempUserId(null);
           setSecurityCodeAttempts(0);
+          setTempSession(null);
         } else {
           setErrors([typedResult.error || "Invalid security code. Please try again."]);
         }
@@ -179,6 +200,7 @@ const Auth = () => {
     setSecurityCode("");
     setTempUserId(null);
     setSecurityCodeAttempts(0);
+    setTempSession(null);
     setErrors([]);
   };
   const handleForgotPassword = () => {
