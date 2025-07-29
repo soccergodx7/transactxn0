@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Shield, Key, History, AlertTriangle, CheckCircle, Lock } from "lucide-react";
+import { Shield, Key, AlertTriangle, CheckCircle, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -18,13 +18,6 @@ interface SecuritySettings {
   account_locked: boolean;
 }
 
-interface LoginHistory {
-  timestamp: string;
-  ip_address: string;
-  device: string;
-  location: string;
-  status: string;
-}
 
 export const Security = () => {
   const { user } = useAuth();
@@ -41,22 +34,6 @@ export const Security = () => {
     newPassword: '',
     confirmPassword: ''
   });
-  const [loginHistory] = useState<LoginHistory[]>([
-    {
-      timestamp: new Date().toISOString(),
-      ip_address: '192.168.1.1',
-      device: 'Chrome on Windows',
-      location: 'New York, US',
-      status: 'success'
-    },
-    {
-      timestamp: new Date(Date.now() - 86400000).toISOString(),
-      ip_address: '192.168.1.1',
-      device: 'Mobile Safari',
-      location: 'New York, US',
-      status: 'success'
-    }
-  ]);
 
   useEffect(() => {
     if (user) {
@@ -172,14 +149,6 @@ export const Security = () => {
     }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'success': return 'bg-green-100 text-green-800';
-      case 'failed': return 'bg-red-100 text-red-800';
-      case 'suspicious': return 'bg-yellow-100 text-yellow-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -190,10 +159,9 @@ export const Security = () => {
       </div>
 
       <Tabs defaultValue="password" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="password">Password</TabsTrigger>
           <TabsTrigger value="two-factor">Two-Factor Auth</TabsTrigger>
-          <TabsTrigger value="activity">Login Activity</TabsTrigger>
         </TabsList>
 
         <TabsContent value="password" className="space-y-6">
@@ -350,83 +318,6 @@ export const Security = () => {
           </Card>
         </TabsContent>
 
-        <TabsContent value="activity" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <History className="h-5 w-5" />
-                Recent Login Activity
-              </CardTitle>
-              <CardDescription>
-                Monitor your account access and detect suspicious activity
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {loginHistory.map((login, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center justify-between p-4 border rounded-lg"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <p className="font-medium">{login.device}</p>
-                        <Badge className={getStatusColor(login.status)}>
-                          {login.status}
-                        </Badge>
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        {login.location} • {login.ip_address}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {new Date(login.timestamp).toLocaleString()}
-                      </p>
-                    </div>
-                    {index === 0 && (
-                      <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                        Current Session
-                      </Badge>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Security Alerts</CardTitle>
-              <CardDescription>
-                Configure when you want to be notified about account activity
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">New Device Login</p>
-                    <p className="text-sm text-muted-foreground">Get notified when someone signs in from a new device</p>
-                  </div>
-                  <Switch defaultChecked />
-                </div>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">Failed Login Attempts</p>
-                    <p className="text-sm text-muted-foreground">Alert me about multiple failed login attempts</p>
-                  </div>
-                  <Switch defaultChecked />
-                </div>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">Password Changes</p>
-                    <p className="text-sm text-muted-foreground">Notify me when my password is changed</p>
-                  </div>
-                  <Switch defaultChecked />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
       </Tabs>
     </div>
   );
