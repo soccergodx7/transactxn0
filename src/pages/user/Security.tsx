@@ -6,10 +6,12 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Shield, Key, AlertTriangle, CheckCircle, Lock } from "lucide-react";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { Shield, Key, AlertTriangle, CheckCircle, Lock, Download, Smartphone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { useSecurityCode } from "@/hooks/useSecurityCode";
 
 interface SecuritySettings {
   two_factor_enabled: boolean;
@@ -35,11 +37,46 @@ export const Security = () => {
     confirmPassword: ''
   });
 
+  // Security Code states
+  const { 
+    loading: securityCodeLoading,
+    fetchSecuritySettings: fetchSecCodeSettings,
+    toggleSecurityCode,
+    updateSecurityCode,
+    generateBackupCodes,
+    downloadBackupCodes
+  } = useSecurityCode();
+  
+  const [securityCodeSettings, setSecurityCodeSettings] = useState({
+    enabled: false,
+    lastUpdated: null as string | null
+  });
+  const [securityCodeForm, setSecurityCodeForm] = useState({
+    oldCode: '',
+    newCode: '',
+    confirmCode: ''
+  });
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [showBackupCodes, setShowBackupCodes] = useState(false);
+
   useEffect(() => {
     if (user) {
       fetchSecuritySettings();
+      loadSecurityCodeSettings();
     }
   }, [user]);
+
+  const loadSecurityCodeSettings = async () => {
+    if (!user?.id) return;
+    
+    const settings = await fetchSecCodeSettings(user.id);
+    if (settings) {
+      setSecurityCodeSettings({
+        enabled: settings.securityCodeEnabled,
+        lastUpdated: settings.lastUpdated
+      });
+    }
+  };
 
   const fetchSecuritySettings = async () => {
     try {
@@ -149,6 +186,67 @@ export const Security = () => {
     }
   };
 
+  // Security Code handlers
+  const handleSecurityCodeToggle = async (enabled: boolean) => {
+    if (!user?.id) return;
+
+    const result = await toggleSecurityCode(user.id, enabled);
+    if (result.success) {
+      setSecurityCodeSettings(prev => ({ ...prev, enabled }));
+      loadSecurityCodeSettings();
+    }
+  };
+
+  const handleUpdateSecurityCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.id) return;
+
+    if (securityCodeForm.newCode !== securityCodeForm.confirmCode) {
+      toast({
+        title: "Error",
+        description: "Security codes do not match.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (securityCodeForm.newCode.length !== 10) {
+      toast({
+        title: "Error",
+        description: "Security code must be exactly 10 characters.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const result = await updateSecurityCode(
+      user.id, 
+      securityCodeSettings.enabled ? securityCodeForm.oldCode : null, 
+      securityCodeForm.newCode
+    );
+
+    if (result.success) {
+      setSecurityCodeForm({ oldCode: '', newCode: '', confirmCode: '' });
+      loadSecurityCodeSettings();
+    }
+  };
+
+  const handleGenerateBackupCodes = async () => {
+    if (!user?.id) return;
+
+    const result = await generateBackupCodes(user.id);
+    if (result.success && result.codes) {
+      setBackupCodes(result.codes);
+      setShowBackupCodes(true);
+    }
+  };
+
+  const handleDownloadBackupCodes = () => {
+    downloadBackupCodes(backupCodes);
+    setShowBackupCodes(false);
+    setBackupCodes([]);
+  };
+
 
   return (
     <div className="space-y-6">
@@ -159,9 +257,10 @@ export const Security = () => {
       </div>
 
       <Tabs defaultValue="password" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="password">Password</TabsTrigger>
           <TabsTrigger value="two-factor">Two-Factor Auth</TabsTrigger>
+          <TabsTrigger value="security-code">Security Code</TabsTrigger>
         </TabsList>
 
         <TabsContent value="password" className="space-y-6">
@@ -316,6 +415,222 @@ export const Security = () => {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="security-code" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Smartphone className="h-5 w-5" />
+                Security Code Settings
+              </CardTitle>
+              <CardDescription>
+                Set up a 10-digit security code for additional account protection
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex items-center justify-between p-4 border rounded-lg">
+                <div className="space-y-1">
+                  <h3 className="font-medium">Security Code Authentication</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Require a 10-digit security code when logging in
+                  </p>
+                  {securityCodeSettings.lastUpdated && (
+                    <p className="text-xs text-muted-foreground">
+                      Last updated: {new Date(securityCodeSettings.lastUpdated).toLocaleDateString()}
+                    </p>
+                  )}
+                </div>
+                <Switch
+                  checked={securityCodeSettings.enabled}
+                  onCheckedChange={handleSecurityCodeToggle}
+                  disabled={securityCodeLoading}
+                />
+              </div>
+
+              {securityCodeSettings.enabled && (
+                <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                    <div className="text-sm text-green-800">
+                      <p className="font-medium">Security Code is Active</p>
+                      <p>You'll be prompted to enter your security code when logging in.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {!securityCodeSettings.enabled && (
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="h-5 w-5 text-blue-600 mt-0.5" />
+                    <div className="text-sm text-blue-800">
+                      <p className="font-medium">Security Code is Disabled</p>
+                      <p>Enable security code for an additional layer of protection during login.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Change Security Code */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Key className="h-5 w-5" />
+                {securityCodeSettings.enabled ? 'Change Security Code' : 'Set Security Code'}
+              </CardTitle>
+              <CardDescription>
+                {securityCodeSettings.enabled 
+                  ? 'Update your existing security code' 
+                  : 'Create a new 10-digit alphanumeric security code'
+                }
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleUpdateSecurityCode} className="space-y-4">
+                {securityCodeSettings.enabled && (
+                  <div className="space-y-2">
+                    <Label htmlFor="oldSecurityCode">Current Security Code</Label>
+                    <InputOTP
+                      maxLength={10}
+                      value={securityCodeForm.oldCode}
+                      onChange={(value) => setSecurityCodeForm({...securityCodeForm, oldCode: value})}
+                    >
+                      <InputOTPGroup>
+                        {Array.from({ length: 10 }).map((_, index) => (
+                          <InputOTPSlot key={index} index={index} />
+                        ))}
+                      </InputOTPGroup>
+                    </InputOTP>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Label htmlFor="newSecurityCode">New Security Code</Label>
+                  <InputOTP
+                    maxLength={10}
+                    value={securityCodeForm.newCode}
+                    onChange={(value) => setSecurityCodeForm({...securityCodeForm, newCode: value})}
+                  >
+                    <InputOTPGroup>
+                      {Array.from({ length: 10 }).map((_, index) => (
+                        <InputOTPSlot key={index} index={index} />
+                      ))}
+                    </InputOTPGroup>
+                  </InputOTP>
+                  <p className="text-sm text-muted-foreground">
+                    Enter a 10-digit alphanumeric code (letters and numbers).
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="confirmSecurityCode">Confirm Security Code</Label>
+                  <InputOTP
+                    maxLength={10}
+                    value={securityCodeForm.confirmCode}
+                    onChange={(value) => setSecurityCodeForm({...securityCodeForm, confirmCode: value})}
+                  >
+                    <InputOTPGroup>
+                      {Array.from({ length: 10 }).map((_, index) => (
+                        <InputOTPSlot key={index} index={index} />
+                      ))}
+                    </InputOTPGroup>
+                  </InputOTP>
+                </div>
+
+                <Button type="submit" disabled={securityCodeLoading} className="w-full">
+                  {securityCodeLoading ? (
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      Updating...
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <Lock className="h-4 w-4" />
+                      {securityCodeSettings.enabled ? 'Update Security Code' : 'Set Security Code'}
+                    </div>
+                  )}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          {/* Backup Codes */}
+          {securityCodeSettings.enabled && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Download className="h-5 w-5" />
+                  Backup Codes
+                </CardTitle>
+                <CardDescription>
+                  Generate backup codes that can be used if you forget your security code
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {!showBackupCodes ? (
+                  <div className="space-y-4">
+                    <p className="text-sm text-muted-foreground">
+                      Backup codes allow you to access your account if you forget your security code. 
+                      Each code can only be used once, so store them safely.
+                    </p>
+                    <Button 
+                      onClick={handleGenerateBackupCodes} 
+                      disabled={securityCodeLoading}
+                      variant="outline"
+                    >
+                      {securityCodeLoading ? (
+                        <div className="flex items-center gap-2">
+                          <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                          Generating...
+                        </div>
+                      ) : (
+                        'Generate Backup Codes'
+                      )}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                      <p className="text-sm text-yellow-800 font-medium mb-2">
+                        Save these backup codes immediately!
+                      </p>
+                      <p className="text-sm text-yellow-700">
+                        Each code can only be used once. Store them in a safe place.
+                      </p>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 gap-2 font-mono text-sm bg-gray-50 p-4 rounded-lg">
+                      {backupCodes.map((code, index) => (
+                        <div key={index} className="flex items-center gap-2">
+                          <span className="text-muted-foreground">{index + 1}.</span>
+                          <span className="font-bold">{code}</span>
+                        </div>
+                      ))}
+                    </div>
+                    
+                    <div className="flex gap-2">
+                      <Button onClick={handleDownloadBackupCodes} className="flex items-center gap-2">
+                        <Download className="h-4 w-4" />
+                        Download Codes
+                      </Button>
+                      <Button 
+                        onClick={() => {
+                          setShowBackupCodes(false);
+                          setBackupCodes([]);
+                        }} 
+                        variant="outline"
+                      >
+                        Done
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
 
       </Tabs>

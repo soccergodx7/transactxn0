@@ -7,11 +7,14 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Vault, Lock, CreditCard, AlertCircle, UserPlus, Ban } from "lucide-react";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { Vault, Lock, CreditCard, AlertCircle, UserPlus, Ban, Smartphone } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { useAuth } from "@/hooks/useAuth";
+import { useSecurityCode } from "@/hooks/useSecurityCode";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
+import { supabase } from "@/integrations/supabase/client";
 import securityImage from "@/assets/security-lock.jpg";
 const Auth = () => {
   const {
@@ -20,6 +23,7 @@ const Auth = () => {
     user
   } = useAuth();
   const { settings } = useWebsiteSettings();
+  const { verifySecurityCode } = useSecurityCode();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   // Removed activeTab since we only have signin now
@@ -30,6 +34,12 @@ const Auth = () => {
   const [errors, setErrors] = useState<string[]>([]);
   const [successMessage, setSuccessMessage] = useState("");
   const [showFrozenAccountDialog, setShowFrozenAccountDialog] = useState(false);
+  
+  // Security Code states
+  const [requiresSecurityCode, setRequiresSecurityCode] = useState(false);
+  const [securityCode, setSecurityCode] = useState("");
+  const [tempUserId, setTempUserId] = useState<string | null>(null);
+  const [securityCodeAttempts, setSecurityCodeAttempts] = useState(0);
   useEffect(() => {
     // Redirect if already logged in
     if (user) {
@@ -67,7 +77,12 @@ const Auth = () => {
     }
     setIsLoading(true);
     try {
-      const { error } = await signIn(formData.email, formData.password);
+      // First step: authenticate with email/password
+      const { data: signInData, error } = await supabase.auth.signInWithPassword({
+        email: formData.email,
+        password: formData.password,
+      });
+
       if (error) {
         if (error.message === 'ACCOUNT_FROZEN') {
           setShowFrozenAccountDialog(true);
@@ -78,6 +93,31 @@ const Auth = () => {
         } else {
           setErrors([error.message]);
         }
+        return;
+      }
+
+      if (signInData.user) {
+        // Check if security code is required
+        const { data: securityData, error: securityError } = await supabase
+          .from('user_security')
+          .select('security_code_enabled')
+          .eq('user_id', signInData.user.id)
+          .maybeSingle();
+
+        if (securityError) {
+          console.error('Error checking security code:', securityError);
+        }
+
+        if (securityData?.security_code_enabled) {
+          // Security code required - sign out temporarily and show security code form
+          await supabase.auth.signOut();
+          setTempUserId(signInData.user.id);
+          setRequiresSecurityCode(true);
+          setSecurityCodeAttempts(0);
+        } else {
+          // No security code required - sign in directly using the auth hook
+          await signIn(formData.email, formData.password);
+        }
       }
     } catch (error) {
       console.error('Auth error:', error);
@@ -85,6 +125,61 @@ const Auth = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSecurityCodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tempUserId || securityCode.length !== 10) {
+      setErrors(["Please enter a 10-digit security code."]);
+      return;
+    }
+
+    setIsLoading(true);
+    setErrors([]);
+
+    try {
+      const result = await verifySecurityCode(tempUserId, securityCode);
+      const typedResult = result as { success: boolean; error?: string; type?: string };
+      
+      if (typedResult.success) {
+        // Security code verified - now complete the sign in
+        const { error } = await signIn(formData.email, formData.password);
+        if (error) {
+          setErrors([error.message]);
+        } else {
+          // Reset security code state
+          setRequiresSecurityCode(false);
+          setSecurityCode("");
+          setTempUserId(null);
+          setSecurityCodeAttempts(0);
+        }
+      } else {
+        setSecurityCodeAttempts(prev => prev + 1);
+        setSecurityCode(""); // Clear the code
+        
+        if (securityCodeAttempts >= 4) {
+          setErrors(["Too many failed attempts. Please try signing in again."]);
+          setRequiresSecurityCode(false);
+          setTempUserId(null);
+          setSecurityCodeAttempts(0);
+        } else {
+          setErrors([typedResult.error || "Invalid security code. Please try again."]);
+        }
+      }
+    } catch (error) {
+      console.error('Security code verification error:', error);
+      setErrors(["An error occurred while verifying your security code."]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleBackToLogin = () => {
+    setRequiresSecurityCode(false);
+    setSecurityCode("");
+    setTempUserId(null);
+    setSecurityCodeAttempts(0);
+    setErrors([]);
   };
   const handleForgotPassword = () => {
     setSuccessMessage("Password reset functionality will be implemented with Supabase Auth");
@@ -172,7 +267,8 @@ const Auth = () => {
                         </AlertDescription>
                       </Alert>}
 
-                    <form onSubmit={handleSubmit} className="space-y-6">
+                    {!requiresSecurityCode ? (
+                      <form onSubmit={handleSubmit} className="space-y-6">
                       <div className="space-y-2">
                         <Label htmlFor="email">Email Address</Label>
                         <Input id="email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="Enter your email address" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20" autoComplete="email" />
@@ -200,6 +296,60 @@ const Auth = () => {
                           </div> : "Sign In Securely"}
                       </Button>
                     </form>
+                    ) : (
+                      <form onSubmit={handleSecurityCodeSubmit} className="space-y-6">
+                        <div className="text-center space-y-2">
+                          <Smartphone className="h-8 w-8 text-primary mx-auto" />
+                          <h3 className="text-lg font-medium">Enter Security Code</h3>
+                          <p className="text-sm text-muted-foreground">
+                            Please enter your 10-digit security code to complete sign in
+                          </p>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="securityCode">Security Code</Label>
+                          <div className="flex justify-center">
+                            <InputOTP
+                              maxLength={10}
+                              value={securityCode}
+                              onChange={(value) => setSecurityCode(value)}
+                            >
+                              <InputOTPGroup>
+                                {Array.from({ length: 10 }).map((_, index) => (
+                                  <InputOTPSlot key={index} index={index} />
+                                ))}
+                              </InputOTPGroup>
+                            </InputOTP>
+                          </div>
+                          <p className="text-xs text-muted-foreground text-center">
+                            You can also use a backup code if you have one
+                          </p>
+                        </div>
+
+                        <div className="space-y-3">
+                          <Button type="submit" variant="banking" className="w-full" disabled={isLoading || securityCode.length !== 10}>
+                            {isLoading ? (
+                              <div className="flex items-center space-x-2">
+                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                <span>Verifying...</span>
+                              </div>
+                            ) : (
+                              "Verify Security Code"
+                            )}
+                          </Button>
+                          
+                          <Button 
+                            type="button" 
+                            variant="outline" 
+                            className="w-full" 
+                            onClick={handleBackToLogin}
+                            disabled={isLoading}
+                          >
+                            Back to Login
+                          </Button>
+                        </div>
+                      </form>
+                    )}
                   </CardContent>
                 </Card>
                 
