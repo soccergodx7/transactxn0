@@ -69,79 +69,65 @@ const handler = async (req: Request): Promise<Response> => {
       });
     }
 
+    // Determine template type based on transaction
+    const isCredit = ['deposit'].includes(transaction_type);
+    const templateType = isCredit ? 'credit_alert' : 'debit_alert';
+
+    // Get email template from database
+    const { data: templateData, error: templateError } = await supabase
+      .rpc('get_active_template', { p_template_name: templateType });
+
+    if (templateError) {
+      console.error('Error fetching template:', templateError);
+    }
+
+    let template = templateData?.[0];
+    if (!template) {
+      console.log('No custom template found, using fallback');
+      // Fallback to default template logic if no custom template exists
+      template = {
+        subject_template: `${isCredit ? 'Credit' : 'Debit'} Alert - {bank_name}`,
+        html_template: getDefaultTemplate(isCredit)
+      };
+    }
+
     // Get bank settings for branding
     const bankName = settingsData?.[0]?.bank_name || 'StarBank';
+    const bankAddress = settingsData?.[0]?.bank_address || '123 Main Street, Cityville, ST 12345';
     const contactEmail = settingsData?.[0]?.contact_email || 'info@starbank.com';
 
-    // Format transaction type for display
-    const transactionTypeDisplay = transaction_type === 'deposit' ? 'Credit' : 
-                                 transaction_type === 'withdrawal' ? 'Debit' : 
-                                 transaction_type === 'transfer' ? 'Transfer' : 
-                                 transaction_type.charAt(0).toUpperCase() + transaction_type.slice(1);
+    // Process template variables
+    const templateVariables = {
+      user_name: userData.full_name,
+      user_email: userData.email,
+      bank_name: bankName,
+      bank_address: bankAddress,
+      contact_email: contactEmail,
+      transaction_type: transaction_type,
+      amount: amount.toFixed(2),
+      description: description,
+      reference_number: reference_number,
+      new_balance: new_balance.toFixed(2),
+      account_number: account_number,
+      transaction_date: new Date().toLocaleString()
+    };
 
-    // Create email content
-    const subject = `${bankName} - Transaction Alert: ${transactionTypeDisplay} of $${amount.toFixed(2)}`;
-    
-    const emailHtml = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-        <div style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
-          <h1 style="color: #333; margin: 0 0 10px 0;">${bankName}</h1>
-          <h2 style="color: #666; margin: 0; font-size: 18px;">Transaction Alert</h2>
-        </div>
-        
-        <div style="background-color: white; border: 1px solid #e9ecef; border-radius: 8px; padding: 20px;">
-          <p style="color: #333; margin: 0 0 15px 0;">Dear ${userData.full_name},</p>
-          
-          <p style="color: #333; margin: 0 0 20px 0;">
-            A transaction has been processed on your account ending in ***${account_number.slice(-4)}.
-          </p>
-          
-          <div style="background-color: #f8f9fa; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
-            <table style="width: 100%; border-collapse: collapse;">
-              <tr>
-                <td style="padding: 8px 0; font-weight: bold; color: #333;">Transaction Type:</td>
-                <td style="padding: 8px 0; color: #666;">${transactionTypeDisplay}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; font-weight: bold; color: #333;">Amount:</td>
-                <td style="padding: 8px 0; color: ${transaction_type === 'deposit' ? '#28a745' : '#dc3545'}; font-weight: bold;">
-                  ${transaction_type === 'deposit' ? '+' : '-'}$${amount.toFixed(2)}
-                </td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; font-weight: bold; color: #333;">Description:</td>
-                <td style="padding: 8px 0; color: #666;">${description}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; font-weight: bold; color: #333;">Reference:</td>
-                <td style="padding: 8px 0; color: #666;">${reference_number}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; font-weight: bold; color: #333;">New Balance:</td>
-                <td style="padding: 8px 0; color: #333; font-weight: bold;">$${new_balance.toFixed(2)}</td>
-              </tr>
-            </table>
-          </div>
-          
-          <p style="color: #666; font-size: 14px; margin: 20px 0 0 0;">
-            If you did not authorize this transaction, please contact us immediately at ${contactEmail}.
-          </p>
-          
-          <div style="border-top: 1px solid #e9ecef; margin-top: 20px; padding-top: 15px;">
-            <p style="color: #999; font-size: 12px; margin: 0;">
-              This is an automated message from ${bankName}. Please do not reply to this email.
-            </p>
-          </div>
-        </div>
-      </div>
-    `;
+    // Replace template variables
+    let processedSubject = template.subject_template;
+    let processedHtml = template.html_template;
+
+    Object.entries(templateVariables).forEach(([key, value]) => {
+      const regex = new RegExp(`{${key}}`, 'g');
+      processedSubject = processedSubject.replace(regex, value);
+      processedHtml = processedHtml.replace(regex, value);
+    });
 
     // Send email
     const emailResponse = await resend.emails.send({
       from: `${bankName} <onboarding@resend.dev>`,
       to: [userData.email],
-      subject: subject,
-      html: emailHtml,
+      subject: processedSubject,
+      html: processedHtml,
     });
 
     console.log("Transaction email sent successfully:", emailResponse);
@@ -166,5 +152,91 @@ const handler = async (req: Request): Promise<Response> => {
     });
   }
 };
+
+// Default template fallback function
+function getDefaultTemplate(isCredit: boolean): string {
+  const alertType = isCredit ? 'Credit' : 'Debit';
+  const alertIcon = isCredit ? '✓' : '⚠';
+  const transactionColor = isCredit ? '#10b981' : '#ef4444';
+  const transactionSign = isCredit ? '+' : '-';
+  
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>${alertType} Alert</title>
+      <style>
+        @media only screen and (max-width: 600px) {
+          .container { width: 100% !important; padding: 10px !important; }
+          .content { padding: 15px !important; }
+          .amount { font-size: 24px !important; }
+        }
+      </style>
+    </head>
+    <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f5f5f5;">
+      <div class="container" style="max-width: 600px; margin: 0 auto; background-color: #ffffff;">
+        <div style="background-color: ${transactionColor}; padding: 30px; text-align: center;">
+          <h1 style="color: white; margin: 0; font-size: 28px;">${alertIcon} ${alertType} Alert</h1>
+        </div>
+        <div class="content" style="padding: 30px;">
+          <p style="font-size: 16px; color: #333; margin-bottom: 20px;">Dear {user_name},</p>
+          <p style="font-size: 16px; color: #333; margin-bottom: 25px;">Your account has been ${isCredit ? 'credited' : 'debited'} with the following transaction:</p>
+          
+          <div style="background-color: ${isCredit ? '#f0fdf4' : '#fef2f2'}; border: 2px solid ${transactionColor}; border-radius: 8px; padding: 20px; margin-bottom: 25px;">
+            <div class="amount" style="font-size: 32px; font-weight: bold; color: ${transactionColor}; text-align: center; margin-bottom: 15px;">
+              ${transactionSign}${'{amount}'}
+            </div>
+            <table style="width: 100%; border-collapse: collapse;">
+              <tr>
+                <td style="padding: 8px 0; font-weight: bold; color: #374151;">Transaction Type:</td>
+                <td style="padding: 8px 0; color: #6b7280; text-align: right;">{transaction_type}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; font-weight: bold; color: #374151;">Description:</td>
+                <td style="padding: 8px 0; color: #6b7280; text-align: right;">{description}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; font-weight: bold; color: #374151;">Account Number:</td>
+                <td style="padding: 8px 0; color: #6b7280; text-align: right;">{account_number}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; font-weight: bold; color: #374151;">Reference:</td>
+                <td style="padding: 8px 0; color: #6b7280; text-align: right;">{reference_number}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; font-weight: bold; color: #374151;">New Balance:</td>
+                <td style="padding: 8px 0; color: #059669; font-weight: bold; text-align: right;">${'{new_balance}'}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; font-weight: bold; color: #374151;">Date & Time:</td>
+                <td style="padding: 8px 0; color: #6b7280; text-align: right;">{transaction_date}</td>
+              </tr>
+            </table>
+          </div>
+          
+          ${!isCredit ? `
+            <div style="background-color: #fefbf3; border: 1px solid #f59e0b; border-radius: 6px; padding: 15px; margin-bottom: 20px;">
+              <p style="font-size: 14px; color: #92400e; margin: 0;">
+                <strong>Security Notice:</strong> If you did not authorize this transaction, please contact us immediately at {contact_email} or call our 24/7 helpline.
+              </p>
+            </div>
+          ` : ''}
+          
+          <p style="font-size: 14px; color: #6b7280; margin-bottom: 20px;">
+            If you have any questions about this transaction, please contact us at {contact_email} or visit your nearest branch.
+          </p>
+          
+          <div style="border-top: 1px solid #e5e7eb; padding-top: 20px; text-align: center;">
+            <p style="font-size: 16px; font-weight: bold; color: #374151; margin-bottom: 5px;">{bank_name}</p>
+            <p style="font-size: 14px; color: #6b7280; margin: 0;">{bank_address}</p>
+          </div>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+}
 
 serve(handler);

@@ -368,6 +368,60 @@ export type Database = {
           },
         ]
       }
+      email_templates: {
+        Row: {
+          created_at: string | null
+          created_by: string | null
+          html_template: string
+          id: string
+          is_active: boolean | null
+          subject_template: string
+          template_name: string
+          template_variables: Json | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          created_by?: string | null
+          html_template: string
+          id?: string
+          is_active?: boolean | null
+          subject_template: string
+          template_name: string
+          template_variables?: Json | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string | null
+          html_template?: string
+          id?: string
+          is_active?: boolean | null
+          subject_template?: string
+          template_name?: string
+          template_variables?: Json | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_templates_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       foreign_remittances: {
         Row: {
           admin_notes: string | null
@@ -1222,6 +1276,16 @@ export type Database = {
         Args: { p_account_id: string; p_year: number; p_month: number }
         Returns: string
       }
+      get_active_template: {
+        Args: { p_template_name: string }
+        Returns: {
+          id: string
+          template_name: string
+          subject_template: string
+          html_template: string
+          template_variables: Json
+        }[]
+      }
       get_admin_notification_counts: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -1233,6 +1297,19 @@ export type Database = {
       get_current_user_role: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      get_email_templates: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          template_name: string
+          subject_template: string
+          html_template: string
+          template_variables: Json
+          is_active: boolean
+          created_at: string
+          updated_at: string
+        }[]
       }
       get_website_settings: {
         Args: Record<PropertyKey, never>
@@ -1300,6 +1377,16 @@ export type Database = {
       seed_user_data: {
         Args: { user_id: string; user_email: string }
         Returns: undefined
+      }
+      update_email_template: {
+        Args: {
+          p_template_name: string
+          p_subject_template: string
+          p_html_template: string
+          p_template_variables?: Json
+          p_is_active?: boolean
+        }
+        Returns: Json
       }
       update_website_settings: {
         Args:

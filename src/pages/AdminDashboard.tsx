@@ -20,6 +20,7 @@ import { AdminDatabaseStats } from "@/components/admin/AdminDatabaseStats";
 import { AdminSecurityCenter } from "@/components/admin/AdminSecurityCenter";
 import { AdminDeposits } from "@/components/admin/AdminDeposits";
 import { WebsiteSettings } from "@/components/admin/WebsiteSettings";
+import { EmailTemplateManager } from "@/components/admin/email-templates/EmailTemplateManager";
 
 const AdminDashboard = () => {
   const { user, profile, loading, signOut } = useAuth();
@@ -105,6 +106,8 @@ const AdminDashboard = () => {
         return <AdminSecurityCenter />;
       case "website":
         return <WebsiteSettings />;
+      case "email-templates":
+        return <EmailTemplateManager />;
       case "settings":
         return <AdminSettingsPage />;
       case "system-settings":
