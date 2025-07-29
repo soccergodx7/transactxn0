@@ -22,7 +22,9 @@ interface AuthContextType {
   profile: Profile | null;
   loading: boolean;
   accountLockedDuringSignIn: boolean;
+  securityVerificationPending: boolean;
   clearAccountLockedState: () => void;
+  clearSecurityVerificationPending: () => void;
   signUp: (email: string, password: string, fullName: string, role?: string) => Promise<{ error: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
@@ -43,6 +45,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [loading, setLoading] = useState(true);
   const [initialCheckComplete, setInitialCheckComplete] = useState(false);
   const [accountLockedDuringSignIn, setAccountLockedDuringSignIn] = useState(false);
+  const [securityVerificationPending, setSecurityVerificationPending] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -172,6 +175,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     try {
       // Clear any previous locked account state
       setAccountLockedDuringSignIn(false);
+      setSecurityVerificationPending(false);
       
       // First, verify user credentials without signing them in
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -213,6 +217,19 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
             return { error: { message: 'ADMIN_LOGIN_RESTRICTED' } };
           }
         }
+
+        // Check if security code is required
+        const { data: securityData } = await supabase
+          .from('user_security')
+          .select('security_code_enabled')
+          .eq('user_id', data.user.id)
+          .maybeSingle();
+
+        if (securityData?.security_code_enabled) {
+          // Set security verification pending - user stays signed in but can't access dashboard
+          setSecurityVerificationPending(true);
+          return { error: { message: 'SECURITY_CODE_REQUIRED', userId: data.user.id } };
+        }
       }
 
       return { error: null };
@@ -224,10 +241,15 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const signOut = async () => {
     await supabase.auth.signOut();
     setAccountLockedDuringSignIn(false);
+    setSecurityVerificationPending(false);
   };
 
   const clearAccountLockedState = () => {
     setAccountLockedDuringSignIn(false);
+  };
+
+  const clearSecurityVerificationPending = () => {
+    setSecurityVerificationPending(false);
   };
 
   const updateProfile = async (updates: Partial<Profile>) => {
@@ -292,7 +314,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     profile,
     loading: loading || !initialCheckComplete,
     accountLockedDuringSignIn,
+    securityVerificationPending,
     clearAccountLockedState,
+    clearSecurityVerificationPending,
     signUp,
     signIn,
     signOut,
