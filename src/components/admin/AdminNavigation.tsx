@@ -17,7 +17,6 @@ const navigationItems: NavigationItem[] = [
   { id: "transactions", label: "Transactions", icon: Activity },
   { id: "deposits", label: "Deposits", icon: Upload },
   { id: "reports", label: "Reports", icon: FileText },
-  { id: "audit", label: "Audit Logs", icon: Archive },
   { id: "website", label: "Website Settings", icon: Globe },
   { id: "email-templates", label: "Email Templates", icon: Mail },
   { id: "settings", label: "Settings", icon: Settings },

@@ -2,9 +2,11 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { formatAmount } from "@/lib/utils";
-import { FileText, Download, Users, DollarSign, Activity, AlertTriangle } from "lucide-react";
+import { FileText, Download, Users, DollarSign, Activity, AlertTriangle, Archive } from "lucide-react";
+import { AdminAuditLogs } from "./AdminAuditLogs";
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -251,6 +253,19 @@ export const AdminReports = () => {
 
   return (
     <div className="space-y-6">
+      <Tabs defaultValue="reports" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="reports" className="flex items-center space-x-2">
+            <FileText className="h-4 w-4" />
+            <span>Reports</span>
+          </TabsTrigger>
+          <TabsTrigger value="audit" className="flex items-center space-x-2">
+            <Archive className="h-4 w-4" />
+            <span>Audit Logs</span>
+          </TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="reports" className="space-y-6">
       {/* Report Statistics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <Card className="shadow-banking">
@@ -394,6 +409,12 @@ export const AdminReports = () => {
           </div>
         </CardContent>
       </Card>
+        </TabsContent>
+        
+        <TabsContent value="audit">
+          <AdminAuditLogs />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 };
