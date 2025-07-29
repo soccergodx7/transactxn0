@@ -16,7 +16,7 @@ import { RefactoredAdminUserManagement } from "@/components/admin/users/Refactor
 import { AdminTransactions } from "@/components/admin/AdminTransactions";
 import { AdminReports } from "@/components/admin/AdminReports";
 import { AdminAuditLogs } from "@/components/admin/AdminAuditLogs";
-import { AdminDatabaseStats } from "@/components/admin/AdminDatabaseStats";
+
 import { AdminSecurityCenter } from "@/components/admin/AdminSecurityCenter";
 import { AdminDeposits } from "@/components/admin/AdminDeposits";
 import { WebsiteSettings } from "@/components/admin/WebsiteSettings";
@@ -100,8 +100,6 @@ const AdminDashboard = () => {
         return <AdminReports />;
       case "audit":
         return <AdminAuditLogs />;
-      case "database":
-        return <AdminDatabaseStats />;
       case "security":
         return <AdminSecurityCenter />;
       case "website":
