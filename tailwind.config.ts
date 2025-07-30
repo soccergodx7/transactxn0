@@ -159,6 +159,32 @@ export default {
 					'100%': {
 						boxShadow: '0 0 0 0 hsl(var(--primary) / 0)'
 					}
+				},
+				'bounce-gentle': {
+					'0%, 100%': {
+						transform: 'translateY(0) scale(1)'
+					},
+					'50%': {
+						transform: 'translateY(-8px) scale(1.05)'
+					}
+				},
+				'pulse-gentle': {
+					'0%, 100%': {
+						transform: 'scale(1)',
+						opacity: '1'
+					},
+					'50%': {
+						transform: 'scale(1.1)',
+						opacity: '0.9'
+					}
+				},
+				'spin-slow': {
+					'0%': {
+						transform: 'rotate(0deg)'
+					},
+					'100%': {
+						transform: 'rotate(360deg)'
+					}
 				}
 			},
 			animation: {
@@ -169,7 +195,10 @@ export default {
 				'fade-in': 'fade-in 0.5s ease-out',
 				'scale-in': 'scale-in 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
 				'shimmer': 'shimmer 2s ease-in-out infinite',
-				'pulse-glow': 'pulse-glow 2s infinite'
+				'pulse-glow': 'pulse-glow 2s infinite',
+				'bounce-gentle': 'bounce-gentle 1.5s ease-in-out',
+				'pulse-gentle': 'pulse-gentle 2s ease-in-out infinite',
+				'spin-slow': 'spin-slow 4s linear infinite'
 			}
 		}
 	},

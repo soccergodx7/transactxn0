@@ -14,6 +14,7 @@ import Footer from "@/components/Footer";
 import { useAuth } from "@/hooks/useAuth";
 import { useSecurityCode } from "@/hooks/useSecurityCode";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
+import { LoginProgressIndicator } from "@/components/LoginProgressIndicator";
 import { supabase } from "@/integrations/supabase/client";
 import securityImage from "@/assets/security-lock.jpg";
 const Auth = () => {
@@ -210,6 +211,11 @@ const Auth = () => {
                 Secure access to your {settings?.bankName || 'StarBank'} account
               </p>
               
+            </div>
+
+            {/* Progress Indicator */}
+            <div className="mb-12 animate-slide-in-up [animation-delay:100ms] opacity-0 [animation-fill-mode:forwards]">
+              <LoginProgressIndicator currentStep={requiresSecurityCode ? "security" : "email"} />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
