@@ -214,20 +214,20 @@ const Auth = () => {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
               {/* Security Image */}
-              <div className="order-2 lg:order-1">
-                <div className="w-full h-64 lg:h-80 rounded-lg bg-cover bg-center shadow-banking" style={{
+              <div className="order-2 lg:order-1 animate-slide-in-up [animation-delay:200ms] opacity-0 [animation-fill-mode:forwards]">
+                <div className="w-full h-64 lg:h-80 rounded-lg bg-cover bg-center shadow-banking transition-transform duration-500 hover:scale-105" style={{
                 backgroundImage: `url(${securityImage})`
               }} />
                 <div className="mt-6 space-y-4">
-                  <div className="flex items-center space-x-3">
+                  <div className="flex items-center space-x-3 animate-slide-in-up [animation-delay:400ms] opacity-0 [animation-fill-mode:forwards] transition-all duration-300 hover:translate-x-2">
                     <Lock className="h-5 w-5 text-primary" />
                     <span className="text-sm text-muted-foreground">256-bit SSL encryption</span>
                   </div>
-                  <div className="flex items-center space-x-3">
+                  <div className="flex items-center space-x-3 animate-slide-in-up [animation-delay:500ms] opacity-0 [animation-fill-mode:forwards] transition-all duration-300 hover:translate-x-2">
                     <Vault className="h-5 w-5 text-primary" />
                     <span className="text-sm text-muted-foreground">Multi-factor authentication</span>
                   </div>
-                  <div className="flex items-center space-x-3">
+                  <div className="flex items-center space-x-3 animate-slide-in-up [animation-delay:600ms] opacity-0 [animation-fill-mode:forwards] transition-all duration-300 hover:translate-x-2">
                     <CreditCard className="h-5 w-5 text-primary" />
                     <span className="text-sm text-muted-foreground">PCI DSS compliant</span>
                   </div>
@@ -235,8 +235,8 @@ const Auth = () => {
               </div>
 
               {/* Auth Form */}
-              <div className="order-1 lg:order-2">
-                <Card className="shadow-banking">
+              <div className="order-1 lg:order-2 animate-slide-in-right [animation-delay:100ms] opacity-0 [animation-fill-mode:forwards]">
+                <Card className="shadow-banking transition-all duration-500 hover:shadow-2xl hover:-translate-y-1">
                   <CardHeader className="text-center">
                     <CardTitle className="text-primary text-2xl">
                       Welcome Back
@@ -266,27 +266,27 @@ const Auth = () => {
 
                     {!requiresSecurityCode ? (
                       <form onSubmit={handleSubmit} className="space-y-6">
-                      <div className="space-y-2">
+                      <div className="space-y-2 animate-slide-in-up [animation-delay:300ms] opacity-0 [animation-fill-mode:forwards]">
                         <Label htmlFor="email">Email Address</Label>
-                        <Input id="email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="Enter your email address" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20" autoComplete="email" />
+                        <Input id="email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="Enter your email address" className="transition-all duration-300 focus:ring-2 focus:ring-primary/20 focus:scale-105" autoComplete="email" />
                       </div>
                       
-                      <div className="space-y-2">
+                      <div className="space-y-2 animate-slide-in-up [animation-delay:400ms] opacity-0 [animation-fill-mode:forwards]">
                         <Label htmlFor="password">Password</Label>
-                        <Input id="password" type="password" value={formData.password} onChange={e => handleInputChange("password", e.target.value)} placeholder="Enter your password" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20" autoComplete="current-password" />
+                        <Input id="password" type="password" value={formData.password} onChange={e => handleInputChange("password", e.target.value)} placeholder="Enter your password" className="transition-all duration-300 focus:ring-2 focus:ring-primary/20 focus:scale-105" autoComplete="current-password" />
                       </div>
                       
-                      <div className="flex items-center justify-between text-sm">
-                        <label className="flex items-center space-x-2 cursor-pointer">
-                          <input type="checkbox" className="rounded border-input" />
+                      <div className="flex items-center justify-between text-sm animate-slide-in-up [animation-delay:500ms] opacity-0 [animation-fill-mode:forwards]">
+                        <label className="flex items-center space-x-2 cursor-pointer transition-all duration-200 hover:text-primary">
+                          <input type="checkbox" className="rounded border-input transition-all duration-200" />
                           <span className="text-muted-foreground">Remember me</span>
                         </label>
-                        <button type="button" onClick={handleForgotPassword} className="text-primary hover:text-primary-dark hover:underline transition-colors">
+                        <button type="button" onClick={handleForgotPassword} className="text-primary hover:text-primary-dark hover:underline transition-all duration-200 hover:scale-105">
                           Forgot password?
                         </button>
                       </div>
                       
-                      <Button type="submit" variant="banking" className="w-full hover-lift" disabled={isLoading}>
+                      <Button type="submit" variant="banking" className="w-full hover-lift animate-slide-in-up [animation-delay:600ms] opacity-0 [animation-fill-mode:forwards] transition-all duration-300 hover:scale-105 active:scale-95" disabled={isLoading}>
                         {isLoading ? <div className="flex items-center space-x-2">
                             <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                             <span>Signing In...</span>
@@ -295,25 +295,28 @@ const Auth = () => {
                     </form>
                     ) : (
                       <form onSubmit={handleSecurityCodeSubmit} className="space-y-6">
-                        <div className="text-center space-y-2">
-                          <Smartphone className="h-8 w-8 text-primary mx-auto" />
-                          <h3 className="text-lg font-medium">Enter Security Code</h3>
-                          <p className="text-sm text-muted-foreground">
+                        <div className="text-center space-y-2 animate-scale-in">
+                          <div className="animate-pulse-glow">
+                            <Smartphone className="h-8 w-8 text-primary mx-auto" />
+                          </div>
+                          <h3 className="text-lg font-medium animate-slide-in-up [animation-delay:100ms] opacity-0 [animation-fill-mode:forwards]">Enter Security Code</h3>
+                          <p className="text-sm text-muted-foreground animate-slide-in-up [animation-delay:200ms] opacity-0 [animation-fill-mode:forwards]">
                             Please enter your 10-digit security code to complete sign in
                           </p>
                         </div>
 
-                        <div className="space-y-2">
+                        <div className="space-y-2 animate-slide-in-up [animation-delay:300ms] opacity-0 [animation-fill-mode:forwards]">
                           <Label htmlFor="securityCode">Security Code</Label>
                           <div className="flex justify-center">
                             <InputOTP
                               maxLength={10}
                               value={securityCode}
                               onChange={(value) => setSecurityCode(value)}
+                              className="transition-all duration-300 hover:scale-105"
                             >
                               <InputOTPGroup>
                                 {Array.from({ length: 10 }).map((_, index) => (
-                                  <InputOTPSlot key={index} index={index} />
+                                  <InputOTPSlot key={index} index={index} className="transition-all duration-200 hover:border-primary focus:ring-2 focus:ring-primary/20" />
                                 ))}
                               </InputOTPGroup>
                             </InputOTP>
@@ -323,8 +326,8 @@ const Auth = () => {
                           </p>
                         </div>
 
-                        <div className="space-y-3">
-                          <Button type="submit" variant="banking" className="w-full" disabled={isLoading || securityCode.length !== 10}>
+                        <div className="space-y-3 animate-slide-in-up [animation-delay:400ms] opacity-0 [animation-fill-mode:forwards]">
+                          <Button type="submit" variant="banking" className="w-full transition-all duration-300 hover:scale-105 active:scale-95" disabled={isLoading || securityCode.length !== 10}>
                             {isLoading ? (
                               <div className="flex items-center space-x-2">
                                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -338,7 +341,7 @@ const Auth = () => {
                           <Button 
                             type="button" 
                             variant="outline" 
-                            className="w-full" 
+                            className="w-full transition-all duration-300 hover:scale-105 active:scale-95" 
                             onClick={handleBackToLogin}
                             disabled={isLoading}
                           >

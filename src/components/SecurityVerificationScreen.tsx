@@ -61,13 +61,13 @@ export const SecurityVerificationScreen = ({
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <Card className="w-full max-w-md shadow-banking">
+      <Card className="w-full max-w-md shadow-banking animate-scale-in transition-all duration-500 hover:shadow-2xl">
         <CardHeader className="text-center">
-          <div className="w-16 h-16 gradient-primary rounded-full flex items-center justify-center mx-auto mb-4">
+          <div className="w-16 h-16 gradient-primary rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse-glow">
             <Smartphone className="h-8 w-8 text-white" />
           </div>
-          <CardTitle className="text-2xl text-primary">Security Verification</CardTitle>
-          <CardDescription>
+          <CardTitle className="text-2xl text-primary animate-slide-in-up [animation-delay:100ms] opacity-0 [animation-fill-mode:forwards]">Security Verification</CardTitle>
+          <CardDescription className="animate-slide-in-up [animation-delay:200ms] opacity-0 [animation-fill-mode:forwards]">
             Please enter your 10-digit security code to access your dashboard
           </CardDescription>
         </CardHeader>
@@ -87,16 +87,17 @@ export const SecurityVerificationScreen = ({
           )}
 
           <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="space-y-2">
+            <div className="space-y-2 animate-slide-in-up [animation-delay:300ms] opacity-0 [animation-fill-mode:forwards]">
               <div className="flex justify-center">
                 <InputOTP
                   maxLength={10}
                   value={securityCode}
                   onChange={(value) => setSecurityCode(value)}
+                  className="transition-all duration-300 hover:scale-105"
                 >
                   <InputOTPGroup>
                     {Array.from({ length: 10 }).map((_, index) => (
-                      <InputOTPSlot key={index} index={index} />
+                      <InputOTPSlot key={index} index={index} className="transition-all duration-200 hover:border-primary focus:ring-2 focus:ring-primary/20" />
                     ))}
                   </InputOTPGroup>
                 </InputOTP>
@@ -106,11 +107,11 @@ export const SecurityVerificationScreen = ({
               </p>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3 animate-slide-in-up [animation-delay:400ms] opacity-0 [animation-fill-mode:forwards]">
               <Button 
                 type="submit" 
                 variant="banking" 
-                className="w-full" 
+                className="w-full transition-all duration-300 hover:scale-105 active:scale-95" 
                 disabled={isLoading || securityCode.length !== 10}
               >
                 {isLoading ? (
@@ -126,7 +127,7 @@ export const SecurityVerificationScreen = ({
               <Button 
                 type="button" 
                 variant="outline" 
-                className="w-full" 
+                className="w-full transition-all duration-300 hover:scale-105 active:scale-95" 
                 onClick={onBack}
                 disabled={isLoading}
               >
@@ -135,7 +136,7 @@ export const SecurityVerificationScreen = ({
             </div>
           </form>
 
-          <div className="mt-6 text-center">
+          <div className="mt-6 text-center animate-fade-in [animation-delay:500ms] opacity-0 [animation-fill-mode:forwards]">
             <p className="text-sm text-muted-foreground">
               Attempts remaining: <span className="font-medium">{5 - attempts}</span>
             </p>
