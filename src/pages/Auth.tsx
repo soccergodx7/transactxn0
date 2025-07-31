@@ -42,11 +42,11 @@ const Auth = () => {
   const [securityCodeAttempts, setSecurityCodeAttempts] = useState(0);
   const [validatedCredentials, setValidatedCredentials] = useState<{email: string, password: string} | null>(null);
   useEffect(() => {
-    // Redirect if already logged in
-    if (user) {
+    // Only redirect if already logged in AND not in security code flow
+    if (user && !requiresSecurityCode) {
       navigate("/dashboard");
     }
-  }, [user, navigate]);
+  }, [user, navigate, requiresSecurityCode]);
   const validateForm = () => {
     const newErrors: string[] = [];
 
