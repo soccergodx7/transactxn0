@@ -27,7 +27,7 @@ import { PayBills } from "@/pages/user/PayBills";
 import { Loans } from "@/pages/user/Loans";
 import { Deposits } from "@/pages/user/Deposits";
 import { NotificationDropdown } from "@/components/NotificationDropdown";
-import { SecurityVerificationScreen } from "@/components/SecurityVerificationScreen";
+
 import CurrencyTicker from "@/components/CurrencyTicker";
 const Dashboard = () => {
   const {
@@ -35,9 +35,7 @@ const Dashboard = () => {
     signOut,
     profile,
     accountLockedDuringSignIn,
-    securityVerificationPending,
-    clearAccountLockedState,
-    clearSecurityVerificationPending
+    clearAccountLockedState
   } = useAuth();
   const { settings } = useWebsiteSettings();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -87,10 +85,10 @@ const Dashboard = () => {
     // Only redirect to auth if not logged in and account is not locked
     if (!user && !profile?.account_locked) {
       navigate("/auth");
-    } else if (user?.id && profile && !profile.account_locked && !securityVerificationPending) {
+    } else if (user?.id && profile && !profile.account_locked) {
       fetchDashboardData();
     }
-  }, [user, profile, navigate, securityVerificationPending]);
+  }, [user, profile, navigate]);
 
   const fetchDashboardData = async () => {
     try {
@@ -455,19 +453,6 @@ const Dashboard = () => {
           </div>;
     }
   };
-  // Show security verification screen if pending
-  if (securityVerificationPending && user) {
-    return (
-      <SecurityVerificationScreen
-        userId={user.id}
-        onVerified={() => clearSecurityVerificationPending()}
-        onBack={() => {
-          clearSecurityVerificationPending();
-          handleLogout();
-        }}
-      />
-    );
-  }
 
   if (!user) {
     return <div className="min-h-screen bg-background flex items-center justify-center">

@@ -14,7 +14,6 @@ import Footer from "@/components/Footer";
 import { useAuth } from "@/hooks/useAuth";
 import { useSecurityCode } from "@/hooks/useSecurityCode";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
-import { LoginProgressIndicator } from "@/components/LoginProgressIndicator";
 import { supabase } from "@/integrations/supabase/client";
 import securityImage from "@/assets/security-lock.jpg";
 const Auth = () => {
@@ -41,6 +40,7 @@ const Auth = () => {
   const [securityCode, setSecurityCode] = useState("");
   const [tempUserId, setTempUserId] = useState<string | null>(null);
   const [securityCodeAttempts, setSecurityCodeAttempts] = useState(0);
+  const [validatedCredentials, setValidatedCredentials] = useState<{email: string, password: string} | null>(null);
   useEffect(() => {
     // Redirect if already logged in
     if (user) {
@@ -78,18 +78,14 @@ const Auth = () => {
     }
     setIsLoading(true);
     try {
-      // First step: authenticate with email/password
+      // Step 1: Validate credentials without signing in
       const { data: signInData, error } = await supabase.auth.signInWithPassword({
         email: formData.email,
         password: formData.password,
       });
 
       if (error) {
-        if (error.message === 'ACCOUNT_FROZEN') {
-          setShowFrozenAccountDialog(true);
-        } else if (error.message === 'ADMIN_LOGIN_RESTRICTED') {
-          setErrors(["Admin accounts cannot login through the customer portal. Please use the admin login page."]);
-        } else if (error.message.includes('Invalid login credentials')) {
+        if (error.message.includes('Invalid login credentials')) {
           setErrors(["Invalid email or password. Please try again."]);
         } else {
           setErrors([error.message]);
@@ -98,29 +94,48 @@ const Auth = () => {
       }
 
       if (signInData.user) {
-        // Check if security code is required
-        const { data: securityData, error: securityError } = await supabase
+        // Step 2: Check user profile and restrictions
+        const { data: profileData } = await supabase
+          .from('profiles')
+          .select('role, account_locked')
+          .eq('id', signInData.user.id)
+          .single();
+
+        if (profileData) {
+          // Check if account is locked
+          if (profileData.account_locked) {
+            setShowFrozenAccountDialog(true);
+            // Sign out the user since they shouldn't be authenticated
+            await supabase.auth.signOut();
+            return;
+          }
+
+          // Check admin portal restrictions
+          if (profileData.role === 'admin') {
+            setErrors(["Admin accounts cannot login through the customer portal. Please use the admin login page."]);
+            await supabase.auth.signOut();
+            return;
+          }
+        }
+
+        // Step 3: Check if security code is required
+        const { data: securityData } = await supabase
           .from('user_security')
           .select('security_code_enabled')
           .eq('user_id', signInData.user.id)
           .maybeSingle();
 
-        if (securityError) {
-          console.error('Error checking security code:', securityError);
+        if (securityData?.security_code_enabled) {
+          // Security code required - sign out user and show security prompt
+          await supabase.auth.signOut();
+          setValidatedCredentials({email: formData.email, password: formData.password});
+          setTempUserId(signInData.user.id);
+          setRequiresSecurityCode(true);
+          return;
         }
 
-        // Handle security code requirement via signIn response
-        const { error: signInError } = await signIn(formData.email, formData.password);
-        
-        if (signInError) {
-          if (signInError.message === 'SECURITY_CODE_REQUIRED') {
-            // Security verification pending - user will be redirected to dashboard with security screen
-            return;
-          } else {
-            setErrors([signInError.message]);
-            return;
-          }
-        }
+        // Step 4: No security code required - user is already signed in
+        // The useAuth hook will handle the rest
       }
     } catch (error) {
       console.error('Auth error:', error);
@@ -132,7 +147,7 @@ const Auth = () => {
 
   const handleSecurityCodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tempUserId || securityCode.length !== 10) {
+    if (!tempUserId || securityCode.length !== 10 || !validatedCredentials) {
       setErrors(["Please enter a 10-digit security code."]);
       return;
     }
@@ -145,12 +160,20 @@ const Auth = () => {
       const typedResult = result as { success: boolean; error?: string; type?: string };
       
       if (typedResult.success) {
-        // Security code verified - clear security verification state
-        setRequiresSecurityCode(false);
-        setSecurityCode("");
-        setTempUserId(null);
-        setSecurityCodeAttempts(0);
-        // User is already signed in, navigation will happen automatically
+        // Security code verified - now sign in the user
+        const { error: signInError } = await signIn(validatedCredentials.email, validatedCredentials.password);
+        
+        if (!signInError) {
+          // Clear all security states
+          setRequiresSecurityCode(false);
+          setSecurityCode("");
+          setTempUserId(null);
+          setSecurityCodeAttempts(0);
+          setValidatedCredentials(null);
+          // Navigation will happen automatically via useAuth
+        } else {
+          setErrors([signInError.message]);
+        }
       } else {
         setSecurityCodeAttempts(prev => prev + 1);
         setSecurityCode(""); // Clear the code
@@ -160,6 +183,7 @@ const Auth = () => {
           setRequiresSecurityCode(false);
           setTempUserId(null);
           setSecurityCodeAttempts(0);
+          setValidatedCredentials(null);
         } else {
           setErrors([typedResult.error || "Invalid security code. Please try again."]);
         }
@@ -177,6 +201,7 @@ const Auth = () => {
     setSecurityCode("");
     setTempUserId(null);
     setSecurityCodeAttempts(0);
+    setValidatedCredentials(null);
     setErrors([]);
   };
   const handleForgotPassword = () => {
@@ -213,10 +238,6 @@ const Auth = () => {
               
             </div>
 
-            {/* Progress Indicator */}
-            <div className="mb-12 animate-slide-in-up [animation-delay:100ms] opacity-0 [animation-fill-mode:forwards]">
-              <LoginProgressIndicator currentStep={requiresSecurityCode ? "security" : "email"} />
-            </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
               {/* Security Image */}

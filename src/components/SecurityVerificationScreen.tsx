@@ -6,7 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Smartphone, AlertCircle } from "lucide-react";
 import { useSecurityCode } from "@/hooks/useSecurityCode";
 import { useAuth } from "@/hooks/useAuth";
-import { LoginProgressIndicator } from "@/components/LoginProgressIndicator";
+
 
 interface SecurityVerificationScreenProps {
   userId: string;
@@ -62,10 +62,6 @@ export const SecurityVerificationScreen = ({
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
-      {/* Progress Indicator */}
-      <div className="relative z-10 mb-8 animate-slide-in-up [animation-delay:200ms] opacity-0 [animation-fill-mode:forwards]">
-        <LoginProgressIndicator currentStep="security" />
-      </div>
       
       <Card className="w-full max-w-md shadow-banking animate-scale-in transition-all duration-500 hover:shadow-2xl">
         <CardHeader className="text-center">

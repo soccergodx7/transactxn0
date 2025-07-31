@@ -22,9 +22,7 @@ interface AuthContextType {
   profile: Profile | null;
   loading: boolean;
   accountLockedDuringSignIn: boolean;
-  securityVerificationPending: boolean;
   clearAccountLockedState: () => void;
-  clearSecurityVerificationPending: () => void;
   signUp: (email: string, password: string, fullName: string, role?: string) => Promise<{ error: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
@@ -45,7 +43,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [loading, setLoading] = useState(true);
   const [initialCheckComplete, setInitialCheckComplete] = useState(false);
   const [accountLockedDuringSignIn, setAccountLockedDuringSignIn] = useState(false);
-  const [securityVerificationPending, setSecurityVerificationPending] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -175,64 +172,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     try {
       // Clear any previous locked account state
       setAccountLockedDuringSignIn(false);
-      setSecurityVerificationPending(false);
       
-      // First, verify user credentials without signing them in
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { error } = await supabase.auth.signInWithPassword({
         email,
         password
       });
 
-      if (error) {
-        return { error };
-      }
-
-      if (data.user) {
-        // Check user role immediately to prevent any UI flash
-        const { data: profileData } = await supabase
-          .from('profiles')
-          .select('role, account_locked')
-          .eq('id', data.user.id)
-          .single();
-
-        if (profileData) {
-          // Check if account is locked first
-          if (profileData.account_locked) {
-            // Set locked state but DON'T sign out immediately
-            setAccountLockedDuringSignIn(true);
-            // Keep the user signed in so Dashboard can show the dialog
-            return { error: { message: 'ACCOUNT_FROZEN' } };
-          }
-
-          // Determine current portal context based on URL
-          const isAdminPortal = window.location.pathname.includes('admin');
-          
-          if (isAdminPortal && profileData.role !== 'admin') {
-            // User trying to access admin portal - sign out immediately
-            await supabase.auth.signOut();
-            return { error: { message: 'USER_LOGIN_RESTRICTED' } };
-          } else if (!isAdminPortal && profileData.role === 'admin') {
-            // Admin trying to access user portal - sign out immediately
-            await supabase.auth.signOut();
-            return { error: { message: 'ADMIN_LOGIN_RESTRICTED' } };
-          }
-        }
-
-        // Check if security code is required
-        const { data: securityData } = await supabase
-          .from('user_security')
-          .select('security_code_enabled')
-          .eq('user_id', data.user.id)
-          .maybeSingle();
-
-        if (securityData?.security_code_enabled) {
-          // Set security verification pending - user stays signed in but can't access dashboard
-          setSecurityVerificationPending(true);
-          return { error: { message: 'SECURITY_CODE_REQUIRED', userId: data.user.id } };
-        }
-      }
-
-      return { error: null };
+      return { error };
     } catch (error) {
       return { error };
     }
@@ -241,15 +187,10 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const signOut = async () => {
     await supabase.auth.signOut();
     setAccountLockedDuringSignIn(false);
-    setSecurityVerificationPending(false);
   };
 
   const clearAccountLockedState = () => {
     setAccountLockedDuringSignIn(false);
-  };
-
-  const clearSecurityVerificationPending = () => {
-    setSecurityVerificationPending(false);
   };
 
   const updateProfile = async (updates: Partial<Profile>) => {
@@ -314,9 +255,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     profile,
     loading: loading || !initialCheckComplete,
     accountLockedDuringSignIn,
-    securityVerificationPending,
     clearAccountLockedState,
-    clearSecurityVerificationPending,
     signUp,
     signIn,
     signOut,
