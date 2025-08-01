@@ -7,6 +7,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Settings, Edit, Trash2, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { formatAmount } from "@/lib/utils";
 import { EditTransactionModal } from "./EditTransactionModal";
 
 interface AdminTransaction {
@@ -214,7 +215,7 @@ export const AdminCreatedTransactions = () => {
                           {transaction.description}
                         </TableCell>
                         <TableCell className="text-right font-semibold">
-                          ${transaction.amount.toFixed(2)}
+                          ${formatAmount(transaction.amount)}
                         </TableCell>
                         <TableCell>
                           <Badge className={getStatusColor(transaction.status)}>
@@ -280,7 +281,7 @@ export const AdminCreatedTransactions = () => {
               <br />• Update the account balance accordingly
               <br />• Cannot be undone
               <br /><br />
-              <strong>Amount:</strong> ${deletingTransaction?.amount?.toFixed(2)}
+              <strong>Amount:</strong> ${formatAmount(deletingTransaction?.amount || 0)}
               <br />
               <strong>Type:</strong> {deletingTransaction?.transaction_type}
               <br />
