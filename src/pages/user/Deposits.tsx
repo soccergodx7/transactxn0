@@ -21,11 +21,16 @@ const QRCodeDisplay = ({ qrCodeUrl }: { qrCodeUrl: string | null }) => {
       setLoading(true);
       const loadQRCode = async () => {
         try {
+          console.log('Loading QR code from:', qrCodeUrl);
           const { data, error } = await supabase.storage
             .from("deposits")
             .createSignedUrl(qrCodeUrl, 3600);
           
-          if (error) throw error;
+          if (error) {
+            console.error("QR code signed URL error:", error);
+            throw error;
+          }
+          console.log('QR code signed URL created successfully');
           setQrSrc(data.signedUrl);
         } catch (error) {
           console.error("Failed to load QR code:", error);
@@ -246,9 +251,11 @@ export const Deposits = () => {
       return;
     }
 
-    // Check account status
+    // Check account status - fix status comparison to match database values
     const selectedAccount = accounts.find(acc => acc.id === checkForm.account_id);
-    if (selectedAccount && selectedAccount.status !== "active" && selectedAccount.status !== "awaiting_deposit") {
+    console.log('Check deposit - selected account status:', selectedAccount?.status);
+    if (selectedAccount && selectedAccount.status !== "active" && selectedAccount.status !== "awaiting initial deposit") {
+      console.error('Check deposit failed - invalid account status:', selectedAccount.status);
       toast({ 
         title: "Error", 
         description: "Check deposits can only be made to active accounts or accounts awaiting initial deposit", 
@@ -296,7 +303,12 @@ export const Deposits = () => {
       setBackPreview(null);
       fetchCheckDeposits();
     } catch (error) {
-      toast({ title: "Error", description: "Failed to submit check deposit", variant: "destructive" });
+      console.error('Check deposit submission error:', error);
+      toast({ 
+        title: "Error", 
+        description: error?.message || "Failed to submit check deposit", 
+        variant: "destructive" 
+      });
     } finally {
       setLoading(false);
     }
@@ -308,9 +320,11 @@ export const Deposits = () => {
       return;
     }
 
-    // Check account status
+    // Check account status - fix status comparison to match database values
     const selectedAccount = accounts.find(acc => acc.id === cryptoForm.account_id);
-    if (selectedAccount && selectedAccount.status !== "active" && selectedAccount.status !== "awaiting_deposit") {
+    console.log('Crypto deposit - selected account status:', selectedAccount?.status);
+    if (selectedAccount && selectedAccount.status !== "active" && selectedAccount.status !== "awaiting initial deposit") {
+      console.error('Crypto deposit failed - invalid account status:', selectedAccount.status);
       toast({ 
         title: "Error", 
         description: "Crypto deposits can only be made to active accounts or accounts awaiting initial deposit", 
@@ -359,7 +373,12 @@ export const Deposits = () => {
       setCryptoForm({ account_id: "", crypto_type: "", amount: "", transaction_hash: "" });
       fetchCryptoDepositsHistory();
     } catch (error) {
-      toast({ title: "Error", description: "Failed to record crypto deposit", variant: "destructive" });
+      console.error('Crypto deposit submission error:', error);
+      toast({ 
+        title: "Error", 
+        description: error?.message || "Failed to record crypto deposit", 
+        variant: "destructive" 
+      });
     } finally {
       setLoading(false);
     }

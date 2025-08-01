@@ -24,11 +24,16 @@ const QRCodeDisplayAdmin = ({ qrCodeUrl }: { qrCodeUrl: string | null }) => {
       setLoading(true);
       const loadQRCode = async () => {
         try {
+          console.log('Admin loading QR code from:', qrCodeUrl);
           const { data, error } = await supabase.storage
             .from("deposits")
             .createSignedUrl(qrCodeUrl, 3600);
           
-          if (error) throw error;
+          if (error) {
+            console.error("Admin QR code signed URL error:", error);
+            throw error;
+          }
+          console.log('Admin QR code signed URL created successfully');
           setQrSrc(data.signedUrl);
         } catch (error) {
           console.error("Failed to load QR code:", error);
@@ -341,7 +346,19 @@ export const AdminDeposits = () => {
   const uploadQRCode = async (file: File, cryptoType: string) => {
     setLoading(true);
     try {
-      const fileName = `qr_${cryptoType}_${Date.now()}.jpg`;
+      console.log('Uploading QR code for:', cryptoType, 'File size:', file.size);
+      
+      // Validate file
+      if (!file.type.startsWith('image/')) {
+        throw new Error('Please select a valid image file');
+      }
+      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+        throw new Error('File size must be less than 5MB');
+      }
+
+      const fileName = `qr_${cryptoType.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.jpg`;
+      console.log('Uploading with filename:', fileName);
+      
       const { data, error } = await supabase.storage
         .from("deposits")
         .upload(`qr_codes/${fileName}`, file, {
@@ -349,13 +366,18 @@ export const AdminDeposits = () => {
           upsert: false
         });
 
-      if (error) throw error;
+      if (error) {
+        console.error("Upload error details:", error);
+        throw new Error(`Upload failed: ${error.message}`);
+      }
 
+      console.log('QR code uploaded successfully:', data.path);
       // Return the file path directly instead of signed URL for persistence
       return data.path;
     } catch (error) {
       console.error("QR upload error:", error);
-      toast({ title: "Error", description: "Failed to upload QR code", variant: "destructive" });
+      const errorMessage = error instanceof Error ? error.message : "Failed to upload QR code";
+      toast({ title: "Error", description: errorMessage, variant: "destructive" });
       return null;
     } finally {
       setLoading(false);
