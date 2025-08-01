@@ -12,6 +12,7 @@ import { parseDecimalAmount, formatAmount } from "@/lib/utils";
 import { TransferReviewModal } from "./TransferReviewModal";
 import { TransferProgressModal } from "./TransferProgressModal";
 import { TransferConfirmation } from "./TransferConfirmation";
+import { TransferLimitExceededModal } from "./TransferLimitExceededModal";
 
 interface Account {
   id: string;
@@ -40,6 +41,13 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
     bankName: "",
     routingCode: ""
   });
+  
+  // Transfer limit state
+  const [limitExceededModalOpen, setLimitExceededModalOpen] = useState(false);
+  const [limitExceededData, setLimitExceededData] = useState<{
+    message: string;
+    limit: number;
+  } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,6 +90,26 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
     
     try {
       const amount = parseDecimalAmount(formData.amount);
+      
+      // First check transfer limit
+      const { data: limitCheck, error: limitError } = await supabase.rpc('check_transfer_limit', {
+        p_account_id: formData.fromAccount,
+        p_amount: amount
+      });
+
+      if (limitError) {
+        console.error('Error checking transfer limit:', limitError);
+      } else if (limitCheck && !limitCheck.allowed) {
+        // Transfer exceeds limit - show modal and return
+        setLimitExceededData({
+          message: limitCheck.message,
+          limit: limitCheck.limit
+        });
+        setLimitExceededModalOpen(true);
+        setTransferStep('form');
+        setLoading(false);
+        return;
+      }
       
       // Use secure database function for external transfer
       const { data, error } = await (supabase as any)
@@ -320,6 +348,19 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
         bankName: formData.bankName
       }}
     />
+
+    {/* Transfer Limit Exceeded Modal */}
+    {limitExceededData && (
+      <TransferLimitExceededModal
+        isOpen={limitExceededModalOpen}
+        onClose={() => {
+          setLimitExceededModalOpen(false);
+          setLimitExceededData(null);
+        }}
+        message={limitExceededData.message}
+        limit={limitExceededData.limit}
+      />
+    )}
     </>
   );
 };

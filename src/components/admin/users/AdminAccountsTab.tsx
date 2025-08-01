@@ -12,10 +12,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatAmount, cn } from "@/lib/utils";
-import { CreditCard, EyeOff, Search, Users, ChevronDown, ChevronUp, Plus, CalendarIcon } from "lucide-react";
+import { CreditCard, EyeOff, Search, Users, ChevronDown, ChevronUp, Plus, CalendarIcon, DollarSign } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
+import { TransferLimitDialog } from "../TransferLimitDialog";
 
 interface Account {
   id: string;
@@ -59,6 +60,10 @@ export const AdminAccountsTab = () => {
   const [transactionDescription, setTransactionDescription] = useState<string>("");
   const [transactionDate, setTransactionDate] = useState<Date>(new Date());
   const [transactionLoading, setTransactionLoading] = useState(false);
+
+  // Transfer Limit state
+  const [transferLimitDialogOpen, setTransferLimitDialogOpen] = useState(false);
+  const [transferLimitAccount, setTransferLimitAccount] = useState<Account | null>(null);
 
   const fetchAccounts = async () => {
     try {
@@ -410,18 +415,29 @@ export const AdminAccountsTab = () => {
                                      >
                                        Change Status
                                      </Button>
-                                     <Button
-                                       variant="outline"
-                                       size="sm"
-                                       onClick={() => {
-                                         setTransactionAccount(account);
-                                         setTransactionDialogOpen(true);
-                                       }}
-                                     >
-                                       <Plus className="h-4 w-4 mr-1" />
-                                       Add Transaction
-                                     </Button>
-                                      {account.hidden ? (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                          setTransactionAccount(account);
+                                          setTransactionDialogOpen(true);
+                                        }}
+                                      >
+                                        <Plus className="h-4 w-4 mr-1" />
+                                        Add Transaction
+                                      </Button>
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                          setTransferLimitAccount(account);
+                                          setTransferLimitDialogOpen(true);
+                                        }}
+                                      >
+                                        <DollarSign className="h-4 w-4 mr-1" />
+                                        Set Transfer Limit
+                                      </Button>
+                                       {account.hidden ? (
                                         <Button
                                           variant="outline"
                                           size="sm"
@@ -638,6 +654,20 @@ export const AdminAccountsTab = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Transfer Limit Dialog */}
+      <TransferLimitDialog
+        isOpen={transferLimitDialogOpen}
+        onClose={() => {
+          setTransferLimitDialogOpen(false);
+          setTransferLimitAccount(null);
+        }}
+        accountId={transferLimitAccount?.id || ''}
+        accountNumber={transferLimitAccount?.account_number || ''}
+        onSuccess={() => {
+          // Optionally refresh accounts or show success message
+        }}
+      />
     </Card>
   );
 };

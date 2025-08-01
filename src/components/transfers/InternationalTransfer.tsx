@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { TransferReviewModal } from "./TransferReviewModal";
 import { TransferProgressModal } from "./TransferProgressModal";
 import { TransferConfirmation } from "./TransferConfirmation";
+import { TransferLimitExceededModal } from "./TransferLimitExceededModal";
 
 interface Account {
   id: string;
@@ -67,6 +68,13 @@ export const InternationalTransfer = () => {
   });
   
   const [validationErrors, setValidationErrors] = useState<{[key: string]: string}>({});
+  
+  // Transfer limit state
+  const [limitExceededModalOpen, setLimitExceededModalOpen] = useState(false);
+  const [limitExceededData, setLimitExceededData] = useState<{
+    message: string;
+    limit: number;
+  } | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -166,10 +174,32 @@ export const InternationalTransfer = () => {
     setTransferStep('progress');
     
     try {
+      const amount = parseFloat(formData.amount);
+      
+      // First check transfer limit
+      const { data: limitCheck, error: limitError } = await supabase.rpc('check_transfer_limit', {
+        p_account_id: formData.fromAccount,
+        p_amount: amount
+      });
+
+      if (limitError) {
+        console.error('Error checking transfer limit:', limitError);
+      } else if (limitCheck && !limitCheck.allowed) {
+        // Transfer exceeds limit - show modal and return
+        setLimitExceededData({
+          message: limitCheck.message,
+          limit: limitCheck.limit
+        });
+        setLimitExceededModalOpen(true);
+        setTransferStep('form');
+        setLoading(false);
+        return;
+      }
+
       console.log('Processing international transfer:', {
         user_id: user?.id,
         from_account_id: formData.fromAccount,
-        amount: parseFloat(formData.amount),
+        amount: amount,
         recipient_name: formData.recipientName
       });
 
@@ -642,6 +672,19 @@ export const InternationalTransfer = () => {
           transferData={transferResult}
           onReturnToTransfers={resetForm}
           onReturnToDashboard={resetForm}
+        />
+      )}
+
+      {/* Transfer Limit Exceeded Modal */}
+      {limitExceededData && (
+        <TransferLimitExceededModal
+          isOpen={limitExceededModalOpen}
+          onClose={() => {
+            setLimitExceededModalOpen(false);
+            setLimitExceededData(null);
+          }}
+          message={limitExceededData.message}
+          limit={limitExceededData.limit}
         />
       )}
     </div>
