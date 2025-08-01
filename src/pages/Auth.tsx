@@ -78,7 +78,7 @@ const Auth = () => {
     }
     setIsLoading(true);
     try {
-      // Step 1: Validate credentials without signing in
+      // Step 1: First validate credentials to check for security code requirement
       const { data: signInData, error } = await supabase.auth.signInWithPassword({
         email: formData.email,
         password: formData.password,
@@ -94,48 +94,39 @@ const Auth = () => {
       }
 
       if (signInData.user) {
-        // Step 2: Check user profile and restrictions
-        const { data: profileData } = await supabase
-          .from('profiles')
-          .select('role, account_locked')
-          .eq('id', signInData.user.id)
-          .single();
+        // Step 2: Use our new function to check user status and security requirements
+        const { data: validationResult, error: validationError } = await supabase.rpc('validate_user_credentials', {
+          p_email: formData.email,
+          p_password: formData.password
+        });
 
-        if (profileData) {
-          // Check if account is locked
-          if (profileData.account_locked) {
+        // Sign out immediately after getting user info, regardless of outcome
+        await supabase.auth.signOut();
+
+        if (validationError || !validationResult?.success) {
+          if (validationResult?.account_locked) {
             setShowFrozenAccountDialog(true);
-            // Sign out the user since they shouldn't be authenticated
-            await supabase.auth.signOut();
-            return;
+          } else {
+            setErrors([validationResult?.error || "Login validation failed"]);
           }
-
-          // Check admin portal restrictions
-          if (profileData.role === 'admin') {
-            setErrors(["Admin accounts cannot login through the customer portal. Please use the admin login page."]);
-            await supabase.auth.signOut();
-            return;
-          }
+          return;
         }
 
         // Step 3: Check if security code is required
-        const { data: securityData } = await supabase
-          .from('user_security')
-          .select('security_code_enabled')
-          .eq('user_id', signInData.user.id)
-          .maybeSingle();
-
-        if (securityData?.security_code_enabled) {
-          // Security code required - sign out user and show security prompt
-          await supabase.auth.signOut();
+        if (validationResult.security_code_enabled) {
+          // Security code required - store credentials and show security prompt
           setValidatedCredentials({email: formData.email, password: formData.password});
-          setTempUserId(signInData.user.id);
+          setTempUserId(validationResult.user_id);
           setRequiresSecurityCode(true);
           return;
         }
 
-        // Step 4: No security code required - user is already signed in
-        // The useAuth hook will handle the rest
+        // Step 4: No security code required - sign in the user now
+        const { error: finalSignInError } = await signIn(formData.email, formData.password);
+        if (finalSignInError) {
+          setErrors([finalSignInError.message]);
+        }
+        // Navigation will happen automatically via useAuth hook
       }
     } catch (error) {
       console.error('Auth error:', error);
