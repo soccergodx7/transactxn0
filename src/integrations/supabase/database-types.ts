@@ -14,6 +14,7 @@ export interface Database {
           phone?: string;
           address?: string;
           date_of_birth?: string;
+          avatar_url?: string;
         };
         Insert: {
           id: string;
@@ -24,6 +25,7 @@ export interface Database {
           phone?: string;
           address?: string;
           date_of_birth?: string;
+          avatar_url?: string;
         };
         Update: {
           email?: string;
@@ -33,6 +35,7 @@ export interface Database {
           phone?: string;
           address?: string;
           date_of_birth?: string;
+          avatar_url?: string;
         };
       };
       accounts: {
