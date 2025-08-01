@@ -300,42 +300,6 @@ export const Profile = () => {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Account Summary</CardTitle>
-              <CardDescription>
-                Your account information at a glance
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Account Status</Label>
-                  <div className="px-3 py-2 bg-green-100 text-green-800 rounded-md text-sm font-medium">
-                    Active
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label>Member Since</Label>
-                  <div className="px-3 py-2 bg-muted rounded-md text-sm">
-                    {profile?.created_at ? new Date(profile.created_at).toLocaleDateString() : 'N/A'}
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label>Account Type</Label>
-                  <div className="px-3 py-2 bg-muted rounded-md text-sm capitalize">
-                    {profile?.role || 'User'}
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label>Last Updated</Label>
-                  <div className="px-3 py-2 bg-muted rounded-md text-sm">
-                    {profile?.updated_at ? new Date(profile.updated_at).toLocaleDateString() : 'N/A'}
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
 
           <NextOfKinSection />
         </TabsContent>
