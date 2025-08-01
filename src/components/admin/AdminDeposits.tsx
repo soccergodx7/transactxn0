@@ -666,13 +666,19 @@ export const AdminDeposits = () => {
                               className="file:bg-primary file:text-primary-foreground file:border-0 file:rounded-md file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-primary/90 cursor-pointer"
                               onChange={async (e) => {
                                 const file = e.target.files?.[0];
-                                 if (file) {
-                                   const qrPath = await uploadQRCode(file, config.crypto_type);
-                                   if (qrPath) {
-                                     updateCryptoConfig(config.id, { qr_code_url: qrPath });
-                                     toast({ title: "Success", description: "QR code uploaded successfully" });
-                                   }
-                                 }
+                                if (file) {
+                                  console.log('Admin QR upload started for:', config.crypto_type);
+                                  const qrPath = await uploadQRCode(file, config.crypto_type);
+                                  if (qrPath) {
+                                    console.log('QR upload successful, updating config');
+                                    await updateCryptoConfig(config.id, { qr_code_url: qrPath });
+                                    toast({ title: "Success", description: "QR code uploaded successfully" });
+                                  } else {
+                                    console.error('QR upload failed - no path returned');
+                                  }
+                                  // Reset file input
+                                  e.target.value = '';
+                                }
                               }}
                             />
                           </div>
