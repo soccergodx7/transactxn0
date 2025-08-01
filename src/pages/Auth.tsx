@@ -77,14 +77,19 @@ const Auth = () => {
       return;
     }
     setIsLoading(true);
+    
     try {
-      // Step 1: First validate credentials to check for security code requirement
+      // Step 1: Set security flag first to prevent race conditions
+      setRequiresSecurityCode(true);
+      
+      // Step 2: Try to sign in to validate credentials
       const { data: signInData, error } = await supabase.auth.signInWithPassword({
         email: formData.email,
         password: formData.password,
       });
 
       if (error) {
+        setRequiresSecurityCode(false); // Reset flag on error
         if (error.message.includes('Invalid login credentials')) {
           setErrors(["Invalid email or password. Please try again."]);
         } else {
@@ -94,16 +99,17 @@ const Auth = () => {
       }
 
       if (signInData.user) {
-        // Step 2: Use our new function to check user status and security requirements
+        // Step 3: Check user status and security requirements
         const { data: validationResult, error: validationError } = await supabase.rpc('validate_user_credentials', {
           p_email: formData.email,
           p_password: formData.password
         });
 
-        // Sign out immediately after getting user info, regardless of outcome
-        await supabase.auth.signOut();
-
         if (validationError || !validationResult?.success) {
+          // Sign out and reset on validation failure
+          await supabase.auth.signOut();
+          setRequiresSecurityCode(false);
+          
           if (validationResult?.account_locked) {
             setShowFrozenAccountDialog(true);
           } else {
@@ -112,24 +118,24 @@ const Auth = () => {
           return;
         }
 
-        // Step 3: Check if security code is required
+        // Step 4: Check if security code is required
         if (validationResult.security_code_enabled) {
-          // Security code required - store credentials and show security prompt
+          // Sign out and show security code screen
+          await supabase.auth.signOut();
           setValidatedCredentials({email: formData.email, password: formData.password});
           setTempUserId(validationResult.user_id);
-          setRequiresSecurityCode(true);
+          // Keep requiresSecurityCode as true
           return;
         }
 
-        // Step 4: No security code required - sign in the user now
-        const { error: finalSignInError } = await signIn(formData.email, formData.password);
-        if (finalSignInError) {
-          setErrors([finalSignInError.message]);
-        }
-        // Navigation will happen automatically via useAuth hook
+        // Step 5: No security code required - reset flag and continue with login
+        setRequiresSecurityCode(false);
+        // User is already signed in, navigation will happen automatically
       }
     } catch (error) {
       console.error('Auth error:', error);
+      setRequiresSecurityCode(false); // Reset flag on error
+      await supabase.auth.signOut(); // Clean up any partial auth state
       setErrors(["An unexpected error occurred. Please try again."]);
     } finally {
       setIsLoading(false);
