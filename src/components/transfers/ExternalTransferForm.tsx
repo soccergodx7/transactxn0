@@ -48,39 +48,44 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
     message: string;
     limit: number;
   } | null>(null);
+  const [validationErrors, setValidationErrors] = useState<{[key: string]: string}>({});
+
+  const validateForm = () => {
+    const errors: {[key: string]: string} = {};
+    const required = ['fromAccount', 'recipientName', 'recipientAccount', 'bankName', 'routingCode', 'amount'];
+    
+    // Check required fields
+    required.forEach(field => {
+      if (!formData[field as keyof typeof formData]) {
+        errors[field] = 'This field is required';
+      }
+    });
+
+    // Validate account number length (up to 20 digits)
+    if (formData.recipientAccount && formData.recipientAccount.length > 20) {
+      errors.recipientAccount = 'Account number cannot exceed 20 digits';
+    }
+
+    // Validate amount
+    const amount = parseFloat(formData.amount);
+    if (formData.amount && (isNaN(amount) || amount <= 0)) {
+      errors.amount = 'Please enter a valid amount greater than 0';
+    }
+
+    // Check sufficient balance
+    const selectedAccount = accounts.find(acc => acc.id === formData.fromAccount);
+    if (selectedAccount && amount > selectedAccount.balance) {
+      errors.amount = 'Your account balance is insufficient for this transfer';
+    }
+
+    setValidationErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.fromAccount || !formData.amount || !formData.recipientName || !formData.recipientAccount || !formData.bankName || !formData.routingCode) {
-      toast({
-        title: "Error",
-        description: "Please fill in all required fields.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    // Validate account number length (up to 20 digits)
-    if (formData.recipientAccount.length > 20) {
-      toast({
-        title: "Error",
-        description: "Account number cannot exceed 20 digits.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const amount = parseDecimalAmount(formData.amount);
-    if (amount <= 0) {
-      toast({
-        title: "Error",
-        description: "Amount must be greater than 0.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    // Proceed to review step
+    
+    if (!validateForm()) return;
     setTransferStep('review');
   };
 
@@ -175,6 +180,7 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
       bankName: "",
       routingCode: ""
     });
+    setValidationErrors({});
     setTransferStep('form');
     setTransferResult(null);
     onTransferComplete();
@@ -226,7 +232,7 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
             <Select value={formData.fromAccount} onValueChange={(value) => 
               setFormData({...formData, fromAccount: value})
             }>
-              <SelectTrigger>
+              <SelectTrigger className={validationErrors.fromAccount ? 'border-red-500' : ''}>
                 <SelectValue placeholder="Select source account" />
               </SelectTrigger>
               <SelectContent>
@@ -237,6 +243,9 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
                 ))}
               </SelectContent>
             </Select>
+            {validationErrors.fromAccount && (
+              <p className="text-sm text-red-500">{validationErrors.fromAccount}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -247,7 +256,11 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
                 placeholder="John Doe"
                 value={formData.recipientName}
                 onChange={(e) => setFormData({...formData, recipientName: e.target.value})}
+                className={validationErrors.recipientName ? 'border-red-500' : ''}
               />
+              {validationErrors.recipientName && (
+                <p className="text-sm text-red-500">{validationErrors.recipientName}</p>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -258,7 +271,11 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
                 maxLength={20}
                 value={formData.recipientAccount}
                 onChange={(e) => setFormData({...formData, recipientAccount: e.target.value})}
+                className={validationErrors.recipientAccount ? 'border-red-500' : ''}
               />
+              {validationErrors.recipientAccount && (
+                <p className="text-sm text-red-500">{validationErrors.recipientAccount}</p>
+              )}
             </div>
           </div>
 
@@ -270,7 +287,11 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
                 placeholder="Bank of America"
                 value={formData.bankName}
                 onChange={(e) => setFormData({...formData, bankName: e.target.value})}
+                className={validationErrors.bankName ? 'border-red-500' : ''}
               />
+              {validationErrors.bankName && (
+                <p className="text-sm text-red-500">{validationErrors.bankName}</p>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -280,7 +301,11 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
                 placeholder="021000322"
                 value={formData.routingCode}
                 onChange={(e) => setFormData({...formData, routingCode: e.target.value})}
+                className={validationErrors.routingCode ? 'border-red-500' : ''}
               />
+              {validationErrors.routingCode && (
+                <p className="text-sm text-red-500">{validationErrors.routingCode}</p>
+              )}
             </div>
           </div>
 
@@ -294,7 +319,11 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
               placeholder="0.00"
               value={formData.amount}
               onChange={(e) => setFormData({...formData, amount: e.target.value})}
+              className={validationErrors.amount ? 'border-red-500' : ''}
             />
+            {validationErrors.amount && (
+              <p className="text-sm text-red-500">{validationErrors.amount}</p>
+            )}
           </div>
 
           <div className="space-y-2">

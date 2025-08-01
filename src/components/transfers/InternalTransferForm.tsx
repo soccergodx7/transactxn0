@@ -39,38 +39,42 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
     description: ""
   });
   
+  const [validationErrors, setValidationErrors] = useState<{[key: string]: string}>({});
+  
+
+  const validateForm = () => {
+    const errors: {[key: string]: string} = {};
+    
+    // Check required fields
+    if (!formData.fromAccount) errors.fromAccount = 'Please select a source account';
+    if (!formData.toAccount) errors.toAccount = 'Please select a destination account';
+    if (!formData.amount) errors.amount = 'Please enter an amount';
+    
+    // Validate amount
+    const amount = parseFloat(formData.amount);
+    if (formData.amount && (isNaN(amount) || amount <= 0)) {
+      errors.amount = 'Please enter a valid amount greater than 0';
+    }
+
+    // Check if same account
+    if (formData.fromAccount === formData.toAccount && formData.fromAccount) {
+      errors.toAccount = 'Cannot transfer to the same account';
+    }
+
+    // Check sufficient balance
+    const selectedAccount = accounts.find(acc => acc.id === formData.fromAccount);
+    if (selectedAccount && amount > selectedAccount.balance) {
+      errors.amount = 'Your account balance is insufficient for this transfer';
+    }
+
+    setValidationErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.fromAccount || !formData.toAccount || !formData.amount) {
-      toast({
-        title: "Error",
-        description: "Please fill in all required fields.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (formData.fromAccount === formData.toAccount) {
-      toast({
-        title: "Error",
-        description: "Cannot transfer to the same account.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const amount = parseDecimalAmount(formData.amount);
-    if (amount <= 0) {
-      toast({
-        title: "Error",
-        description: "Amount must be greater than 0.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    // Proceed to review step
+    
+    if (!validateForm()) return;
     setTransferStep('review');
   };
 
@@ -139,6 +143,7 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
       amount: "",
       description: ""
     });
+    setValidationErrors({});
     setTransferStep('form');
     setTransferResult(null);
     onTransferComplete();
@@ -189,7 +194,7 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                 <Select value={formData.fromAccount} onValueChange={(value) => 
                   setFormData({...formData, fromAccount: value})
                 }>
-                  <SelectTrigger>
+                  <SelectTrigger className={validationErrors.fromAccount ? 'border-red-500' : ''}>
                     <SelectValue placeholder="Select source account" />
                   </SelectTrigger>
                   <SelectContent>
@@ -200,6 +205,9 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                     ))}
                   </SelectContent>
                 </Select>
+                {validationErrors.fromAccount && (
+                  <p className="text-sm text-red-500">{validationErrors.fromAccount}</p>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -207,7 +215,7 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                 <Select value={formData.toAccount} onValueChange={(value) => 
                   setFormData({...formData, toAccount: value})
                 }>
-                  <SelectTrigger>
+                  <SelectTrigger className={validationErrors.toAccount ? 'border-red-500' : ''}>
                     <SelectValue placeholder="Select destination account" />
                   </SelectTrigger>
                   <SelectContent>
@@ -218,6 +226,9 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                     ))}
                   </SelectContent>
                 </Select>
+                {validationErrors.toAccount && (
+                  <p className="text-sm text-red-500">{validationErrors.toAccount}</p>
+                )}
               </div>
             </div>
 
@@ -231,7 +242,11 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                 placeholder="0.00"
                 value={formData.amount}
                 onChange={(e) => setFormData({...formData, amount: e.target.value})}
+                className={validationErrors.amount ? 'border-red-500' : ''}
               />
+              {validationErrors.amount && (
+                <p className="text-sm text-red-500">{validationErrors.amount}</p>
+              )}
             </div>
 
             <div className="space-y-2">
