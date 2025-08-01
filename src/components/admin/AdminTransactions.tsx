@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Activity } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Activity, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { AdminCreatedTransactions } from "./AdminCreatedTransactions";
 
 interface Transaction {
   id: string;
@@ -126,82 +128,101 @@ export const AdminTransactions = () => {
 
   return (
     <div className="space-y-6">
-      <Card className="shadow-banking">
-        <CardHeader>
-          <CardTitle className="text-primary flex items-center space-x-2">
-            <Activity className="h-5 w-5" />
-            <span>All Transactions</span>
-          </CardTitle>
-          <CardDescription>
-            Complete transaction history across all accounts
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-left p-3 font-medium">Date</th>
-                    <th className="text-left p-3 font-medium">User</th>
-                    <th className="text-left p-3 font-medium">Account</th>
-                    <th className="text-left p-3 font-medium">Type</th>
-                    <th className="text-left p-3 font-medium">Description</th>
-                    <th className="text-right p-3 font-medium">Amount</th>
-                    <th className="text-center p-3 font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {transactions.map((transaction) => (
-                    <tr key={transaction.id} className="border-b hover:bg-gray-50">
-                      <td className="p-3 text-sm">
-                        {new Date(transaction.created_at).toLocaleDateString()}
-                      </td>
-                      <td className="p-3">
-                        <div>
-                          <p className="font-medium text-sm">{transaction.user_name || 'Unknown'}</p>
-                          <p className="text-xs text-muted-foreground">{transaction.user_email}</p>
-                        </div>
-                      </td>
-                      <td className="p-3">
-                        <div>
-                          <p className="font-medium text-sm capitalize">{transaction.account_type}</p>
-                          <p className="text-xs text-muted-foreground">{transaction.account_number}</p>
-                        </div>
-                      </td>
-                      <td className="p-3">
-                        <Badge className={getTypeColor(transaction.type || transaction.transaction_type)}>
-                          {(transaction.type || transaction.transaction_type)?.replace('_', ' ').toUpperCase()}
-                        </Badge>
-                      </td>
-                      <td className="p-3 text-sm max-w-xs truncate">
-                        {transaction.description}
-                      </td>
-                      <td className="p-3 text-right font-semibold">
-                        ${transaction.amount?.toFixed(2)}
-                      </td>
-                      <td className="p-3 text-center">
-                        <Badge className={getStatusColor(transaction.status)}>
-                          {transaction.status?.toUpperCase()}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {transactions.length === 0 && (
-                <div className="text-center py-8 text-muted-foreground">
-                  No transactions found
+      <Tabs defaultValue="all" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="all" className="flex items-center gap-2">
+            <Activity className="h-4 w-4" />
+            All Transactions
+          </TabsTrigger>
+          <TabsTrigger value="admin" className="flex items-center gap-2">
+            <Settings className="h-4 w-4" />
+            Admin Transactions
+          </TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="all" className="space-y-4">
+          <Card className="shadow-banking">
+            <CardHeader>
+              <CardTitle className="text-primary flex items-center space-x-2">
+                <Activity className="h-5 w-5" />
+                <span>All Transactions</span>
+              </CardTitle>
+              <CardDescription>
+                Complete transaction history across all accounts
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left p-3 font-medium">Date</th>
+                        <th className="text-left p-3 font-medium">User</th>
+                        <th className="text-left p-3 font-medium">Account</th>
+                        <th className="text-left p-3 font-medium">Type</th>
+                        <th className="text-left p-3 font-medium">Description</th>
+                        <th className="text-right p-3 font-medium">Amount</th>
+                        <th className="text-center p-3 font-medium">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {transactions.map((transaction) => (
+                        <tr key={transaction.id} className="border-b hover:bg-gray-50">
+                          <td className="p-3 text-sm">
+                            {new Date(transaction.created_at).toLocaleDateString()}
+                          </td>
+                          <td className="p-3">
+                            <div>
+                              <p className="font-medium text-sm">{transaction.user_name || 'Unknown'}</p>
+                              <p className="text-xs text-muted-foreground">{transaction.user_email}</p>
+                            </div>
+                          </td>
+                          <td className="p-3">
+                            <div>
+                              <p className="font-medium text-sm capitalize">{transaction.account_type}</p>
+                              <p className="text-xs text-muted-foreground">{transaction.account_number}</p>
+                            </div>
+                          </td>
+                          <td className="p-3">
+                            <Badge className={getTypeColor(transaction.type || transaction.transaction_type)}>
+                              {(transaction.type || transaction.transaction_type)?.replace('_', ' ').toUpperCase()}
+                            </Badge>
+                          </td>
+                          <td className="p-3 text-sm max-w-xs truncate">
+                            {transaction.description}
+                          </td>
+                          <td className="p-3 text-right font-semibold">
+                            ${transaction.amount?.toFixed(2)}
+                          </td>
+                          <td className="p-3 text-center">
+                            <Badge className={getStatusColor(transaction.status)}>
+                              {transaction.status?.toUpperCase()}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {transactions.length === 0 && (
+                    <div className="text-center py-8 text-muted-foreground">
+                      No transactions found
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        </TabsContent>
+        
+        <TabsContent value="admin" className="space-y-4">
+          <AdminCreatedTransactions />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 };

@@ -74,6 +74,44 @@ export type Database = {
           },
         ]
       }
+      account_transfer_limits: {
+        Row: {
+          account_id: string
+          created_at: string
+          created_by: string | null
+          custom_message: string | null
+          id: string
+          transfer_limit: number
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          created_by?: string | null
+          custom_message?: string | null
+          id?: string
+          transfer_limit: number
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          created_by?: string | null
+          custom_message?: string | null
+          id?: string
+          transfer_limit?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_transfer_limits_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       accounts: {
         Row: {
           account_number: string
@@ -1284,12 +1322,29 @@ export type Database = {
         Args: { p_loan_id: string }
         Returns: Json
       }
+      admin_delete_transaction: {
+        Args: { p_transaction_id: string }
+        Returns: Json
+      }
+      admin_update_transaction: {
+        Args: {
+          p_transaction_id: string
+          p_new_amount: number
+          p_new_description: string
+          p_new_date: string
+        }
+        Returns: Json
+      }
       approve_foreign_remittance: {
         Args: {
           p_remittance_id: string
           p_action: string
           p_admin_notes?: string
         }
+        Returns: Json
+      }
+      check_transfer_limit: {
+        Args: { p_account_id: string; p_amount: number }
         Returns: Json
       }
       create_notification: {
@@ -1324,6 +1379,13 @@ export type Database = {
       generate_monthly_statement: {
         Args: { p_account_id: string; p_year: number; p_month: number }
         Returns: string
+      }
+      get_account_transfer_limit: {
+        Args: { p_account_id: string }
+        Returns: {
+          transfer_limit: number
+          custom_message: string
+        }[]
       }
       get_active_template: {
         Args: { p_template_name: string }
@@ -1426,6 +1488,14 @@ export type Database = {
       seed_user_data: {
         Args: { p_user_id: string; p_email: string }
         Returns: undefined
+      }
+      set_account_transfer_limit: {
+        Args: {
+          p_account_id: string
+          p_transfer_limit: number
+          p_custom_message?: string
+        }
+        Returns: Json
       }
       toggle_security_code: {
         Args: { p_user_id: string; p_enabled: boolean }
