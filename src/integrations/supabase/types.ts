@@ -1468,6 +1468,10 @@ export type Database = {
             }
         Returns: Json
       }
+      validate_user_credentials: {
+        Args: { p_email: string; p_password: string }
+        Returns: Json
+      }
       verify_security_code: {
         Args: {
           p_user_id: string
