@@ -283,24 +283,24 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden">
-        <DialogHeader>
+      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col">
+        <DialogHeader className="flex-shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <User className="h-5 w-5" />
             User Profile Settings - {user?.full_name}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex-1 overflow-hidden">
+        <div className="flex-1 min-h-0">
           <Tabs defaultValue="personal" className="h-full flex flex-col">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-4 flex-shrink-0">
               <TabsTrigger value="personal">Personal Information</TabsTrigger>
               <TabsTrigger value="contact">Contact Information</TabsTrigger>
               <TabsTrigger value="nextofkin">Next of Kin</TabsTrigger>
               <TabsTrigger value="loansettings">Account Settings</TabsTrigger>
             </TabsList>
 
-            <div className="flex-1 overflow-y-auto space-y-4 mt-4">
+            <div className="flex-1 overflow-y-auto space-y-4 mt-4 pr-2">
               <TabsContent value="personal" className="space-y-4 mt-0">
                 <Card>
                   <CardHeader>
