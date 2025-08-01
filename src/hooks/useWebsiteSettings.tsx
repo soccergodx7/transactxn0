@@ -33,10 +33,10 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
       if (data && data.length > 0) {
         const settingsData = data[0];
         setSettings({
-          bankName: settingsData.bank_name || 'StarBank',
+          bankName: settingsData.bank_name || 'Your Bank',
           bankAddress: settingsData.bank_address || '123 Main Street, Cityville, ST 12345',
           bankPhone: settingsData.bank_phone || '(555) 123-4567',
-          contactEmail: settingsData.contact_email || 'info@starbank.com',
+          contactEmail: settingsData.contact_email || 'info@yourbank.com',
           logoUrl: settingsData.logo_url,
           faviconUrl: settingsData.favicon_url,
           emailAlertsEnabled: settingsData.email_alerts_enabled ?? true,
@@ -44,10 +44,10 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
       } else {
         // Default settings if no data found
         setSettings({
-          bankName: 'StarBank',
+          bankName: 'Your Bank',
           bankAddress: '123 Main Street, Cityville, ST 12345',
           bankPhone: '(555) 123-4567',
-          contactEmail: 'info@starbank.com',
+          contactEmail: 'info@yourbank.com',
           logoUrl: null,
           faviconUrl: null,
           emailAlertsEnabled: true,
@@ -57,10 +57,10 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
       console.error('Error fetching website settings:', error);
       // Set default settings on error
       setSettings({
-        bankName: 'StarBank',
+        bankName: 'Your Bank',
         bankAddress: '123 Main Street, Cityville, ST 12345',
         bankPhone: '(555) 123-4567',
-        contactEmail: 'info@starbank.com',
+        contactEmail: 'info@yourbank.com',
         logoUrl: null,
         faviconUrl: null,
         emailAlertsEnabled: true,

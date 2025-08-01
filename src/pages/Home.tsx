@@ -12,7 +12,7 @@ import securityImage from "@/assets/security-lock.jpg";
 import bankBuildingImage from "@/assets/bank-building.jpg";
 
 const Home = () => {
-  const { settings } = useWebsiteSettings();
+  const { settings, isLoading } = useWebsiteSettings();
   
   return (
     <div className="min-h-screen bg-background">
@@ -34,7 +34,7 @@ const Home = () => {
               <span className="block text-gold mt-2">For Your Future</span>
             </h1>
             <p className="text-base sm:text-lg lg:text-xl xl:text-2xl mb-6 lg:mb-8 max-w-3xl mx-auto text-primary-foreground/90">
-              Experience the next generation of banking with {settings?.bankName || 'StarBank'}. Your security is our priority, 
+              Experience the next generation of banking with {!isLoading && settings?.bankName}. Your security is our priority, 
               your success is our mission.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 lg:gap-4 justify-center max-w-lg mx-auto">
@@ -60,7 +60,7 @@ const Home = () => {
         <div className="container mx-auto px-4">
           <ScrollAnimation direction="up">
             <div className="text-center mb-12 lg:mb-16">
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-primary mb-3 lg:mb-4">Why Choose {settings?.bankName || 'StarBank'}?</h2>
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-primary mb-3 lg:mb-4">Why Choose {!isLoading && settings?.bankName}?</h2>
               <p className="text-base lg:text-xl text-muted-foreground max-w-2xl mx-auto">
                 We combine cutting-edge technology with personalized service to deliver 
                 the banking experience you deserve.
@@ -112,7 +112,7 @@ const Home = () => {
               <CardContent>
                 <CardDescription className="text-center">
                   With decades of experience and a commitment to excellence, 
-                  {settings?.bankName || 'StarBank'} has been the foundation of financial security for families nationwide.
+                  {!isLoading && settings?.bankName} has been the foundation of financial security for families nationwide.
                 </CardDescription>
               </CardContent>
             </Card>
@@ -166,7 +166,7 @@ const Home = () => {
           <div className="container mx-auto px-4 text-center text-white">
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-3 lg:mb-4">Ready to Get Started?</h2>
             <p className="text-base lg:text-xl mb-6 lg:mb-8 max-w-2xl mx-auto text-primary-foreground/90">
-              Join thousands of satisfied customers who trust {settings?.bankName || 'StarBank'} with their financial future.
+              Join thousands of satisfied customers who trust {!isLoading && settings?.bankName} with their financial future.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 lg:gap-4 justify-center max-w-lg mx-auto">
               <Button variant="gold" size="lg" asChild>

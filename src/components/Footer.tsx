@@ -3,7 +3,7 @@ import { Vault } from "lucide-react";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
 
 const Footer = () => {
-  const { settings } = useWebsiteSettings();
+  const { settings, isLoading } = useWebsiteSettings();
   
   return (
     <footer className="bg-primary text-primary-foreground">
@@ -11,33 +11,37 @@ const Footer = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
           {/* Logo and Description */}
           <div className="col-span-1 sm:col-span-2 lg:col-span-2">
-            <div className="flex items-center space-x-2 mb-4">
-              {settings?.logoUrl ? (
-                <img 
-                  src={settings.logoUrl} 
-                  alt={`${settings.bankName} logo`}
-                  className="h-8 lg:h-12 w-auto object-contain max-w-[150px] lg:max-w-[200px]"
-                />
-              ) : (
-                <>
-                  <div className="w-8 h-8 bg-gold rounded-lg flex items-center justify-center">
-                    <Vault className="h-5 w-5 text-primary" />
-                  </div>
-                  <div>
-                    <span className="text-lg lg:text-xl font-bold text-white">
-                      {settings?.bankName || 'StarBank'}
-                    </span>
-                  </div>
-                </>
-              )}
-            </div>
-            <p className="text-primary-foreground/80 mb-4 max-w-md text-sm lg:text-base">
-              Your trusted partner in secure digital banking. We provide innovative financial solutions 
-              with the highest standards of security and customer service.
-            </p>
-            <p className="text-xs lg:text-sm text-primary-foreground/60">
-              © 2024 {settings?.bankName || 'StarBank'}. All rights reserved. | Member FDIC
-            </p>
+            {!isLoading && settings && (
+              <>
+                <div className="flex items-center space-x-2 mb-4">
+                  {settings.logoUrl ? (
+                    <img 
+                      src={settings.logoUrl} 
+                      alt={`${settings.bankName} logo`}
+                      className="h-8 lg:h-12 w-auto object-contain max-w-[150px] lg:max-w-[200px]"
+                    />
+                  ) : (
+                    <>
+                      <div className="w-8 h-8 bg-gold rounded-lg flex items-center justify-center">
+                        <Vault className="h-5 w-5 text-primary" />
+                      </div>
+                      <div>
+                        <span className="text-lg lg:text-xl font-bold text-white">
+                          {settings.bankName}
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+                <p className="text-primary-foreground/80 mb-4 max-w-md text-sm lg:text-base">
+                  Your trusted partner in secure digital banking. We provide innovative financial solutions 
+                  with the highest standards of security and customer service.
+                </p>
+                <p className="text-xs lg:text-sm text-primary-foreground/60">
+                  © 2024 {settings.bankName}. All rights reserved. | Member FDIC
+                </p>
+              </>
+            )}
           </div>
 
           {/* Quick Links */}
@@ -70,11 +74,13 @@ const Footer = () => {
           {/* Contact Info */}
           <div className="col-span-1">
             <h3 className="font-semibold mb-3 lg:mb-4 text-gold text-sm lg:text-base">Contact Info</h3>
-            <div className="space-y-2 text-primary-foreground/80 text-sm lg:text-base">
-              <p className="break-words">{settings?.bankAddress || '123 Main Street, Cityville, ST 12345'}</p>
-              <p>Phone: {settings?.bankPhone || '(555) 123-4567'}</p>
-              <p className="break-words">Email: {settings?.contactEmail || 'info@starbank.com'}</p>
-            </div>
+            {!isLoading && settings && (
+              <div className="space-y-2 text-primary-foreground/80 text-sm lg:text-base">
+                <p className="break-words">{settings.bankAddress}</p>
+                <p>Phone: {settings.bankPhone}</p>
+                <p className="break-words">Email: {settings.contactEmail}</p>
+              </div>
+            )}
           </div>
         </div>
       </div>

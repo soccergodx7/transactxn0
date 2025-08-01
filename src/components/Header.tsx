@@ -15,7 +15,7 @@ import { useState } from "react";
 
 const Header = () => {
   const location = useLocation();
-  const { settings } = useWebsiteSettings();
+  const { settings, isLoading } = useWebsiteSettings();
   const [isOpen, setIsOpen] = useState(false);
   
   return (
@@ -24,22 +24,26 @@ const Header = () => {
         <div className="flex items-center justify-between">
           {/* Logo */}
           <Link to="/" className="flex items-center space-x-2 lg:space-x-3 group">
-            {settings?.logoUrl ? (
-              <img 
-                src={settings.logoUrl} 
-                alt={`${settings.bankName} logo`}
-                className="h-8 lg:h-12 w-auto object-contain max-w-[120px] lg:max-w-[200px] shadow-lg group-hover:shadow-primary/25 transition-all duration-300 group-hover:scale-105"
-              />
-            ) : (
+            {!isLoading && (
               <>
-                <div className="w-8 h-8 lg:w-12 lg:h-12 gradient-primary rounded-lg lg:rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-primary/25 transition-all duration-300 group-hover:scale-105">
-                  <Vault className="h-4 w-4 lg:h-7 lg:w-7 text-white" />
-                </div>
-                <div className="hidden sm:block">
-                  <span className="text-lg lg:text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">
-                    {settings?.bankName || 'StarBank'}
-                  </span>
-                </div>
+                {settings?.logoUrl ? (
+                  <img 
+                    src={settings.logoUrl} 
+                    alt={`${settings.bankName} logo`}
+                    className="h-8 lg:h-12 w-auto object-contain max-w-[120px] lg:max-w-[200px] shadow-lg group-hover:shadow-primary/25 transition-all duration-300 group-hover:scale-105"
+                  />
+                ) : (
+                  <>
+                    <div className="w-8 h-8 lg:w-12 lg:h-12 gradient-primary rounded-lg lg:rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-primary/25 transition-all duration-300 group-hover:scale-105">
+                      <Vault className="h-4 w-4 lg:h-7 lg:w-7 text-white" />
+                    </div>
+                    <div className="hidden sm:block">
+                      <span className="text-lg lg:text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">
+                        {settings?.bankName}
+                      </span>
+                    </div>
+                  </>
+                )}
               </>
             )}
           </Link>
@@ -199,14 +203,16 @@ const Header = () => {
               <SheetContent side="right" className="w-[300px] sm:w-[400px]">
                 <div className="flex flex-col space-y-4 mt-4">
                   {/* Mobile Logo */}
-                  <div className="flex items-center space-x-2 pb-4 border-b">
-                    <div className="w-8 h-8 gradient-primary rounded-lg flex items-center justify-center">
-                      <Vault className="h-5 w-5 text-white" />
+                  {!isLoading && settings && (
+                    <div className="flex items-center space-x-2 pb-4 border-b">
+                      <div className="w-8 h-8 gradient-primary rounded-lg flex items-center justify-center">
+                        <Vault className="h-5 w-5 text-white" />
+                      </div>
+                      <span className="text-xl font-bold text-primary">
+                        {settings.bankName}
+                      </span>
                     </div>
-                    <span className="text-xl font-bold text-primary">
-                      {settings?.bankName || 'StarBank'}
-                    </span>
-                  </div>
+                  )}
 
                   {/* Mobile Navigation Links */}
                   <div className="space-y-2">
