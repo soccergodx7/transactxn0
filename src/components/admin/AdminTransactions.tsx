@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Activity, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { formatAmount } from "@/lib/utils";
 import { AdminCreatedTransactions } from "./AdminCreatedTransactions";
 
 interface Transaction {
@@ -197,7 +198,7 @@ export const AdminTransactions = () => {
                             {transaction.description}
                           </td>
                           <td className="p-3 text-right font-semibold">
-                            ${transaction.amount?.toFixed(2)}
+                            ${formatAmount(transaction.amount || 0)}
                           </td>
                           <td className="p-3 text-center">
                             <Badge className={getStatusColor(transaction.status)}>
