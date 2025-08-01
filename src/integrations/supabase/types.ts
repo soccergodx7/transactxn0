@@ -1424,7 +1424,7 @@ export type Database = {
         Returns: undefined
       }
       seed_user_data: {
-        Args: { user_id: string; user_email: string }
+        Args: { p_user_id: string; p_email: string }
         Returns: undefined
       }
       toggle_security_code: {
@@ -1442,7 +1442,9 @@ export type Database = {
         Returns: Json
       }
       update_security_code: {
-        Args: { p_user_id: string; p_old_code: string; p_new_code: string }
+        Args:
+          | { p_user_id: string; p_old_code: string; p_new_code: string }
+          | { p_user_id: string; p_security_code: string }
         Returns: Json
       }
       update_website_settings: {
