@@ -35,6 +35,7 @@ export function TransferLimitDialog({ isOpen, onClose, accountId, accountNumber,
     }
   }, [isOpen, accountId]);
 
+
   const fetchExistingLimit = async () => {
     setIsLoadingData(true);
     try {
@@ -50,11 +51,11 @@ export function TransferLimitDialog({ isOpen, onClose, accountId, accountNumber,
       if (data && data.length > 0) {
         const limitData = data[0] as TransferLimit;
         setTransferLimit(limitData.transfer_limit.toString());
-        setCustomMessage(limitData.custom_message || '');
+        setCustomMessage(limitData.custom_message || defaultMessage);
       } else {
-        // No existing limit
+        // No existing limit - set default message
         setTransferLimit('');
-        setCustomMessage('');
+        setCustomMessage(defaultMessage);
       }
     } catch (error) {
       console.error('Error fetching transfer limit:', error);
@@ -148,7 +149,7 @@ export function TransferLimitDialog({ isOpen, onClose, accountId, accountNumber,
                 className="resize-none"
               />
               <p className="text-xs text-muted-foreground">
-                Leave empty to use the default message. The amount will be automatically formatted.
+                You can edit this message as needed. The amount will be automatically formatted in the notification.
               </p>
             </div>
 
