@@ -657,12 +657,14 @@ export const InternationalTransfer = () => {
       <TransferProgressModal
         open={transferStep === 'progress'}
         onComplete={() => setTransferStep('confirmation')}
+        onCancel={() => setTransferStep('form')}
         transferType="international"
         transferData={{
           amount: parseFloat(formData.amount),
           recipientName: formData.recipientName,
           bankName: formData.bankName
         }}
+        userId={user?.id}
       />
 
       {/* Confirmation Page */}

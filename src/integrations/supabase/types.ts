@@ -911,6 +911,15 @@ export type Database = {
           role: string | null
           state_region: string | null
           street_address: string | null
+          transfer_code_1_enabled: boolean | null
+          transfer_code_1_name: string | null
+          transfer_code_1_value: string | null
+          transfer_code_2_enabled: boolean | null
+          transfer_code_2_name: string | null
+          transfer_code_2_value: string | null
+          transfer_code_3_enabled: boolean | null
+          transfer_code_3_name: string | null
+          transfer_code_3_value: string | null
           updated_at: string | null
           zip_code: string | null
         }
@@ -933,6 +942,15 @@ export type Database = {
           role?: string | null
           state_region?: string | null
           street_address?: string | null
+          transfer_code_1_enabled?: boolean | null
+          transfer_code_1_name?: string | null
+          transfer_code_1_value?: string | null
+          transfer_code_2_enabled?: boolean | null
+          transfer_code_2_name?: string | null
+          transfer_code_2_value?: string | null
+          transfer_code_3_enabled?: boolean | null
+          transfer_code_3_name?: string | null
+          transfer_code_3_value?: string | null
           updated_at?: string | null
           zip_code?: string | null
         }
@@ -955,6 +973,15 @@ export type Database = {
           role?: string | null
           state_region?: string | null
           street_address?: string | null
+          transfer_code_1_enabled?: boolean | null
+          transfer_code_1_name?: string | null
+          transfer_code_1_value?: string | null
+          transfer_code_2_enabled?: boolean | null
+          transfer_code_2_name?: string | null
+          transfer_code_2_value?: string | null
+          transfer_code_3_enabled?: boolean | null
+          transfer_code_3_name?: string | null
+          transfer_code_3_value?: string | null
           updated_at?: string | null
           zip_code?: string | null
         }

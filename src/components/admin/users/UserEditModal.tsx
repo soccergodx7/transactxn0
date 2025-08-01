@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { User, Contact, Users, Save, X, DollarSign, AlertCircle } from "lucide-react";
+import { User, Contact, Users, Save, X, DollarSign, AlertCircle, Shield } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 
 interface UserData {
@@ -60,6 +60,19 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     email: "",
   });
   const [loanApplicationsAllowed, setLoanApplicationsAllowed] = useState(true);
+  
+  // Transfer codes state
+  const [transferCodesData, setTransferCodesData] = useState({
+    code1Enabled: false,
+    code1Name: "",
+    code1Value: "",
+    code2Enabled: false,
+    code2Name: "",
+    code2Value: "",
+    code3Enabled: false,
+    code3Name: "",
+    code3Value: "",
+  });
 
   useEffect(() => {
     if (user && open) {
@@ -87,13 +100,37 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('loan_applications_allowed')
+        .select(`
+          loan_applications_allowed,
+          transfer_code_1_enabled,
+          transfer_code_1_name,
+          transfer_code_1_value,
+          transfer_code_2_enabled,
+          transfer_code_2_name,
+          transfer_code_2_value,
+          transfer_code_3_enabled,
+          transfer_code_3_name,
+          transfer_code_3_value
+        `)
         .eq('id', userId)
         .single();
 
       if (error) throw error;
       
       setLoanApplicationsAllowed(data.loan_applications_allowed ?? true);
+      
+      // Set transfer codes data
+      setTransferCodesData({
+        code1Enabled: data.transfer_code_1_enabled ?? false,
+        code1Name: data.transfer_code_1_name ?? "",
+        code1Value: data.transfer_code_1_value ?? "",
+        code2Enabled: data.transfer_code_2_enabled ?? false,
+        code2Name: data.transfer_code_2_name ?? "",
+        code2Value: data.transfer_code_2_value ?? "",
+        code3Enabled: data.transfer_code_3_enabled ?? false,
+        code3Name: data.transfer_code_3_name ?? "",
+        code3Value: data.transfer_code_3_value ?? "",
+      });
     } catch (error) {
       console.error('Error fetching user profile:', error);
     }
@@ -147,12 +184,19 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     }));
   };
 
+  const handleTransferCodeUpdate = (field: keyof typeof transferCodesData, value: string | boolean) => {
+    setTransferCodesData(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
   const handleSave = async () => {
     if (!user) return;
 
     setLoading(true);
     try {
-      // Update profile
+      // Update profile including transfer codes
       const { error: profileError } = await supabase
         .from('profiles')
         .update({
@@ -165,6 +209,15 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
           address: formData.address || null,
           account_locked: formData.account_locked,
           loan_applications_allowed: loanApplicationsAllowed,
+          transfer_code_1_enabled: transferCodesData.code1Enabled,
+          transfer_code_1_name: transferCodesData.code1Enabled ? transferCodesData.code1Name : null,
+          transfer_code_1_value: transferCodesData.code1Enabled ? transferCodesData.code1Value : null,
+          transfer_code_2_enabled: transferCodesData.code2Enabled,
+          transfer_code_2_name: transferCodesData.code2Enabled ? transferCodesData.code2Name : null,
+          transfer_code_2_value: transferCodesData.code2Enabled ? transferCodesData.code2Value : null,
+          transfer_code_3_enabled: transferCodesData.code3Enabled,
+          transfer_code_3_name: transferCodesData.code3Enabled ? transferCodesData.code3Name : null,
+          transfer_code_3_value: transferCodesData.code3Enabled ? transferCodesData.code3Value : null,
         })
         .eq('id', user.id);
 
@@ -476,6 +529,149 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                         </CardContent>
                       </Card>
                     )}
+                  </CardContent>
+                </Card>
+
+                {/* Transfer Codes Section */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Shield className="h-4 w-4" />
+                      Transfer Codes
+                    </CardTitle>
+                    <CardDescription>
+                      Configure transfer verification codes for international transfers
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    {/* Code 1 */}
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="code1-toggle">Code 1</Label>
+                          <p className="text-sm text-muted-foreground">
+                            Enable first verification code for international transfers
+                          </p>
+                        </div>
+                        <Switch 
+                          id="code1-toggle"
+                          checked={transferCodesData.code1Enabled}
+                          onCheckedChange={(checked) => handleTransferCodeUpdate('code1Enabled', checked)}
+                        />
+                      </div>
+                      
+                      {transferCodesData.code1Enabled && (
+                        <div className="grid grid-cols-2 gap-4 pl-4 border-l-2 border-primary/20">
+                          <div>
+                            <Label htmlFor="code1-name">Code Name (max 100 characters)</Label>
+                            <Input
+                              id="code1-name"
+                              value={transferCodesData.code1Name}
+                              onChange={(e) => handleTransferCodeUpdate('code1Name', e.target.value.slice(0, 100))}
+                              placeholder="e.g., Transfer Security PIN"
+                              maxLength={100}
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="code1-value">Code Value (10 alphanumeric characters)</Label>
+                            <Input
+                              id="code1-value"
+                              value={transferCodesData.code1Value}
+                              onChange={(e) => handleTransferCodeUpdate('code1Value', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                              placeholder="ABC1234567"
+                              maxLength={10}
+                              className="font-mono"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Code 2 */}
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="code2-toggle">Code 2</Label>
+                          <p className="text-sm text-muted-foreground">
+                            Enable second verification code for international transfers
+                          </p>
+                        </div>
+                        <Switch 
+                          id="code2-toggle"
+                          checked={transferCodesData.code2Enabled}
+                          onCheckedChange={(checked) => handleTransferCodeUpdate('code2Enabled', checked)}
+                        />
+                      </div>
+                      
+                      {transferCodesData.code2Enabled && (
+                        <div className="grid grid-cols-2 gap-4 pl-4 border-l-2 border-primary/20">
+                          <div>
+                            <Label htmlFor="code2-name">Code Name (max 100 characters)</Label>
+                            <Input
+                              id="code2-name"
+                              value={transferCodesData.code2Name}
+                              onChange={(e) => handleTransferCodeUpdate('code2Name', e.target.value.slice(0, 100))}
+                              placeholder="e.g., Anti-Fraud Code"
+                              maxLength={100}
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="code2-value">Code Value (10 alphanumeric characters)</Label>
+                            <Input
+                              id="code2-value"
+                              value={transferCodesData.code2Value}
+                              onChange={(e) => handleTransferCodeUpdate('code2Value', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                              placeholder="XYZ9876543"
+                              maxLength={10}
+                              className="font-mono"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Code 3 */}
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="code3-toggle">Code 3</Label>
+                          <p className="text-sm text-muted-foreground">
+                            Enable third verification code for international transfers
+                          </p>
+                        </div>
+                        <Switch 
+                          id="code3-toggle"
+                          checked={transferCodesData.code3Enabled}
+                          onCheckedChange={(checked) => handleTransferCodeUpdate('code3Enabled', checked)}
+                        />
+                      </div>
+                      
+                      {transferCodesData.code3Enabled && (
+                        <div className="grid grid-cols-2 gap-4 pl-4 border-l-2 border-primary/20">
+                          <div>
+                            <Label htmlFor="code3-name">Code Name (max 100 characters)</Label>
+                            <Input
+                              id="code3-name"
+                              value={transferCodesData.code3Name}
+                              onChange={(e) => handleTransferCodeUpdate('code3Name', e.target.value.slice(0, 100))}
+                              placeholder="e.g., Authorization Code"
+                              maxLength={100}
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="code3-value">Code Value (10 alphanumeric characters)</Label>
+                            <Input
+                              id="code3-value"
+                              value={transferCodesData.code3Value}
+                              onChange={(e) => handleTransferCodeUpdate('code3Value', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                              placeholder="DEF1122334"
+                              maxLength={10}
+                              className="font-mono"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
               </TabsContent>
