@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Users, Search, CheckCircle, Lock, Edit, Plus, Trash2, UserPlus, CreditCard, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -60,6 +62,8 @@ export const AdminUsersTab = () => {
   const [newAccountForm, setNewAccountForm] = useState({
     account_type: "checking",
     balance: "0",
+    useAutoGenerate: true,
+    customAccountNumber: "",
   });
   const [deleteConfirmationText, setDeleteConfirmationText] = useState("");
 
@@ -267,24 +271,77 @@ export const AdminUsersTab = () => {
     }
   };
 
+  const validateCustomAccountNumber = (accountNumber: string): string | null => {
+    if (!accountNumber) return "Account number is required";
+    if (accountNumber.length !== 16) return "Account number must be exactly 16 characters";
+    if (!/^[A-Z0-9-]{16}$/.test(accountNumber)) return "Only uppercase letters, numbers, and hyphens allowed";
+    return null;
+  };
+
   const handleAddAccount = async () => {
     if (!selectedUserForAccount) return;
+
+    // Validate custom account number if not using auto-generation
+    if (!newAccountForm.useAutoGenerate) {
+      const validationError = validateCustomAccountNumber(newAccountForm.customAccountNumber);
+      if (validationError) {
+        toast({
+          title: "Error",
+          description: validationError,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Check if custom account number already exists
+      const { data: existingAccount, error: checkError } = await supabase
+        .from('accounts')
+        .select('account_number')
+        .eq('account_number', newAccountForm.customAccountNumber)
+        .single();
+
+      if (checkError && checkError.code !== 'PGRST116') {
+        toast({
+          title: "Error",
+          description: "Failed to validate account number uniqueness",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (existingAccount) {
+        toast({
+          title: "Error",
+          description: "This account number already exists. Please choose a different one.",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
 
     try {
       console.log('Creating account with type:', newAccountForm.account_type);
       
-      // Generate proper account number using the database function
-      const { data: accountNumber, error: numberError } = await supabase
-        .rpc('generate_account_number', { 
-          account_type: newAccountForm.account_type 
-        });
+      let accountNumber;
+      
+      if (newAccountForm.useAutoGenerate) {
+        // Generate proper account number using the database function
+        const { data, error: numberError } = await supabase
+          .rpc('generate_account_number', { 
+            account_type: newAccountForm.account_type 
+          });
 
-      if (numberError) {
-        console.error('Error generating account number:', numberError);
-        throw numberError;
+        if (numberError) {
+          console.error('Error generating account number:', numberError);
+          throw numberError;
+        }
+        accountNumber = data;
+      } else {
+        // Use custom account number
+        accountNumber = newAccountForm.customAccountNumber;
       }
 
-      console.log('Generated account number:', accountNumber);
+      console.log('Using account number:', accountNumber);
 
       const { data: accountData, error } = await supabase
         .from('accounts')
@@ -308,7 +365,12 @@ export const AdminUsersTab = () => {
         description: `${newAccountForm.account_type} account created successfully for ${selectedUserForAccount.full_name}`,
       });
 
-      setNewAccountForm({ account_type: "checking", balance: "0" });
+      setNewAccountForm({ 
+        account_type: "checking", 
+        balance: "0", 
+        useAutoGenerate: true, 
+        customAccountNumber: "" 
+      });
       setAddAccountDialogOpen(false);
       setSelectedUserForAccount(null);
     } catch (error) {
@@ -650,13 +712,20 @@ export const AdminUsersTab = () => {
 
       {/* Add Account Dialog */}
       <Dialog open={addAccountDialogOpen} onOpenChange={setAddAccountDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Add Account</DialogTitle>
             <DialogDescription>
               Create a new bank account for {selectedUserForAccount?.full_name}.
             </DialogDescription>
           </DialogHeader>
+          
+          <Alert className="mb-4">
+            <AlertDescription className="text-sm">
+              ⚠️ <strong>Important:</strong> Account numbers cannot be changed once created.
+            </AlertDescription>
+          </Alert>
+
           <div className="space-y-4">
             <div>
               <Label htmlFor="account_type">Account Type</Label>
@@ -677,6 +746,52 @@ export const AdminUsersTab = () => {
                 </SelectContent>
               </Select>
             </div>
+
+            <div className="space-y-3">
+              <Label>Account Number Generation</Label>
+              <div className="flex items-center space-x-2">
+                <Switch
+                  id="auto-generate"
+                  checked={newAccountForm.useAutoGenerate}
+                  onCheckedChange={(checked) => setNewAccountForm(prev => ({ 
+                    ...prev, 
+                    useAutoGenerate: checked,
+                    customAccountNumber: checked ? "" : prev.customAccountNumber
+                  }))}
+                />
+                <Label htmlFor="auto-generate" className="text-sm">
+                  Auto-generate account number
+                </Label>
+              </div>
+              
+              {!newAccountForm.useAutoGenerate && (
+                <div className="space-y-2">
+                  <Label htmlFor="custom-account">Custom Account Number</Label>
+                  <Input
+                    id="custom-account"
+                    value={newAccountForm.customAccountNumber}
+                    onChange={(e) => {
+                      const value = e.target.value.toUpperCase();
+                      if (value.length <= 16) {
+                        setNewAccountForm(prev => ({ ...prev, customAccountNumber: value }));
+                      }
+                    }}
+                    placeholder="Enter 16 characters"
+                    maxLength={16}
+                    className="font-mono"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Only uppercase letters, numbers, and hyphens allowed. Must be exactly 16 characters.
+                  </p>
+                  {newAccountForm.customAccountNumber && validateCustomAccountNumber(newAccountForm.customAccountNumber) && (
+                    <p className="text-xs text-red-600">
+                      {validateCustomAccountNumber(newAccountForm.customAccountNumber)}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div>
               <Label htmlFor="balance">Initial Balance</Label>
               <Input
@@ -690,10 +805,24 @@ export const AdminUsersTab = () => {
             </div>
           </div>
           <div className="flex gap-2 justify-end">
-            <Button variant="outline" onClick={() => setAddAccountDialogOpen(false)}>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setAddAccountDialogOpen(false);
+                setNewAccountForm({ 
+                  account_type: "checking", 
+                  balance: "0", 
+                  useAutoGenerate: true, 
+                  customAccountNumber: "" 
+                });
+              }}
+            >
               Cancel
             </Button>
-            <Button onClick={handleAddAccount}>
+            <Button 
+              onClick={handleAddAccount}
+              disabled={!newAccountForm.useAutoGenerate && !!validateCustomAccountNumber(newAccountForm.customAccountNumber)}
+            >
               Create Account
             </Button>
           </div>
