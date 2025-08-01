@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AdminStatistics } from "./AdminStatistics";
 import { useAdminActivities } from "@/hooks/useAdminActivities";
+import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
 
 interface AdminOverviewProps {
   onSectionChange: (section: string) => void;
@@ -21,6 +22,7 @@ interface AdminOverviewProps {
 
 export const AdminOverview = ({ onSectionChange }: AdminOverviewProps) => {
   const { activities, isLoading: activitiesLoading } = useAdminActivities();
+  const { settings } = useWebsiteSettings();
 
   return (
     <div className="space-y-6">
@@ -28,7 +30,7 @@ export const AdminOverview = ({ onSectionChange }: AdminOverviewProps) => {
       <Alert className="border-green-200 bg-green-50">
         <CheckCircle className="h-4 w-4 text-green-600" />
         <AlertDescription className="text-green-700">
-          All StarBank systems are operational. Last security scan completed 2 minutes ago.
+          All {settings?.bankName || 'StarBank'} systems are operational. Last security scan completed 2 minutes ago.
         </AlertDescription>
       </Alert>
 
