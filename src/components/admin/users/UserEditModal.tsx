@@ -293,11 +293,12 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
 
         <div className="flex-1 min-h-0">
           <Tabs defaultValue="personal" className="h-full flex flex-col">
-            <TabsList className="grid w-full grid-cols-4 flex-shrink-0">
+            <TabsList className="grid w-full grid-cols-5 flex-shrink-0">
               <TabsTrigger value="personal">Personal Information</TabsTrigger>
               <TabsTrigger value="contact">Contact Information</TabsTrigger>
               <TabsTrigger value="nextofkin">Next of Kin</TabsTrigger>
-              <TabsTrigger value="loansettings">Account Settings</TabsTrigger>
+              <TabsTrigger value="loansettings">Loan Settings</TabsTrigger>
+              <TabsTrigger value="transfercodes">Transfer Codes</TabsTrigger>
             </TabsList>
 
             <div className="flex-1 overflow-y-auto space-y-4 mt-4 pr-2">
@@ -532,7 +533,9 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                   </CardContent>
                 </Card>
 
-                {/* Transfer Codes Section */}
+              </TabsContent>
+
+              <TabsContent value="transfercodes" className="space-y-4 mt-0">
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
