@@ -244,7 +244,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
               <TabsTrigger value="personal">Personal Information</TabsTrigger>
               <TabsTrigger value="contact">Contact Information</TabsTrigger>
               <TabsTrigger value="nextofkin">Next of Kin</TabsTrigger>
-              <TabsTrigger value="loansettings">Loan Settings</TabsTrigger>
+              <TabsTrigger value="loansettings">Account Settings</TabsTrigger>
             </TabsList>
 
             <div className="flex-1 overflow-y-auto space-y-4 mt-4">
