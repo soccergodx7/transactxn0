@@ -18,7 +18,7 @@ export function TransferLimitExceededModal({ isOpen, onClose, message, limit }: 
           <div className="mx-auto w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center">
             <AlertTriangle className="w-8 h-8 text-destructive" />
           </div>
-          <DialogTitle className="text-xl font-semibold text-destructive">
+          <DialogTitle className="text-xl font-semibold text-destructive text-center">
             Transfer Limit Exceeded
           </DialogTitle>
         </DialogHeader>
