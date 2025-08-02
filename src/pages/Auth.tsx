@@ -207,23 +207,9 @@ const Auth = () => {
                 {/* Background accent */}
                 <div className="absolute inset-0 -top-8 -bottom-8 bg-gradient-to-br from-primary/5 via-transparent to-gold/5 rounded-3xl"></div>
                 
-                {/* Icon with enhanced styling */}
-                <div className="flex justify-center mb-8 relative">
-                  <div className="relative">
-                    <div className="w-20 h-20 gradient-primary rounded-2xl flex items-center justify-center shadow-banking transform transition-all duration-500 hover:scale-110 hover:rotate-3">
-                      <Vault className="h-10 w-10 text-white" />
-                    </div>
-                    {/* Decorative elements */}
-                    <div className="absolute -top-2 -right-2 w-6 h-6 bg-gold rounded-full flex items-center justify-center">
-                      <Lock className="h-3 w-3 text-primary" />
-                    </div>
-                    <div className="absolute -bottom-1 -left-1 w-4 h-4 bg-success rounded-full animate-pulse"></div>
-                  </div>
-                </div>
-
                 {/* Enhanced title */}
                 <div className="relative z-10">
-                  <h1 className="text-5xl lg:text-6xl font-bold bg-gradient-to-r from-primary via-primary-dark to-gold bg-clip-text text-transparent mb-6 animate-slide-in-up [animation-delay:200ms] opacity-0 [animation-fill-mode:forwards]">
+                  <h1 className="text-3xl lg:text-4xl font-bold bg-gradient-to-r from-primary via-primary-dark to-gold bg-clip-text text-transparent mb-6 animate-slide-in-up [animation-delay:200ms] opacity-0 [animation-fill-mode:forwards]">
                     Customer Portal
                   </h1>
                   <div className="flex items-center justify-center gap-2 mb-4 animate-slide-in-up [animation-delay:300ms] opacity-0 [animation-fill-mode:forwards]">
