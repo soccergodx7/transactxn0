@@ -403,15 +403,15 @@ CREATE TABLE `audit_log` (
 );
 
 -- Insert default website settings
-INSERT INTO `website_settings` (`bank_name`, `bank_address`, `bank_phone`, `contact_email`) 
-VALUES ('StarBank', '123 Main Street, Cityville, ST 12345', '(555) 123-4567', 'info@starbank.com');
+INSERT INTO `website_settings` (`uuid`, `bank_name`, `bank_address`, `bank_phone`, `contact_email`) 
+VALUES (UUID(), 'StarBank', '123 Main Street, Cityville, ST 12345', '(555) 123-4567', 'info@starbank.com');
 
 -- Insert default email templates
-INSERT INTO `email_templates` (`template_name`, `subject_template`, `html_template`, `template_variables`) VALUES
-('welcome', 'Welcome to {{bank_name}}', '<h1>Welcome to {{bank_name}}</h1><p>Dear {{user_name}},</p><p>Thank you for joining {{bank_name}}. Your account has been successfully created.</p>', '["bank_name", "user_name"]'),
-('password_reset', 'Password Reset Request - {{bank_name}}', '<h1>Password Reset</h1><p>Dear {{user_name}},</p><p>Click the link below to reset your password:</p><p><a href="{{reset_link}}">Reset Password</a></p>', '["bank_name", "user_name", "reset_link"]'),
-('transaction_alert', 'Transaction Alert - {{bank_name}}', '<h1>Transaction Alert</h1><p>Dear {{user_name}},</p><p>A {{transaction_type}} of ${{amount}} has been processed on your account {{account_number}}.</p><p>New Balance: ${{balance}}</p>', '["bank_name", "user_name", "transaction_type", "amount", "account_number", "balance"]'),
-('loan_approved', 'Loan Approved - {{bank_name}}', '<h1>Loan Approval</h1><p>Dear {{user_name}},</p><p>Your loan application for ${{amount}} has been approved.</p>', '["bank_name", "user_name", "amount"]');
+INSERT INTO `email_templates` (`uuid`, `template_name`, `subject_template`, `html_template`, `template_variables`) VALUES
+(UUID(), 'welcome', 'Welcome to {{bank_name}}', '<h1>Welcome to {{bank_name}}</h1><p>Dear {{user_name}},</p><p>Thank you for joining {{bank_name}}. Your account has been successfully created.</p>', '["bank_name", "user_name"]'),
+(UUID(), 'password_reset', 'Password Reset Request - {{bank_name}}', '<h1>Password Reset</h1><p>Dear {{user_name}},</p><p>Click the link below to reset your password:</p><p><a href="{{reset_link}}">Reset Password</a></p>', '["bank_name", "user_name", "reset_link"]'),
+(UUID(), 'transaction_alert', 'Transaction Alert - {{bank_name}}', '<h1>Transaction Alert</h1><p>Dear {{user_name}},</p><p>A {{transaction_type}} of ${{amount}} has been processed on your account {{account_number}}.</p><p>New Balance: ${{balance}}</p>', '["bank_name", "user_name", "transaction_type", "amount", "account_number", "balance"]'),
+(UUID(), 'loan_approved', 'Loan Approved - {{bank_name}}', '<h1>Loan Approval</h1><p>Dear {{user_name}},</p><p>Your loan application for ${{amount}} has been approved.</p>', '["bank_name", "user_name", "amount"]');
 
 -- Create triggers for UUID generation
 DELIMITER //
