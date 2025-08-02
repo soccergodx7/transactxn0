@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { Vault, Lock, CreditCard, AlertCircle, UserPlus, Ban, Smartphone } from "lucide-react";
+import { Vault, Lock, CreditCard, AlertCircle, UserPlus, Ban, Smartphone, Shield } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { useAuth } from "@/hooks/useAuth";
@@ -203,18 +203,55 @@ const Auth = () => {
       <section className="py-20">
         <div className="container mx-auto px-4">
           <div className="max-w-4xl mx-auto">
-              <div className="text-center mb-12">
-              <div className="flex justify-center mb-6">
-                <div className="w-16 h-16 gradient-primary rounded-full flex items-center justify-center">
-                  <Vault className="h-8 w-8 text-white" />
+              <div className="text-center mb-12 relative">
+                {/* Background accent */}
+                <div className="absolute inset-0 -top-8 -bottom-8 bg-gradient-to-br from-primary/5 via-transparent to-gold/5 rounded-3xl"></div>
+                
+                {/* Icon with enhanced styling */}
+                <div className="flex justify-center mb-8 relative">
+                  <div className="relative">
+                    <div className="w-20 h-20 gradient-primary rounded-2xl flex items-center justify-center shadow-banking transform transition-all duration-500 hover:scale-110 hover:rotate-3">
+                      <Vault className="h-10 w-10 text-white" />
+                    </div>
+                    {/* Decorative elements */}
+                    <div className="absolute -top-2 -right-2 w-6 h-6 bg-gold rounded-full flex items-center justify-center">
+                      <Lock className="h-3 w-3 text-primary" />
+                    </div>
+                    <div className="absolute -bottom-1 -left-1 w-4 h-4 bg-success rounded-full animate-pulse"></div>
+                  </div>
+                </div>
+
+                {/* Enhanced title */}
+                <div className="relative z-10">
+                  <h1 className="text-5xl lg:text-6xl font-bold bg-gradient-to-r from-primary via-primary-dark to-gold bg-clip-text text-transparent mb-6 animate-slide-in-up [animation-delay:200ms] opacity-0 [animation-fill-mode:forwards]">
+                    Customer Portal
+                  </h1>
+                  <div className="flex items-center justify-center gap-2 mb-4 animate-slide-in-up [animation-delay:300ms] opacity-0 [animation-fill-mode:forwards]">
+                    <div className="h-px bg-gradient-to-r from-transparent via-primary to-transparent flex-1 max-w-16"></div>
+                    <Shield className="h-4 w-4 text-gold" />
+                    <div className="h-px bg-gradient-to-r from-transparent via-primary to-transparent flex-1 max-w-16"></div>
+                  </div>
+                  <p className="text-xl lg:text-2xl text-muted-foreground font-medium animate-slide-in-up [animation-delay:400ms] opacity-0 [animation-fill-mode:forwards]">
+                    Secure access to your <span className="text-primary font-semibold">{settings?.bankName || 'StarBank'}</span> account
+                  </p>
+                  
+                  {/* Trust indicators */}
+                  <div className="flex items-center justify-center gap-6 mt-6 animate-slide-in-up [animation-delay:500ms] opacity-0 [animation-fill-mode:forwards]">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <div className="w-2 h-2 bg-success rounded-full"></div>
+                      <span>256-bit Encryption</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <div className="w-2 h-2 bg-success rounded-full"></div>
+                      <span>FDIC Insured</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <div className="w-2 h-2 bg-success rounded-full"></div>
+                      <span>24/7 Monitoring</span>
+                    </div>
+                  </div>
                 </div>
               </div>
-              <h1 className="text-4xl font-bold text-primary mb-4">Customer Portal</h1>
-              <p className="text-xl text-muted-foreground">
-                Secure access to your {settings?.bankName || 'StarBank'} account
-              </p>
-              
-            </div>
 
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
