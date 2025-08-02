@@ -1,14 +1,18 @@
-import { Link } from "react-router-dom";
-import { Vault } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { Vault, MapPin, Phone, Mail } from "lucide-react";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
 
 const Footer = () => {
   const { settings, isLoading } = useWebsiteSettings();
+  const location = useLocation();
+  
+  // Hide Quick Links on login pages
+  const hideQuickLinks = location.pathname === '/auth' || location.pathname === '/admin-auth';
   
   return (
     <footer className="bg-primary text-primary-foreground">
       <div className="container mx-auto px-4 py-8 lg:py-12">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
+        <div className={`grid grid-cols-1 ${hideQuickLinks ? 'sm:grid-cols-1 lg:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-6 lg:gap-8`}>
           {/* Logo and Description */}
           <div className="col-span-1 sm:col-span-2 lg:col-span-2">
             {!isLoading && settings && (
@@ -45,40 +49,51 @@ const Footer = () => {
           </div>
 
           {/* Quick Links */}
-          <div className="col-span-1">
-            <h3 className="font-semibold mb-3 lg:mb-4 text-gold text-sm lg:text-base">Quick Links</h3>
-            <ul className="space-y-2">
-              <li>
-                <Link to="/about" className="text-primary-foreground/80 hover:text-gold transition-colors text-sm lg:text-base">
-                  About Us
-                </Link>
-              </li>
-              <li>
-                <Link to="/services" className="text-primary-foreground/80 hover:text-gold transition-colors text-sm lg:text-base">
-                  Services
-                </Link>
-              </li>
-              <li>
-                <Link to="/contact" className="text-primary-foreground/80 hover:text-gold transition-colors text-sm lg:text-base">
-                  Contact
-                </Link>
-              </li>
-              <li>
-                <Link to="/auth" className="text-primary-foreground/80 hover:text-gold transition-colors text-sm lg:text-base">
-                  Customer Login
-                </Link>
-              </li>
-            </ul>
-          </div>
+          {!hideQuickLinks && (
+            <div className="col-span-1">
+              <h3 className="font-semibold mb-3 lg:mb-4 text-gold text-sm lg:text-base">Quick Links</h3>
+              <ul className="space-y-2">
+                <li>
+                  <Link to="/about" className="text-primary-foreground/80 hover:text-gold transition-colors text-sm lg:text-base">
+                    About Us
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/services" className="text-primary-foreground/80 hover:text-gold transition-colors text-sm lg:text-base">
+                    Services
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/contact" className="text-primary-foreground/80 hover:text-gold transition-colors text-sm lg:text-base">
+                    Contact
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/auth" className="text-primary-foreground/80 hover:text-gold transition-colors text-sm lg:text-base">
+                    Customer Login
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          )}
 
           {/* Contact Info */}
           <div className="col-span-1">
             <h3 className="font-semibold mb-3 lg:mb-4 text-gold text-sm lg:text-base">Contact Info</h3>
             {!isLoading && settings && (
-              <div className="space-y-2 text-primary-foreground/80 text-sm lg:text-base">
-                <p className="break-words">{settings.bankAddress}</p>
-                <p>Phone: {settings.bankPhone}</p>
-                <p className="break-words">Email: {settings.contactEmail}</p>
+              <div className="space-y-3 text-primary-foreground/80 text-sm lg:text-base">
+                <div className="flex items-start space-x-3">
+                  <MapPin className="h-4 w-4 text-gold mt-0.5 flex-shrink-0" />
+                  <p className="break-words">{settings.bankAddress}</p>
+                </div>
+                <div className="flex items-center space-x-3">
+                  <Phone className="h-4 w-4 text-gold flex-shrink-0" />
+                  <p>{settings.bankPhone}</p>
+                </div>
+                <div className="flex items-center space-x-3">
+                  <Mail className="h-4 w-4 text-gold flex-shrink-0" />
+                  <p className="break-words">{settings.contactEmail}</p>
+                </div>
               </div>
             )}
           </div>
