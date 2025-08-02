@@ -150,10 +150,46 @@ class Installer {
                 $pdo->exec("CREATE DATABASE IF NOT EXISTS `$database` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
                 $pdo->exec("USE `$database`");
                 
-                // Run SQL file
+                // Run SQL file with multi-query support
                 $sql = file_get_contents('database.sql');
-                $statements = explode(';', $sql);
                 
+                // Remove comments and normalize line endings
+                $lines = explode("\n", str_replace("\r\n", "\n", $sql));
+                $cleanLines = [];
+                foreach($lines as $line) {
+                    $line = trim($line);
+                    if(!empty($line) && strpos($line, '--') !== 0) {
+                        $cleanLines[] = $line;
+                    }
+                }
+                $cleanSql = implode("\n", $cleanLines);
+                
+                // Split by statements but handle triggers properly
+                $statements = [];
+                $currentStatement = '';
+                $inTrigger = false;
+                
+                foreach(explode(';', $cleanSql) as $part) {
+                    $currentStatement .= $part;
+                    
+                    if(stripos($currentStatement, 'CREATE TRIGGER') !== false) {
+                        $inTrigger = true;
+                    }
+                    
+                    if($inTrigger && stripos($part, 'END') !== false) {
+                        $inTrigger = false;
+                        $currentStatement .= ';';
+                        $statements[] = trim($currentStatement);
+                        $currentStatement = '';
+                    } elseif(!$inTrigger && !empty(trim($currentStatement))) {
+                        $statements[] = trim($currentStatement);
+                        $currentStatement = '';
+                    } else {
+                        $currentStatement .= ';';
+                    }
+                }
+                
+                // Execute each statement
                 foreach($statements as $statement) {
                     $statement = trim($statement);
                     if(!empty($statement)) {
