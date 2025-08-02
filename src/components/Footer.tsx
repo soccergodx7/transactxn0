@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { Vault, MapPin, Phone, Mail } from "lucide-react";
+import { Vault, MapPin, Phone, Mail, Shield, CreditCard, Clock, Headphones } from "lucide-react";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
 
 const Footer = () => {
@@ -81,26 +81,80 @@ const Footer = () => {
             </div>
           )}
 
-          {/* Contact Info */}
-          <div className="col-span-1">
-            <h3 className="font-semibold mb-3 lg:mb-4 text-gold text-sm lg:text-base">Contact Info</h3>
-            {!isLoading && settings && (
-              <div className="space-y-3 text-primary-foreground/80 text-sm lg:text-base">
-                <div className="flex items-start space-x-3">
-                  <MapPin className="h-4 w-4 text-gold mt-0.5 flex-shrink-0" />
-                  <p className="break-words">{settings.bankAddress}</p>
-                </div>
-                <div className="flex items-center space-x-3">
-                  <Phone className="h-4 w-4 text-gold flex-shrink-0" />
-                  <p>{settings.bankPhone}</p>
-                </div>
-                <div className="flex items-center space-x-3">
-                  <Mail className="h-4 w-4 text-gold flex-shrink-0" />
-                  <p className="break-words">{settings.contactEmail}</p>
+          {/* Banking Features - Only show on login pages */}
+          {hideQuickLinks && (
+            <div className="col-span-1 lg:col-span-2 space-y-6">
+              <div>
+                <h3 className="font-semibold mb-3 lg:mb-4 text-gold text-sm lg:text-base">Why Choose Our Digital Banking?</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="flex items-start space-x-3">
+                    <Shield className="h-5 w-5 text-gold mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="font-medium text-primary-foreground text-sm">Bank-Grade Security</p>
+                      <p className="text-primary-foreground/70 text-xs">256-bit encryption & multi-factor authentication</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start space-x-3">
+                    <Clock className="h-5 w-5 text-gold mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="font-medium text-primary-foreground text-sm">24/7 Access</p>
+                      <p className="text-primary-foreground/70 text-xs">Manage your finances anytime, anywhere</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start space-x-3">
+                    <CreditCard className="h-5 w-5 text-gold mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="font-medium text-primary-foreground text-sm">Instant Transfers</p>
+                      <p className="text-primary-foreground/70 text-xs">Send money instantly to any account</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start space-x-3">
+                    <Headphones className="h-5 w-5 text-gold mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="font-medium text-primary-foreground text-sm">Expert Support</p>
+                      <p className="text-primary-foreground/70 text-xs">Dedicated customer service team</p>
+                    </div>
+                  </div>
                 </div>
               </div>
-            )}
-          </div>
+              
+              <div className="border-t border-primary-foreground/20 pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 text-xs text-primary-foreground/60">
+                  <div className="flex flex-wrap gap-4">
+                    <span>FDIC Insured</span>
+                    <span>SSL Secured</span>
+                    <span>PCI Compliant</span>
+                  </div>
+                  <div>
+                    <span>Need Help? Call: {!isLoading && settings?.bankPhone}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Contact Info */}
+          {!hideQuickLinks && (
+            <div className="col-span-1">
+              <h3 className="font-semibold mb-3 lg:mb-4 text-gold text-sm lg:text-base">Contact Info</h3>
+              {!isLoading && settings && (
+                <div className="space-y-3 text-primary-foreground/80 text-sm lg:text-base">
+                  <div className="flex items-start space-x-3">
+                    <MapPin className="h-4 w-4 text-gold mt-0.5 flex-shrink-0" />
+                    <p className="break-words">{settings.bankAddress}</p>
+                  </div>
+                  <div className="flex items-center space-x-3">
+                    <Phone className="h-4 w-4 text-gold flex-shrink-0" />
+                    <p>{settings.bankPhone}</p>
+                  </div>
+                  <div className="flex items-center space-x-3">
+                    <Mail className="h-4 w-4 text-gold flex-shrink-0" />
+                    <p className="break-words">{settings.contactEmail}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </footer>
