@@ -135,10 +135,10 @@ class Installer {
     
     private function setupDatabase() {
         if($_POST) {
-            $host = $_POST['db_host'] ?? 'localhost';
-            $port = $_POST['db_port'] ?? '3306';
-            $database = $_POST['db_name'] ?? 'aibank_php';
-            $username = $_POST['db_user'] ?? 'root';
+            $host = $_POST['db_host'] ?? '';
+            $port = $_POST['db_port'] ?? '';
+            $database = $_POST['db_name'] ?? '';
+            $username = $_POST['db_user'] ?? '';
             $password = $_POST['db_pass'] ?? '';
             
             try {
@@ -193,22 +193,22 @@ class Installer {
                 <form method="POST">
                     <div class="form-group">
                         <label>Database Host:</label>
-                        <input type="text" name="db_host" value="<?php echo $_POST['db_host'] ?? 'localhost'; ?>" required>
+                        <input type="text" name="db_host" value="<?php echo $_POST['db_host'] ?? ''; ?>" required>
                     </div>
                     
                     <div class="form-group">
                         <label>Database Port:</label>
-                        <input type="text" name="db_port" value="<?php echo $_POST['db_port'] ?? '3306'; ?>" required>
+                        <input type="text" name="db_port" value="<?php echo $_POST['db_port'] ?? ''; ?>" required>
                     </div>
                     
                     <div class="form-group">
                         <label>Database Name:</label>
-                        <input type="text" name="db_name" value="<?php echo $_POST['db_name'] ?? 'aibank_php'; ?>" required>
+                        <input type="text" name="db_name" value="<?php echo $_POST['db_name'] ?? ''; ?>" required>
                     </div>
                     
                     <div class="form-group">
                         <label>Database Username:</label>
-                        <input type="text" name="db_user" value="<?php echo $_POST['db_user'] ?? 'root'; ?>" required>
+                        <input type="text" name="db_user" value="<?php echo $_POST['db_user'] ?? ''; ?>" required>
                     </div>
                     
                     <div class="form-group">
