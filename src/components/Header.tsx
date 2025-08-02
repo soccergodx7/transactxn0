@@ -18,6 +18,9 @@ const Header = () => {
   const { settings, isLoading } = useWebsiteSettings();
   const [isOpen, setIsOpen] = useState(false);
   
+  // Hide navigation on login pages
+  const hideNavigation = location.pathname === '/auth' || location.pathname === '/admin-auth';
+  
   return (
     <header className="bg-white/95 backdrop-blur-md shadow-lg border-b border-white/20 sticky top-0 z-50 transition-all duration-300">
       <div className="container mx-auto px-4 py-3 lg:py-4">
@@ -49,8 +52,9 @@ const Header = () => {
           </Link>
 
           {/* Desktop Navigation */}
-          <NavigationMenu className="hidden lg:flex">
-            <NavigationMenuList className="flex items-center space-x-2">
+          {!hideNavigation && (
+            <NavigationMenu className="hidden lg:flex">
+              <NavigationMenuList className="flex items-center space-x-2">
               <NavigationMenuItem>
                 <Link 
                   to="/" 
@@ -164,6 +168,7 @@ const Header = () => {
               </NavigationMenuItem>
             </NavigationMenuList>
           </NavigationMenu>
+          )}
 
           {/* Mobile Navigation & Auth Buttons */}
           <div className="flex items-center space-x-2">
@@ -215,7 +220,8 @@ const Header = () => {
                   )}
 
                   {/* Mobile Navigation Links */}
-                  <div className="space-y-2">
+                  {!hideNavigation && (
+                    <div className="space-y-2">
                     <Link 
                       to="/" 
                       onClick={() => setIsOpen(false)}
@@ -261,6 +267,7 @@ const Header = () => {
                       Contact
                     </Link>
                   </div>
+                  )}
 
                   {/* Mobile Auth Buttons */}
                   <div className="space-y-3 pt-4 border-t">
