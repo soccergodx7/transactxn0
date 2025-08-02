@@ -11,49 +11,142 @@ const Footer = () => {
   
   return (
     <footer className="bg-primary text-primary-foreground">
-      <div className="container mx-auto px-4 py-8 lg:py-12">
-        <div className={`grid gap-6 lg:gap-8 ${
-          hideQuickLinks 
-            ? 'grid-cols-1 lg:grid-cols-2' 
-            : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
-        }`}>
-          {/* Logo and Description */}
-          <div className={hideQuickLinks ? 'col-span-1' : 'col-span-1 sm:col-span-2 lg:col-span-2'}>
-            {!isLoading && settings && (
-              <>
-                <div className="flex items-center space-x-2 mb-4">
-                  {settings.logoUrl ? (
-                    <img 
-                      src={settings.logoUrl} 
-                      alt={`${settings.bankName} logo`}
-                      className="h-8 lg:h-12 w-auto object-contain max-w-[150px] lg:max-w-[200px]"
-                    />
-                  ) : (
-                    <>
-                      <div className="w-8 h-8 bg-gold rounded-lg flex items-center justify-center">
-                        <Vault className="h-5 w-5 text-primary" />
-                      </div>
-                      <div>
-                        <span className="text-lg lg:text-xl font-bold text-white">
-                          {settings.bankName}
-                        </span>
-                      </div>
-                    </>
-                  )}
-                </div>
-                <p className="text-primary-foreground/80 mb-4 max-w-md text-sm lg:text-base">
-                  Your trusted partner in secure digital banking. We provide innovative financial solutions 
-                  with the highest standards of security and customer service.
-                </p>
-                <p className="text-xs lg:text-sm text-primary-foreground/60">
-                  © 2024 {settings.bankName}. All rights reserved. | Member FDIC
-                </p>
-              </>
-            )}
-          </div>
+      <div className="container mx-auto px-4 py-6 lg:py-8">
+        {hideQuickLinks ? (
+          // Compact layout for login pages
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+              {/* Logo and Description */}
+              <div className="lg:col-span-1">
+                {!isLoading && settings && (
+                  <>
+                    <div className="flex items-center space-x-2 mb-3">
+                      {settings.logoUrl ? (
+                        <img 
+                          src={settings.logoUrl} 
+                          alt={`${settings.bankName} logo`}
+                          className="h-6 lg:h-8 w-auto object-contain max-w-[120px] lg:max-w-[150px]"
+                        />
+                      ) : (
+                        <>
+                          <div className="w-6 h-6 bg-gold rounded-lg flex items-center justify-center">
+                            <Vault className="h-4 w-4 text-primary" />
+                          </div>
+                          <span className="text-base lg:text-lg font-bold text-white">
+                            {settings.bankName}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <p className="text-primary-foreground/80 text-xs lg:text-sm max-w-xs mb-2">
+                      Your trusted partner in secure digital banking with innovative financial solutions.
+                    </p>
+                  </>
+                )}
+              </div>
 
-          {/* Quick Links */}
-          {!hideQuickLinks && (
+              {/* Banking Features */}
+              <div className="lg:col-span-1">
+                <h3 className="font-semibold mb-2 text-gold text-xs lg:text-sm">Digital Banking Features</h3>
+                <div className="grid grid-cols-1 gap-2">
+                  <div className="flex items-start space-x-2">
+                    <Shield className="h-3 w-3 text-gold mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="font-medium text-primary-foreground text-xs">Bank-Grade Security</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start space-x-2">
+                    <Clock className="h-3 w-3 text-gold mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="font-medium text-primary-foreground text-xs">24/7 Access</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start space-x-2">
+                    <CreditCard className="h-3 w-3 text-gold mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="font-medium text-primary-foreground text-xs">Instant Transfers</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Contact Info */}
+              <div className="lg:col-span-1">
+                <h3 className="font-semibold mb-2 text-gold text-xs lg:text-sm">Contact Info</h3>
+                {!isLoading && settings && (
+                  <div className="space-y-2 text-primary-foreground/80 text-xs">
+                    <div className="flex items-start space-x-2">
+                      <MapPin className="h-3 w-3 text-gold mt-0.5 flex-shrink-0" />
+                      <p className="break-words">{settings.bankAddress}</p>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Phone className="h-3 w-3 text-gold flex-shrink-0" />
+                      <p>{settings.bankPhone}</p>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Mail className="h-3 w-3 text-gold flex-shrink-0" />
+                      <p className="break-words">{settings.contactEmail}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+            
+            {/* Bottom row - Security badges and copyright */}
+            <div className="border-t border-primary-foreground/20 pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-primary-foreground/60">
+                <div className="flex flex-wrap gap-3">
+                  <span>FDIC Insured</span>
+                  <span>SSL Secured</span>
+                  <span>PCI Compliant</span>
+                </div>
+                <div className="flex items-center gap-4">
+                  <span>© 2024 {!isLoading && settings?.bankName}. All rights reserved.</span>
+                  <span className="text-gold">|</span>
+                  <span>Member FDIC</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          // Regular layout for other pages
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
+            {/* Logo and Description */}
+            <div className="col-span-1 sm:col-span-2 lg:col-span-2">
+              {!isLoading && settings && (
+                <>
+                  <div className="flex items-center space-x-2 mb-4">
+                    {settings.logoUrl ? (
+                      <img 
+                        src={settings.logoUrl} 
+                        alt={`${settings.bankName} logo`}
+                        className="h-8 lg:h-12 w-auto object-contain max-w-[150px] lg:max-w-[200px]"
+                      />
+                    ) : (
+                      <>
+                        <div className="w-8 h-8 bg-gold rounded-lg flex items-center justify-center">
+                          <Vault className="h-5 w-5 text-primary" />
+                        </div>
+                        <div>
+                          <span className="text-lg lg:text-xl font-bold text-white">
+                            {settings.bankName}
+                          </span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <p className="text-primary-foreground/80 mb-4 max-w-md text-sm lg:text-base">
+                    Your trusted partner in secure digital banking. We provide innovative financial solutions 
+                    with the highest standards of security and customer service.
+                  </p>
+                  <p className="text-xs lg:text-sm text-primary-foreground/60">
+                    © 2024 {settings.bankName}. All rights reserved. | Member FDIC
+                  </p>
+                </>
+              )}
+            </div>
+
+            {/* Quick Links */}
             <div className="col-span-1">
               <h3 className="font-semibold mb-3 lg:mb-4 text-gold text-sm lg:text-base">Quick Links</h3>
               <ul className="space-y-2">
@@ -79,62 +172,8 @@ const Footer = () => {
                 </li>
               </ul>
             </div>
-          )}
 
-          {/* Banking Features - Only show on login pages */}
-          {hideQuickLinks && (
-            <div className="col-span-1 lg:col-span-2 space-y-6">
-              <div>
-                <h3 className="font-semibold mb-3 lg:mb-4 text-gold text-sm lg:text-base">Why Choose Our Digital Banking?</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="flex items-start space-x-3">
-                    <Shield className="h-5 w-5 text-gold mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="font-medium text-primary-foreground text-sm">Bank-Grade Security</p>
-                      <p className="text-primary-foreground/70 text-xs">256-bit encryption & multi-factor authentication</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start space-x-3">
-                    <Clock className="h-5 w-5 text-gold mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="font-medium text-primary-foreground text-sm">24/7 Access</p>
-                      <p className="text-primary-foreground/70 text-xs">Manage your finances anytime, anywhere</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start space-x-3">
-                    <CreditCard className="h-5 w-5 text-gold mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="font-medium text-primary-foreground text-sm">Instant Transfers</p>
-                      <p className="text-primary-foreground/70 text-xs">Send money instantly to any account</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start space-x-3">
-                    <Headphones className="h-5 w-5 text-gold mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="font-medium text-primary-foreground text-sm">Expert Support</p>
-                      <p className="text-primary-foreground/70 text-xs">Dedicated customer service team</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              
-              <div className="border-t border-primary-foreground/20 pt-4">
-                <div className="flex flex-wrap items-center justify-between gap-4 text-xs text-primary-foreground/60">
-                  <div className="flex flex-wrap gap-4">
-                    <span>FDIC Insured</span>
-                    <span>SSL Secured</span>
-                    <span>PCI Compliant</span>
-                  </div>
-                  <div>
-                    <span>Need Help? Call: {!isLoading && settings?.bankPhone}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Contact Info */}
-          {!hideQuickLinks && (
+            {/* Contact Info */}
             <div className="col-span-1">
               <h3 className="font-semibold mb-3 lg:mb-4 text-gold text-sm lg:text-base">Contact Info</h3>
               {!isLoading && settings && (
@@ -154,8 +193,8 @@ const Footer = () => {
                 </div>
               )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </footer>
   );
