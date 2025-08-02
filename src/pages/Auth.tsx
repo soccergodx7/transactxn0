@@ -23,8 +23,12 @@ const Auth = () => {
     signUp,
     user
   } = useAuth();
-  const { settings } = useWebsiteSettings();
-  const { verifySecurityCode } = useSecurityCode();
+  const {
+    settings
+  } = useWebsiteSettings();
+  const {
+    verifySecurityCode
+  } = useSecurityCode();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   // Removed activeTab since we only have signin now
@@ -35,15 +39,22 @@ const Auth = () => {
   const [errors, setErrors] = useState<string[]>([]);
   const [successMessage, setSuccessMessage] = useState("");
   const [showFrozenAccountDialog, setShowFrozenAccountDialog] = useState(false);
-  
+
   // Security Code states
   const [requiresSecurityCode, setRequiresSecurityCode] = useState(false);
   const [securityCode, setSecurityCode] = useState("");
   const [tempUserId, setTempUserId] = useState<string | null>(null);
   const [securityCodeAttempts, setSecurityCodeAttempts] = useState(0);
-  const [validatedCredentials, setValidatedCredentials] = useState<{email: string, password: string} | null>(null);
+  const [validatedCredentials, setValidatedCredentials] = useState<{
+    email: string;
+    password: string;
+  } | null>(null);
   useEffect(() => {
-    console.log('Auth useEffect triggered:', { user: !!user, requiresSecurityCode, userEmail: user?.email });
+    console.log('Auth useEffect triggered:', {
+      user: !!user,
+      requiresSecurityCode,
+      userEmail: user?.email
+    });
     // Only redirect if already logged in AND not in security code flow
     if (user && !requiresSecurityCode) {
       console.log('Redirecting to dashboard');
@@ -67,7 +78,6 @@ const Auth = () => {
     } else if (formData.password.length < 8) {
       newErrors.push("Password must be at least 8 characters");
     }
-
     return newErrors;
   };
   const handleSubmit = async (e: React.FormEvent) => {
@@ -80,15 +90,16 @@ const Auth = () => {
       return;
     }
     setIsLoading(true);
-    
     try {
       console.log('Step 1: Validating credentials without signing in');
       // Step 1: Use our validation function to check credentials and security requirements WITHOUT signing in
-      const { data: validationResult, error: validationError } = await supabase.rpc('validate_user_credentials', {
+      const {
+        data: validationResult,
+        error: validationError
+      } = await supabase.rpc('validate_user_credentials', {
         p_email: formData.email,
         p_password: formData.password
       });
-
       if (validationError || !validationResult?.success) {
         if (validationResult?.account_locked) {
           setShowFrozenAccountDialog(true);
@@ -97,21 +108,24 @@ const Auth = () => {
         }
         return;
       }
-
       console.log('Step 2: Credentials valid, checking security requirements');
       // Step 2: Check if security code is required
       if (validationResult.security_code_enabled) {
         console.log('Step 3: Security code required, showing security screen');
         // Security code required - store credentials and show security prompt
-        setValidatedCredentials({email: formData.email, password: formData.password});
+        setValidatedCredentials({
+          email: formData.email,
+          password: formData.password
+        });
         setTempUserId(validationResult.user_id);
         setRequiresSecurityCode(true);
         return;
       }
-
       console.log('Step 4: No security code required, signing in user');
       // Step 3: No security code required - sign in the user directly
-      const { error: signInError } = await signIn(formData.email, formData.password);
+      const {
+        error: signInError
+      } = await signIn(formData.email, formData.password);
       if (signInError) {
         setErrors([signInError.message]);
       }
@@ -123,25 +137,26 @@ const Auth = () => {
       setIsLoading(false);
     }
   };
-
   const handleSecurityCodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tempUserId || securityCode.length !== 10 || !validatedCredentials) {
       setErrors(["Please enter a 10-digit security code."]);
       return;
     }
-
     setIsLoading(true);
     setErrors([]);
-
     try {
       const result = await verifySecurityCode(tempUserId, securityCode);
-      const typedResult = result as { success: boolean; error?: string; type?: string };
-      
+      const typedResult = result as {
+        success: boolean;
+        error?: string;
+        type?: string;
+      };
       if (typedResult.success) {
         // Security code verified - now sign in the user
-        const { error: signInError } = await signIn(validatedCredentials.email, validatedCredentials.password);
-        
+        const {
+          error: signInError
+        } = await signIn(validatedCredentials.email, validatedCredentials.password);
         if (!signInError) {
           // Clear all security states
           setRequiresSecurityCode(false);
@@ -156,7 +171,7 @@ const Auth = () => {
       } else {
         setSecurityCodeAttempts(prev => prev + 1);
         setSecurityCode(""); // Clear the code
-        
+
         if (securityCodeAttempts >= 4) {
           setErrors(["Too many failed attempts. Please try signing in again."]);
           setRequiresSecurityCode(false);
@@ -174,7 +189,6 @@ const Auth = () => {
       setIsLoading(false);
     }
   };
-
   const handleBackToLogin = () => {
     setRequiresSecurityCode(false);
     setSecurityCode("");
@@ -251,15 +265,17 @@ const Auth = () => {
                 <div className="mt-6 space-y-4">
                   <div className="flex items-center space-x-3 animate-slide-in-up [animation-delay:400ms] opacity-0 [animation-fill-mode:forwards] transition-all duration-300 hover:translate-x-2">
                     <Lock className="h-5 w-5 text-primary" />
-                    <span className="text-sm text-muted-foreground">256-bit SSL encryption</span>
+                    <span className="text-sm text-muted-foreground">Secure Customer Support System</span>
                   </div>
                   <div className="flex items-center space-x-3 animate-slide-in-up [animation-delay:500ms] opacity-0 [animation-fill-mode:forwards] transition-all duration-300 hover:translate-x-2">
                     <Vault className="h-5 w-5 text-primary" />
-                    <span className="text-sm text-muted-foreground">Multi-factor authentication</span>
+                    <span className="text-sm text-muted-foreground">Convenient Bank Transfers
+
+                  </span>
                   </div>
                   <div className="flex items-center space-x-3 animate-slide-in-up [animation-delay:600ms] opacity-0 [animation-fill-mode:forwards] transition-all duration-300 hover:translate-x-2">
                     <CreditCard className="h-5 w-5 text-primary" />
-                    <span className="text-sm text-muted-foreground">PCI DSS compliant</span>
+                    <span className="text-sm text-muted-foreground">Fast and Efficient Deposit Options</span>
                   </div>
                 </div>
               </div>
@@ -294,8 +310,7 @@ const Auth = () => {
                         </AlertDescription>
                       </Alert>}
 
-                    {!requiresSecurityCode ? (
-                      <form onSubmit={handleSubmit} className="space-y-6">
+                    {!requiresSecurityCode ? <form onSubmit={handleSubmit} className="space-y-6">
                       <div className="space-y-2 animate-slide-in-up [animation-delay:300ms] opacity-0 [animation-fill-mode:forwards]">
                         <Label htmlFor="email">Email Address</Label>
                         <Input id="email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="Enter your email address" className="transition-all duration-300 focus:ring-2 focus:ring-primary/20 focus:scale-105" autoComplete="email" />
@@ -322,9 +337,7 @@ const Auth = () => {
                             <span>Signing In...</span>
                           </div> : "Sign In Securely"}
                       </Button>
-                    </form>
-                    ) : (
-                      <form onSubmit={handleSecurityCodeSubmit} className="space-y-6">
+                    </form> : <form onSubmit={handleSecurityCodeSubmit} className="space-y-6">
                         <div className="text-center space-y-2 animate-scale-in">
                           <div className="animate-pulse-glow">
                             <Smartphone className="h-8 w-8 text-primary mx-auto" />
@@ -338,16 +351,11 @@ const Auth = () => {
                         <div className="space-y-2 animate-slide-in-up [animation-delay:300ms] opacity-0 [animation-fill-mode:forwards]">
                           <Label htmlFor="securityCode">Security Code</Label>
                           <div className="flex justify-center">
-                            <InputOTP
-                              maxLength={10}
-                              value={securityCode}
-                              onChange={(value) => setSecurityCode(value)}
-                              className="transition-all duration-300 hover:scale-105"
-                            >
+                            <InputOTP maxLength={10} value={securityCode} onChange={value => setSecurityCode(value)} className="transition-all duration-300 hover:scale-105">
                               <InputOTPGroup>
-                                {Array.from({ length: 10 }).map((_, index) => (
-                                  <InputOTPSlot key={index} index={index} className="transition-all duration-200 hover:border-primary focus:ring-2 focus:ring-primary/20" />
-                                ))}
+                                {Array.from({
+                              length: 10
+                            }).map((_, index) => <InputOTPSlot key={index} index={index} className="transition-all duration-200 hover:border-primary focus:ring-2 focus:ring-primary/20" />)}
                               </InputOTPGroup>
                             </InputOTP>
                           </div>
@@ -358,28 +366,17 @@ const Auth = () => {
 
                         <div className="space-y-3 animate-slide-in-up [animation-delay:400ms] opacity-0 [animation-fill-mode:forwards]">
                           <Button type="submit" variant="banking" className="w-full transition-all duration-300 hover:scale-105 active:scale-95" disabled={isLoading || securityCode.length !== 10}>
-                            {isLoading ? (
-                              <div className="flex items-center space-x-2">
+                            {isLoading ? <div className="flex items-center space-x-2">
                                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                                 <span>Verifying...</span>
-                              </div>
-                            ) : (
-                              "Verify Security Code"
-                            )}
+                              </div> : "Verify Security Code"}
                           </Button>
                           
-                          <Button 
-                            type="button" 
-                            variant="outline" 
-                            className="w-full transition-all duration-300 hover:scale-105 active:scale-95" 
-                            onClick={handleBackToLogin}
-                            disabled={isLoading}
-                          >
+                          <Button type="button" variant="outline" className="w-full transition-all duration-300 hover:scale-105 active:scale-95" onClick={handleBackToLogin} disabled={isLoading}>
                             Back to Login
                           </Button>
                         </div>
-                      </form>
-                    )}
+                      </form>}
                   </CardContent>
                 </Card>
                 
@@ -425,11 +422,7 @@ const Auth = () => {
             </div>
           </div>
           <DialogFooter>
-            <Button 
-              onClick={() => setShowFrozenAccountDialog(false)} 
-              className="w-full"
-              variant="outline"
-            >
+            <Button onClick={() => setShowFrozenAccountDialog(false)} className="w-full" variant="outline">
               Close
             </Button>
           </DialogFooter>
