@@ -230,20 +230,21 @@ class Installer {
             
             $fullName = $_POST['admin_name'] ?? '';
             $email = $_POST['admin_email'] ?? '';
-            $password = $_POST['admin_password'] ?? '';
+            $adminPassword = $_POST['admin_password'] ?? '';
             $confirmPassword = $_POST['confirm_password'] ?? '';
             
-            if($password !== $confirmPassword) {
+            if($adminPassword !== $confirmPassword) {
                 $this->errors[] = "Passwords do not match";
-            } elseif(strlen($password) < 8) {
+            } elseif(strlen($adminPassword) < 8) {
                 $this->errors[] = "Password must be at least 8 characters";
             } else {
                 try {
+                    // Use the database config variables, not form variables
                     $pdo = new PDO($dsn, $username, $password, $options);
                     
                     // Create admin user
                     $uuid = $this->generateUUID();
-                    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+                    $passwordHash = password_hash($adminPassword, PASSWORD_DEFAULT);
                     
                     $stmt = $pdo->prepare("INSERT INTO users (uuid, email, password_hash, role, email_verified) VALUES (?, ?, ?, 'admin', 1)");
                     $stmt->execute([$uuid, $email, $passwordHash]);
