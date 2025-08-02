@@ -11,6 +11,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { Vault, Lock, CreditCard, AlertCircle, UserPlus, Ban, Smartphone, Shield } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import AnimatedBackground from "@/components/AnimatedBackground";
 import { useAuth } from "@/hooks/useAuth";
 import { useSecurityCode } from "@/hooks/useSecurityCode";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
@@ -196,7 +197,8 @@ const Auth = () => {
       setErrors([]);
     }
   };
-  return <div className="min-h-screen bg-background">
+  return <div className="min-h-screen bg-background relative">
+      <AnimatedBackground />
       <Header />
       
       {/* Auth Section */}
