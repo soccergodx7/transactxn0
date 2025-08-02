@@ -1,4 +1,4 @@
--- AIBank PHP Version - MySQL Database Schema
+-- AIBank PHP Version - MariaDB 10.6.22 Compatible Database Schema
 -- Complete banking system with all features
 
 -- Website Settings Table
@@ -352,14 +352,14 @@ CREATE TABLE `account_statements` (
     INDEX `idx_account_id` (`account_id`)
 );
 
--- Email Templates Table
+-- Email Templates Table (using LONGTEXT instead of JSON for MariaDB compatibility)
 CREATE TABLE `email_templates` (
     `id` INT PRIMARY KEY AUTO_INCREMENT,
     `uuid` VARCHAR(36) UNIQUE NOT NULL,
     `template_name` VARCHAR(100) UNIQUE NOT NULL,
     `subject_template` VARCHAR(255) NOT NULL,
     `html_template` TEXT NOT NULL,
-    `template_variables` JSON,
+    `template_variables` LONGTEXT,
     `is_active` BOOLEAN DEFAULT TRUE,
     `created_by` INT NULL,
     `updated_by` INT NULL,
@@ -385,7 +385,7 @@ CREATE TABLE `next_of_kin` (
     INDEX `idx_user_id` (`user_id`)
 );
 
--- Audit Log Table
+-- Audit Log Table (using LONGTEXT instead of JSON for MariaDB compatibility)
 CREATE TABLE `audit_log` (
     `id` INT PRIMARY KEY AUTO_INCREMENT,
     `uuid` VARCHAR(36) UNIQUE NOT NULL,
@@ -393,8 +393,8 @@ CREATE TABLE `audit_log` (
     `action` ENUM('insert', 'update', 'delete') NOT NULL,
     `user_id` INT NULL,
     `performed_by` INT NULL,
-    `old_values` JSON NULL,
-    `new_values` JSON NULL,
+    `old_values` LONGTEXT NULL,
+    `new_values` LONGTEXT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE SET NULL,
     FOREIGN KEY (`performed_by`) REFERENCES `users`(`id`) ON DELETE SET NULL,
@@ -410,151 +410,168 @@ VALUES ('StarBank', '123 Main Street, Cityville, ST 12345', '(555) 123-4567', 'i
 INSERT INTO `email_templates` (`uuid`, `template_name`, `subject_template`, `html_template`, `template_variables`) VALUES
 (UUID(), 'welcome', 'Welcome to {{bank_name}}', '<h1>Welcome to {{bank_name}}</h1><p>Dear {{user_name}},</p><p>Thank you for joining {{bank_name}}. Your account has been successfully created.</p>', '["bank_name", "user_name"]'),
 (UUID(), 'password_reset', 'Password Reset Request - {{bank_name}}', '<h1>Password Reset</h1><p>Dear {{user_name}},</p><p>Click the link below to reset your password:</p><p><a href="{{reset_link}}">Reset Password</a></p>', '["bank_name", "user_name", "reset_link"]'),
-(UUID(), 'transaction_alert', 'Transaction Alert - {{bank_name}}', '<h1>Transaction Alert</h1><p>Dear {{user_name}},</p><p>A {{transaction_type}} of ${{amount}} has been processed on your account {{account_number}}.</p><p>New Balance: ${{balance}}</p>', '["bank_name", "user_name", "transaction_type", "amount", "account_number", "balance"]'),
-(UUID(), 'loan_approved', 'Loan Approved - {{bank_name}}', '<h1>Loan Approval</h1><p>Dear {{user_name}},</p><p>Your loan application for ${{amount}} has been approved.</p>', '["bank_name", "user_name", "amount"]');
+(UUID(), 'transaction_alert', 'Transaction Alert - {{bank_name}}', '<h1>Transaction Alert</h1><p>Dear {{user_name}},</p><p>A {{transaction_type}} of {{amount}} has been processed on your account.</p><p>Balance: {{balance}}</p>', '["bank_name", "user_name", "transaction_type", "amount", "balance"]'),
+(UUID(), 'loan_approval', 'Loan Approved - {{bank_name}}', '<h1>Loan Approved</h1><p>Dear {{user_name}},</p><p>Your loan application for {{amount}} has been approved.</p>', '["bank_name", "user_name", "amount"]');
 
--- Create triggers for UUID generation
-
-CREATE TRIGGER `users_uuid_trigger` BEFORE INSERT ON `users`
+-- UUID Generation triggers for MariaDB 10.6.22
+CREATE TRIGGER users_uuid_trigger 
+BEFORE INSERT ON users 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `accounts_uuid_trigger` BEFORE INSERT ON `accounts`
+CREATE TRIGGER accounts_uuid_trigger 
+BEFORE INSERT ON accounts 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `transactions_uuid_trigger` BEFORE INSERT ON `transactions`
+CREATE TRIGGER transactions_uuid_trigger 
+BEFORE INSERT ON transactions 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `transfers_uuid_trigger` BEFORE INSERT ON `transfers`
+CREATE TRIGGER transfers_uuid_trigger 
+BEFORE INSERT ON transfers 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `foreign_remittances_uuid_trigger` BEFORE INSERT ON `foreign_remittances`
+CREATE TRIGGER foreign_remittances_uuid_trigger 
+BEFORE INSERT ON foreign_remittances 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `loan_applications_uuid_trigger` BEFORE INSERT ON `loan_applications`
+CREATE TRIGGER loan_applications_uuid_trigger 
+BEFORE INSERT ON loan_applications 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `loans_uuid_trigger` BEFORE INSERT ON `loans`
+CREATE TRIGGER loans_uuid_trigger 
+BEFORE INSERT ON loans 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `loan_payments_uuid_trigger` BEFORE INSERT ON `loan_payments`
+CREATE TRIGGER loan_payments_uuid_trigger 
+BEFORE INSERT ON loan_payments 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `kyc_documents_uuid_trigger` BEFORE INSERT ON `kyc_documents`
+CREATE TRIGGER kyc_documents_uuid_trigger 
+BEFORE INSERT ON kyc_documents 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `support_tickets_uuid_trigger` BEFORE INSERT ON `support_tickets`
+CREATE TRIGGER support_tickets_uuid_trigger 
+BEFORE INSERT ON support_tickets 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `support_ticket_messages_uuid_trigger` BEFORE INSERT ON `support_ticket_messages`
+CREATE TRIGGER support_ticket_messages_uuid_trigger 
+BEFORE INSERT ON support_ticket_messages 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `notifications_uuid_trigger` BEFORE INSERT ON `notifications`
+CREATE TRIGGER notifications_uuid_trigger 
+BEFORE INSERT ON notifications 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `check_deposits_uuid_trigger` BEFORE INSERT ON `check_deposits`
+CREATE TRIGGER check_deposits_uuid_trigger 
+BEFORE INSERT ON check_deposits 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `crypto_deposits_uuid_trigger` BEFORE INSERT ON `crypto_deposits`
+CREATE TRIGGER crypto_deposits_uuid_trigger 
+BEFORE INSERT ON crypto_deposits 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `account_statements_uuid_trigger` BEFORE INSERT ON `account_statements`
+CREATE TRIGGER account_statements_uuid_trigger 
+BEFORE INSERT ON account_statements 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `email_templates_uuid_trigger` BEFORE INSERT ON `email_templates`
+CREATE TRIGGER email_templates_uuid_trigger 
+BEFORE INSERT ON email_templates 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `next_of_kin_uuid_trigger` BEFORE INSERT ON `next_of_kin`
+CREATE TRIGGER next_of_kin_uuid_trigger 
+BEFORE INSERT ON next_of_kin 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
 
-CREATE TRIGGER `audit_log_uuid_trigger` BEFORE INSERT ON `audit_log`
+CREATE TRIGGER audit_log_uuid_trigger 
+BEFORE INSERT ON audit_log 
 FOR EACH ROW 
-BEGIN
-    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
-        SET NEW.uuid = UUID();
-    END IF;
+BEGIN 
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN 
+        SET NEW.uuid = UUID(); 
+    END IF; 
 END;
