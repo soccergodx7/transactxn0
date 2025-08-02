@@ -403,8 +403,8 @@ CREATE TABLE `audit_log` (
 );
 
 -- Insert default website settings
-INSERT INTO `website_settings` (`uuid`, `bank_name`, `bank_address`, `bank_phone`, `contact_email`) 
-VALUES (UUID(), 'StarBank', '123 Main Street, Cityville, ST 12345', '(555) 123-4567', 'info@starbank.com');
+INSERT INTO `website_settings` (`bank_name`, `bank_address`, `bank_phone`, `contact_email`) 
+VALUES ('StarBank', '123 Main Street, Cityville, ST 12345', '(555) 123-4567', 'info@starbank.com');
 
 -- Insert default email templates
 INSERT INTO `email_templates` (`uuid`, `template_name`, `subject_template`, `html_template`, `template_variables`) VALUES
