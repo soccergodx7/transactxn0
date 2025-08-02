@@ -15,7 +15,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useSecurityCode } from "@/hooks/useSecurityCode";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
 import { supabase } from "@/integrations/supabase/client";
-import securityImage from "@/assets/security-lock.jpg";
+import bankingProfessional from "@/assets/banking-professional.png";
 const Auth = () => {
   const {
     signIn,
@@ -244,7 +244,7 @@ const Auth = () => {
               {/* Security Image */}
               <div className="order-2 lg:order-1 animate-slide-in-up [animation-delay:200ms] opacity-0 [animation-fill-mode:forwards]">
                 <div className="w-full h-64 lg:h-80 rounded-lg bg-cover bg-center shadow-banking transition-transform duration-500 hover:scale-105" style={{
-                backgroundImage: `url(${securityImage})`
+                backgroundImage: `url(${bankingProfessional})`
               }} />
                 <div className="mt-6 space-y-4">
                   <div className="flex items-center space-x-3 animate-slide-in-up [animation-delay:400ms] opacity-0 [animation-fill-mode:forwards] transition-all duration-300 hover:translate-x-2">
