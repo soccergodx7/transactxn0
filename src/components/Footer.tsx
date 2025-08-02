@@ -12,9 +12,13 @@ const Footer = () => {
   return (
     <footer className="bg-primary text-primary-foreground">
       <div className="container mx-auto px-4 py-8 lg:py-12">
-        <div className={`grid grid-cols-1 ${hideQuickLinks ? 'sm:grid-cols-1 lg:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-6 lg:gap-8`}>
+        <div className={`grid gap-6 lg:gap-8 ${
+          hideQuickLinks 
+            ? 'grid-cols-1 lg:grid-cols-2' 
+            : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+        }`}>
           {/* Logo and Description */}
-          <div className="col-span-1 sm:col-span-2 lg:col-span-2">
+          <div className={hideQuickLinks ? 'col-span-1' : 'col-span-1 sm:col-span-2 lg:col-span-2'}>
             {!isLoading && settings && (
               <>
                 <div className="flex items-center space-x-2 mb-4">
