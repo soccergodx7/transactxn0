@@ -1311,9 +1311,6 @@ export type Database = {
         Row: {
           new_users_today: number | null
           open_tickets: number | null
-          pending_kyc: number | null
-          pending_loans: number | null
-          pending_transfers: number | null
           total_balance: number | null
           total_users: number | null
           transactions_today: number | null

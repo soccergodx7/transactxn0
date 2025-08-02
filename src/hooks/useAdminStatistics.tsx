@@ -23,10 +23,11 @@ export const useAdminStatistics = (): AdminStats => {
   useEffect(() => {
     const fetchStatistics = async () => {
       try {
-        // Get total users and calculate growth
+        // Get total users and calculate growth (excluding admin accounts)
         const { data: allUsers } = await supabase
           .from('profiles')
-          .select('created_at');
+          .select('created_at, role')
+          .neq('role', 'admin');
 
         const totalUsers = allUsers?.length || 0;
         
