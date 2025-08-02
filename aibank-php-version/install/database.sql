@@ -437,4 +437,109 @@ FOR EACH ROW BEGIN
     END IF;
 END//
 
+CREATE TRIGGER `transfers_uuid_trigger` BEFORE INSERT ON `transfers`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
+CREATE TRIGGER `foreign_remittances_uuid_trigger` BEFORE INSERT ON `foreign_remittances`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
+CREATE TRIGGER `loan_applications_uuid_trigger` BEFORE INSERT ON `loan_applications`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
+CREATE TRIGGER `loans_uuid_trigger` BEFORE INSERT ON `loans`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
+CREATE TRIGGER `loan_payments_uuid_trigger` BEFORE INSERT ON `loan_payments`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
+CREATE TRIGGER `kyc_documents_uuid_trigger` BEFORE INSERT ON `kyc_documents`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
+CREATE TRIGGER `support_tickets_uuid_trigger` BEFORE INSERT ON `support_tickets`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
+CREATE TRIGGER `support_ticket_messages_uuid_trigger` BEFORE INSERT ON `support_ticket_messages`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
+CREATE TRIGGER `notifications_uuid_trigger` BEFORE INSERT ON `notifications`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
+CREATE TRIGGER `check_deposits_uuid_trigger` BEFORE INSERT ON `check_deposits`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
+CREATE TRIGGER `crypto_deposits_uuid_trigger` BEFORE INSERT ON `crypto_deposits`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
+CREATE TRIGGER `account_statements_uuid_trigger` BEFORE INSERT ON `account_statements`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
+CREATE TRIGGER `email_templates_uuid_trigger` BEFORE INSERT ON `email_templates`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
+CREATE TRIGGER `next_of_kin_uuid_trigger` BEFORE INSERT ON `next_of_kin`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
+CREATE TRIGGER `audit_log_uuid_trigger` BEFORE INSERT ON `audit_log`
+FOR EACH ROW BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END//
+
 DELIMITER ;
