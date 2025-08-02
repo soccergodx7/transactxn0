@@ -1,9 +1,6 @@
 -- AIBank PHP Version - MySQL Database Schema
 -- Complete banking system with all features
 
-CREATE DATABASE IF NOT EXISTS `aibank_php` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE `aibank_php`;
-
 -- Website Settings Table
 CREATE TABLE `website_settings` (
     `id` INT PRIMARY KEY AUTO_INCREMENT,
