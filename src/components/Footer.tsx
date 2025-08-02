@@ -101,7 +101,7 @@ const Footer = () => {
                   <span>PCI Compliant</span>
                 </div>
                 <div className="flex items-center gap-4">
-                  <span>© 2024 {!isLoading && settings?.bankName}. All rights reserved.</span>
+                  <span>© 2025 {!isLoading && settings?.bankName}. All rights reserved.</span>
                   <span className="text-gold">|</span>
                   <span>Member FDIC</span>
                 </div>
@@ -140,7 +140,7 @@ const Footer = () => {
                     with the highest standards of security and customer service.
                   </p>
                   <p className="text-xs lg:text-sm text-primary-foreground/60">
-                    © 2024 {settings.bankName}. All rights reserved. | Member FDIC
+                    © 2025 {settings.bankName}. All rights reserved. | Member FDIC
                   </p>
                 </>
               )}
