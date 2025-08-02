@@ -16,7 +16,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useSecurityCode } from "@/hooks/useSecurityCode";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
 import { supabase } from "@/integrations/supabase/client";
-import bankingProfessional from "@/assets/banking-professional.png";
+const bankingProfessional = "/lovable-uploads/21da4aef-2ee4-4fe6-aa55-4e7c85d00b65.png";
 const Auth = () => {
   const {
     signIn,
