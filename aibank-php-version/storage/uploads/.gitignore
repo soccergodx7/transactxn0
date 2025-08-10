@@ -1,0 +1,3 @@
+# Keep uploads out of version control
+*
+!.gitignore

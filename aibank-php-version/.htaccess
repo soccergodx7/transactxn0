@@ -1,0 +1,6 @@
+RewriteEngine On
+RewriteBase /aibank-php-version/
+# If the request is not a real file or directory, route it through index.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php?route=$1 [L,QSA]

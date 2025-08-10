@@ -1,0 +1,19 @@
+/* Minimal styles to keep the UI readable. Customize as desired. */
+:root { --bg:#0f172a; --card:#111827; --text:#e5e7eb; --muted:#9ca3af; --primary:#22d3ee; }
+*{box-sizing:border-box} body{margin:0;font-family:system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";background:var(--bg);color:var(--text)}
+.container{max-width:960px;margin:0 auto;padding:24px}
+.nav{display:flex;gap:12px;padding:16px;background:#0b1220;border-bottom:1px solid #1f2937}
+.nav a{color:var(--muted);text-decoration:none;padding:6px 10px;border-radius:6px}
+.nav a.active,.nav a:hover{color:var(--text);background:#0f172a}
+.card{background:var(--card);border:1px solid #1f2937;border-radius:12px;padding:20px;margin:16px 0;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid #374151;background:#0b1220;color:var(--text)}
+.btn{display:inline-block;padding:10px 14px;border-radius:8px;border:1px solid #374151;background:#0b1220;color:var(--text);cursor:pointer}
+.btn.primary{border-color:transparent;background:linear-gradient(135deg, #06b6d4, #22d3ee);color:#031318}
+.grid{display:grid;gap:16px}
+.grid.two{grid-template-columns:repeat(2,1fr)}
+.alert{padding:12px 14px;border-radius:8px;margin:12px 0}
+.alert.success{background:#052e2b;color:#a7f3d0;border:1px solid #064e3b}
+.alert.error{background:#3a0c0c;color:#fecaca;border:1px solid #7f1d1d}
+.table{width:100%;border-collapse:collapse}
+.table th,.table td{border-bottom:1px solid #1f2937;padding:12px;text-align:left}
+.small{color:var(--muted);font-size:12px}
