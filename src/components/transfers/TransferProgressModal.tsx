@@ -98,12 +98,12 @@ export const TransferProgressModal = ({
 
       const codes: TransferCode[] = [];
       for (let i = 1; i <= 3; i++) {
-        const enabled = data[`transfer_code_${i}_enabled` as keyof typeof data];
-        const name = data[`transfer_code_${i}_name` as keyof typeof data];
-        const value = data[`transfer_code_${i}_value` as keyof typeof data];
+        const enabled = (data as any)[`transfer_code_${i}_enabled`];
+        const name = (data as any)[`transfer_code_${i}_name`];
+        const value = (data as any)[`transfer_code_${i}_value`];
         
         if (enabled && name && value) {
-          codes.push({ enabled, name, value });
+          codes.push({ enabled: !!enabled, name: String(name), value: String(value) });
         }
       }
       

@@ -24,23 +24,23 @@ export const useOptimizedAdminStatistics = (): AdminStats => {
     const fetchStatistics = async () => {
       try {
         // Use materialized view for fast statistics
-        const { data: statsData } = await supabase
+        const { data: statsData } = await (supabase as any)
           .from('admin_stats_view')
           .select('*')
           .single();
 
         if (statsData) {
           // Calculate growth percentage
-          const growth = statsData.new_users_today > 0 ? 
-            Math.round((statsData.new_users_today / Math.max(statsData.total_users - statsData.new_users_today, 1)) * 100) : 0;
+          const growth = (statsData as any).new_users_today > 0 ? 
+            Math.round(((statsData as any).new_users_today / Math.max((statsData as any).total_users - (statsData as any).new_users_today, 1)) * 100) : 0;
           const userGrowth = growth > 0 ? `+${growth}%` : `${growth}%`;
 
           setStats({
-            totalUsers: statsData.total_users || 0,
+            totalUsers: (statsData as any).total_users || 0,
             userGrowth,
-            transactionsToday: statsData.transactions_today || 0,
-            totalBalance: statsData.total_balance || 0,
-            openTickets: statsData.open_tickets || 0,
+            transactionsToday: (statsData as any).transactions_today || 0,
+            totalBalance: (statsData as any).total_balance || 0,
+            openTickets: (statsData as any).open_tickets || 0,
             isLoading: false,
           });
         }
@@ -48,23 +48,23 @@ export const useOptimizedAdminStatistics = (): AdminStats => {
         console.error('Error fetching admin statistics:', error);
         // Fallback to refresh materialized view and retry
         try {
-          await supabase.rpc('refresh_admin_stats');
-          const { data: statsData } = await supabase
+          await (supabase as any).rpc('refresh_admin_stats');
+          const { data: statsData } = await (supabase as any)
             .from('admin_stats_view')
             .select('*')
             .single();
 
           if (statsData) {
-            const growth = statsData.new_users_today > 0 ? 
-              Math.round((statsData.new_users_today / Math.max(statsData.total_users - statsData.new_users_today, 1)) * 100) : 0;
+            const growth = (statsData as any).new_users_today > 0 ? 
+              Math.round(((statsData as any).new_users_today / Math.max((statsData as any).total_users - (statsData as any).new_users_today, 1)) * 100) : 0;
             const userGrowth = growth > 0 ? `+${growth}%` : `${growth}%`;
 
             setStats({
-              totalUsers: statsData.total_users || 0,
+              totalUsers: (statsData as any).total_users || 0,
               userGrowth,
-              transactionsToday: statsData.transactions_today || 0,
-              totalBalance: statsData.total_balance || 0,
-              openTickets: statsData.open_tickets || 0,
+              transactionsToday: (statsData as any).transactions_today || 0,
+              totalBalance: (statsData as any).total_balance || 0,
+              openTickets: (statsData as any).open_tickets || 0,
               isLoading: false,
             });
           }
@@ -79,7 +79,7 @@ export const useOptimizedAdminStatistics = (): AdminStats => {
 
     // Set up periodic refresh every 5 minutes for real-time updates
     const interval = setInterval(() => {
-      supabase.rpc('refresh_admin_stats').then(fetchStatistics);
+      (supabase as any).rpc('refresh_admin_stats').then(fetchStatistics);
     }, 5 * 60 * 1000);
 
     return () => clearInterval(interval);

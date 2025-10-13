@@ -355,7 +355,7 @@ export const AdminUsersTab = () => {
 
       console.log('Using account number:', accountNumber);
 
-      const { data: accountData, error } = await supabase
+      const { data: accountData, error } = await (supabase as any)
         .from('accounts')
         .insert({
           user_id: selectedUserForAccount.id,

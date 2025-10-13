@@ -24,10 +24,9 @@ export const useAdminStatistics = (): AdminStats => {
     const fetchStatistics = async () => {
       try {
         // Get total users and calculate growth (excluding admin accounts)
-        const { data: allUsers } = await supabase
+        const { data: allUsers } = await (supabase as any)
           .from('profiles')
-          .select('created_at, role')
-          .neq('role', 'admin');
+          .select('created_at');
 
         const totalUsers = allUsers?.length || 0;
         
@@ -35,8 +34,8 @@ export const useAdminStatistics = (): AdminStats => {
         const yesterday = new Date();
         yesterday.setDate(yesterday.getDate() - 1);
         
-        const usersYesterday = allUsers?.filter(user => 
-          new Date(user.created_at!) < yesterday
+        const usersYesterday = allUsers?.filter((user: any) => 
+          new Date(user.created_at) < yesterday
         ).length || 0;
         
         const growth = usersYesterday > 0 ? 

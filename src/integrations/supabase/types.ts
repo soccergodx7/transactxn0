@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_statements: {
+        Row: {
+          account_id: string
+          closing_balance: number
+          created_at: string
+          id: string
+          opening_balance: number
+          statement_period_end: string
+          statement_period_start: string
+          total_credits: number
+          total_debits: number
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          closing_balance?: number
+          created_at?: string
+          id?: string
+          opening_balance?: number
+          statement_period_end: string
+          statement_period_start: string
+          total_credits?: number
+          total_debits?: number
+          user_id: string
+        }
+        Update: {
+          account_id?: string
+          closing_balance?: number
+          created_at?: string
+          id?: string
+          opening_balance?: number
+          statement_period_end?: string
+          statement_period_start?: string
+          total_credits?: number
+          total_debits?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       accounts: {
         Row: {
           account_number: string
@@ -542,6 +581,39 @@ export type Database = {
         }
         Relationships: []
       }
+      notifications: {
+        Row: {
+          created_at: string
+          id: string
+          link: string | null
+          message: string
+          read: boolean | null
+          title: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          link?: string | null
+          message: string
+          read?: boolean | null
+          title: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          link?: string | null
+          message?: string
+          read?: boolean | null
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           account_locked: boolean | null
@@ -738,6 +810,39 @@ export type Database = {
           },
         ]
       }
+      transfers: {
+        Row: {
+          amount: number
+          created_at: string
+          description: string | null
+          from_account_id: string
+          id: string
+          reference_number: string | null
+          status: Database["public"]["Enums"]["transaction_status"]
+          to_account_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          description?: string | null
+          from_account_id: string
+          id?: string
+          reference_number?: string | null
+          status?: Database["public"]["Enums"]["transaction_status"]
+          to_account_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          description?: string | null
+          from_account_id?: string
+          id?: string
+          reference_number?: string | null
+          status?: Database["public"]["Enums"]["transaction_status"]
+          to_account_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -857,9 +962,21 @@ export type Database = {
         Args: { approve: boolean; notes?: string; remittance_id: string }
         Returns: Json
       }
+      check_transfer_limit: {
+        Args: { p_account_id: string; p_amount: number }
+        Returns: Json
+      }
       generate_account_number: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      generate_custom_statement: {
+        Args: { p_account_id: string; p_end_date: string; p_start_date: string }
+        Returns: Json
+      }
+      generate_monthly_statement: {
+        Args: { p_account_id: string }
+        Returns: Json
       }
       generate_reference_number: {
         Args: Record<PropertyKey, never>
@@ -908,6 +1025,31 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      process_external_transfer: {
+        Args: {
+          p_amount: number
+          p_description?: string
+          p_from_account_id: string
+          p_recipient_account: string
+          p_recipient_bank: string
+          p_recipient_name: string
+        }
+        Returns: Json
+      }
+      process_international_transfer: {
+        Args: {
+          p_account_id: string
+          p_amount: number
+          p_currency: string
+          p_purpose?: string
+          p_recipient_account: string
+          p_recipient_bank: string
+          p_recipient_country: string
+          p_recipient_name: string
+          p_user_id: string
+        }
+        Returns: Json
       }
       set_account_transfer_limit: {
         Args: {

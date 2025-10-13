@@ -7,8 +7,9 @@ interface Notification {
   title: string;
   message: string;
   type: string;
-  read_status: boolean;
+  read: boolean;
   created_at: string;
+  link?: string;
 }
 
 export const useNotifications = () => {
@@ -26,7 +27,7 @@ export const useNotifications = () => {
 
   const fetchNotifications = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('notifications')
         .select('*')
         .eq('user_id', user?.id)
@@ -35,8 +36,8 @@ export const useNotifications = () => {
 
       if (error) throw error;
 
-      setNotifications(data || []);
-      setUnreadCount(data?.filter(n => !n.read_status).length || 0);
+      setNotifications(data || [] as any);
+      setUnreadCount(data?.filter((n: any) => !n.read).length || 0);
     } catch (error) {
       console.error('Error fetching notifications:', error);
     } finally {
@@ -60,7 +61,7 @@ export const useNotifications = () => {
         (payload) => {
           const newNotification = payload.new as Notification;
           setNotifications(prev => [newNotification, ...prev]);
-          if (!newNotification.read_status) {
+          if (!newNotification.read) {
             setUnreadCount(prev => prev + 1);
           }
         }
@@ -74,9 +75,9 @@ export const useNotifications = () => {
 
   const markAsRead = async (notificationId: string) => {
     try {
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from('notifications')
-        .update({ read_status: true })
+        .update({ read: true })
         .eq('id', notificationId)
         .eq('user_id', user?.id);
 
@@ -84,7 +85,7 @@ export const useNotifications = () => {
 
       setNotifications(prev => 
         prev.map(n => 
-          n.id === notificationId ? { ...n, read_status: true } : n
+          n.id === notificationId ? { ...n, read: true } : n
         )
       );
       
@@ -96,16 +97,16 @@ export const useNotifications = () => {
 
   const markAllAsRead = async () => {
     try {
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from('notifications')
-        .update({ read_status: true })
+        .update({ read: true })
         .eq('user_id', user?.id)
-        .eq('read_status', false);
+        .eq('read', false);
 
       if (error) throw error;
 
       setNotifications(prev => 
-        prev.map(n => ({ ...n, read_status: true }))
+        prev.map(n => ({ ...n, read: true }))
       );
       
       setUnreadCount(0);

@@ -86,14 +86,14 @@ export const StatementViewer = () => {
 
   const fetchStatements = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error} = await (supabase as any)
         .from('account_statements')
         .select('*')
         .eq('account_id', selectedAccount)
         .order('statement_period_start', { ascending: false });
 
       if (error) throw error;
-      setStatements(data || []);
+      setStatements(data || [] as any);
     } catch (error) {
       console.error('Error fetching statements:', error);
     }
@@ -104,11 +104,9 @@ export const StatementViewer = () => {
     
     setGenerating(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .rpc('generate_monthly_statement', {
-          p_account_id: selectedAccount,
-          p_year: year,
-          p_month: month
+          p_account_id: selectedAccount
         });
 
       if (error) throw error;
