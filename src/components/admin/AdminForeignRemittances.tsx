@@ -88,9 +88,9 @@ export const AdminForeignRemittances = () => {
     try {
       // Use the proper database function that handles refunds correctly
       const { data, error } = await supabase.rpc('approve_foreign_remittance', {
-        p_remittance_id: remittanceId,
-        p_action: action,
-        p_admin_notes: adminNotes.trim() || null
+        remittance_id: remittanceId,
+        approve: action === 'approved',
+        notes: adminNotes.trim() || null
       });
       
       if (error) throw error;

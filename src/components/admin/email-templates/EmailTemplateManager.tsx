@@ -35,7 +35,8 @@ export const EmailTemplateManager = () => {
     try {
       const { data, error } = await supabase.rpc('get_email_templates');
       if (error) throw error;
-      setTemplates((data || []).map((template: any) => ({
+      const result = Array.isArray(data) ? data : (data ? [data] : []);
+      setTemplates((result).map((template: any) => ({
         ...template,
         template_variables: Array.isArray(template.template_variables) 
           ? template.template_variables 
@@ -62,11 +63,9 @@ export const EmailTemplateManager = () => {
   }) => {
     try {
       const { data, error } = await supabase.rpc('update_email_template', {
-        p_template_name: templateData.template_name,
-        p_subject_template: templateData.subject_template,
-        p_html_template: templateData.html_template,
-        p_template_variables: templateData.template_variables,
-        p_is_active: templateData.is_active
+        template_id: templateData.template_name,
+        new_subject: templateData.subject_template,
+        new_body: templateData.html_template
       });
 
       if (error) throw error;

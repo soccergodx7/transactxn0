@@ -103,11 +103,14 @@ export const AdminReports = () => {
       
       switch (reportType) {
         case 'User Activity Report': {
-          const { data: users } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
+          const { data: users } = await supabase
+            .from('profiles')
+            .select(`*, user_roles(role)`)
+            .order('created_at', { ascending: false });
           const tableData = users?.map(user => [
             user.full_name,
             user.email,
-            user.role,
+            (user.user_roles as any)?.[0]?.role || 'user',
             user.account_locked ? 'Locked' : 'Active',
             new Date(user.created_at).toLocaleDateString()
           ]) || [];
@@ -123,13 +126,22 @@ export const AdminReports = () => {
         case 'Transaction Summary': {
           const { data: transactions } = await supabase
             .from('transactions')
-            .select(`*, accounts!inner(account_number, profiles!inner(full_name))`)
+            .select(`*, accounts!inner(account_number, user_id)`)
             .order('created_at', { ascending: false })
             .limit(100);
-            
+          
+          // Get user names separately
+          const userIds = [...new Set(transactions?.map(t => (t.accounts as any).user_id))];
+          const { data: profiles } = await supabase
+            .from('profiles')
+            .select('id, full_name')
+            .in('id', userIds);
+          
+          const profileMap = new Map(profiles?.map(p => [p.id, p.full_name]));
+          
           const tableData = transactions?.map(tx => [
-            tx.accounts.profiles.full_name,
-            tx.accounts.account_number,
+            profileMap.get((tx.accounts as any).user_id) || 'Unknown',
+            (tx.accounts as any).account_number,
             tx.transaction_type,
             `$${formatAmount(tx.amount)}`,
             tx.status,
@@ -147,11 +159,19 @@ export const AdminReports = () => {
         case 'Financial Overview': {
           const { data: accounts } = await supabase
             .from('accounts')
-            .select(`*, profiles!inner(full_name)`)
+            .select(`*, user_id`)
             .order('balance', { ascending: false });
-            
+          
+          const userIds = [...new Set(accounts?.map(a => a.user_id))];
+          const { data: profiles } = await supabase
+            .from('profiles')
+            .select('id, full_name')
+            .in('id', userIds);
+          
+          const profileMap = new Map(profiles?.map(p => [p.id, p.full_name]));
+          
           const tableData = accounts?.map(acc => [
-            acc.profiles.full_name,
+            profileMap.get(acc.user_id) || 'Unknown',
             acc.account_number,
             acc.account_type,
             `$${formatAmount(acc.balance)}`,
@@ -169,11 +189,19 @@ export const AdminReports = () => {
         case 'Support Tickets Report': {
           const { data: tickets } = await supabase
             .from('support_tickets')
-            .select(`*, profiles!inner(full_name, email)`)
+            .select(`*, user_id`)
             .order('created_at', { ascending: false });
-            
+          
+          const userIds = [...new Set(tickets?.map(t => t.user_id))];
+          const { data: profiles } = await supabase
+            .from('profiles')
+            .select('id, full_name')
+            .in('id', userIds);
+          
+          const profileMap = new Map(profiles?.map(p => [p.id, p.full_name]));
+          
           const tableData = tickets?.map(ticket => [
-            ticket.profiles.full_name,
+            profileMap.get(ticket.user_id) || 'Unknown',
             ticket.subject,
             ticket.status,
             ticket.priority,
@@ -191,11 +219,19 @@ export const AdminReports = () => {
         case 'KYC Compliance Report': {
           const { data: kyc } = await supabase
             .from('kyc_documents')
-            .select(`*, profiles!inner(full_name, email)`)
+            .select(`*, user_id`)
             .order('uploaded_at', { ascending: false });
-            
+          
+          const userIds = [...new Set(kyc?.map(k => k.user_id))];
+          const { data: profiles } = await supabase
+            .from('profiles')
+            .select('id, full_name')
+            .in('id', userIds);
+          
+          const profileMap = new Map(profiles?.map(p => [p.id, p.full_name]));
+          
           const tableData = kyc?.map(doc => [
-            doc.profiles.full_name,
+            profileMap.get(doc.user_id) || 'Unknown',
             doc.document_type,
             doc.verification_status,
             doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString() : 'N/A',
@@ -213,13 +249,21 @@ export const AdminReports = () => {
         case 'Loan Portfolio Report': {
           const { data: loans } = await supabase
             .from('loans')
-            .select(`*, profiles!inner(full_name)`)
+            .select(`*, user_id`)
             .order('created_at', { ascending: false });
-            
+          
+          const userIds = [...new Set(loans?.map(l => l.user_id))];
+          const { data: profiles } = await supabase
+            .from('profiles')
+            .select('id, full_name')
+            .in('id', userIds);
+          
+          const profileMap = new Map(profiles?.map(p => [p.id, p.full_name]));
+          
           const tableData = loans?.map(loan => [
-            loan.profiles.full_name,
-            loan.loan_type,
-            `$${formatAmount(loan.principal_amount)}`,
+            profileMap.get(loan.user_id) || 'Unknown',
+            loan.loan_type || 'N/A',
+            `$${formatAmount(loan.principal_amount || loan.loan_amount)}`,
             `$${formatAmount(loan.remaining_balance)}`,
             loan.status,
             new Date(loan.created_at).toLocaleDateString()

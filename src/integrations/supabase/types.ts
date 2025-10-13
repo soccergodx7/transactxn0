@@ -453,8 +453,10 @@ export type Database = {
           interest_rate: number
           loan_amount: number
           loan_term_months: number
+          loan_type: string | null
           maturity_date: string | null
           monthly_payment: number
+          principal_amount: number | null
           remaining_balance: number
           status: Database["public"]["Enums"]["loan_status"]
           updated_at: string
@@ -468,8 +470,10 @@ export type Database = {
           interest_rate: number
           loan_amount: number
           loan_term_months: number
+          loan_type?: string | null
           maturity_date?: string | null
           monthly_payment: number
+          principal_amount?: number | null
           remaining_balance: number
           status?: Database["public"]["Enums"]["loan_status"]
           updated_at?: string
@@ -483,8 +487,10 @@ export type Database = {
           interest_rate?: number
           loan_amount?: number
           loan_term_months?: number
+          loan_type?: string | null
           maturity_date?: string | null
           monthly_payment?: number
+          principal_amount?: number | null
           remaining_balance?: number
           status?: Database["public"]["Enums"]["loan_status"]
           updated_at?: string
@@ -718,6 +724,15 @@ export type Database = {
         Args: { transaction_id: string }
         Returns: Json
       }
+      admin_update_transaction: {
+        Args: {
+          new_amount?: number
+          new_description?: string
+          new_status?: Database["public"]["Enums"]["transaction_status"]
+          transaction_id: string
+        }
+        Returns: Json
+      }
       approve_foreign_remittance: {
         Args: { approve: boolean; notes?: string; remittance_id: string }
         Returns: Json
@@ -730,7 +745,19 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      get_account_transfer_limit: {
+        Args: { account_id: string }
+        Returns: Json
+      }
       get_admin_notification_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_admin_users_paginated: {
+        Args: { page_number?: number; page_size?: number; search_term?: string }
+        Returns: Json
+      }
+      get_email_templates: {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
@@ -761,6 +788,18 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      set_account_transfer_limit: {
+        Args: {
+          account_id: string
+          daily_limit: number
+          single_transaction_limit: number
+        }
+        Returns: Json
+      }
+      update_email_template: {
+        Args: { new_body: string; new_subject: string; template_id: string }
+        Returns: Json
       }
       update_website_settings: {
         Args: { settings: Json }

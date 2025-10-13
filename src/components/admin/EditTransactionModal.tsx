@@ -72,15 +72,15 @@ export const EditTransactionModal = ({
       setIsUpdating(true);
       
       const { data, error } = await supabase.rpc('admin_update_transaction', {
-        p_transaction_id: transaction.id,
-        p_new_amount: parseFloat(formData.amount),
-        p_new_description: formData.description.trim(),
-        p_new_date: new Date(formData.date).toISOString()
+        transaction_id: transaction.id,
+        new_amount: parseFloat(formData.amount),
+        new_description: formData.description.trim()
       });
 
       if (error) throw error;
 
-      if (data?.success) {
+      const result = data as any;
+      if (result?.success) {
         toast({
           title: "Success",
           description: "Transaction updated successfully",
@@ -88,7 +88,7 @@ export const EditTransactionModal = ({
         onTransactionUpdated();
         onClose();
       } else {
-        throw new Error(data?.error || 'Failed to update transaction');
+        throw new Error(result?.error || 'Failed to update transaction');
       }
     } catch (error: any) {
       console.error('Error updating transaction:', error);

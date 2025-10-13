@@ -256,7 +256,11 @@ export const AdminDeposits = () => {
     if (error) {
       toast({ title: "Error", description: "Failed to fetch crypto configs", variant: "destructive" });
     } else {
-      setCryptoConfigs(data || []);
+      setCryptoConfigs((data || []).map(config => ({
+        ...config,
+        qr_code_url: config.wallet_address || null, // temporary mapping
+        is_active: config.enabled || false
+      })));
     }
   };
 
@@ -265,10 +269,10 @@ export const AdminDeposits = () => {
     try {
       // Use the admin function with security definer privileges
       const { data, error } = await supabase.rpc('admin_approve_deposit', {
-        p_deposit_type: 'check',
-        p_deposit_id: depositId,
-        p_status: status,
-        p_notes: notes
+        deposit_type: 'check',
+        deposit_id: depositId,
+        approve: status === 'approved',
+        notes: notes
       });
 
       if (error) throw error;
@@ -297,10 +301,10 @@ export const AdminDeposits = () => {
     try {
       // Use the admin function with security definer privileges
       const { data, error } = await supabase.rpc('admin_approve_deposit', {
-        p_deposit_type: 'crypto',
-        p_deposit_id: depositId,
-        p_status: status,
-        p_notes: notes
+        deposit_type: 'crypto',
+        deposit_id: depositId,
+        approve: status === 'approved',
+        notes: notes
       });
 
       if (error) throw error;

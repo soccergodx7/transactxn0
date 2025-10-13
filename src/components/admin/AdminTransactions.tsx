@@ -61,35 +61,73 @@ export const AdminTransactions = () => {
         if (remittancesError) throw remittancesError;
 
         // Format regular transactions
-        const regularTransactions: Transaction[] = (transactionsData || []).map(t => ({
-          id: t.id,
-          account_id: t.account_id,
-          transaction_type: t.transaction_type || 'transaction',
-          amount: t.amount,
-          description: t.description,
-          created_at: t.created_at,
-          status: t.status,
-          type: t.transaction_type || 'transaction',
-          user_name: t.accounts?.profiles?.full_name,
-          user_email: t.accounts?.profiles?.email,
-          account_number: t.accounts?.account_number,
-          account_type: t.accounts?.account_type
+        const regularTransactions: Transaction[] = await Promise.all((transactionsData || []).map(async t => {
+          const accounts = t.accounts as any;
+          let userName = 'Unknown';
+          let userEmail = '';
+          
+          if (accounts?.user_id) {
+            const { data: profile } = await supabase
+              .from('profiles')
+              .select('full_name, email')
+              .eq('id', accounts.user_id)
+              .single();
+            
+            if (profile) {
+              userName = profile.full_name;
+              userEmail = profile.email;
+            }
+          }
+          
+          return {
+            id: t.id,
+            account_id: t.account_id,
+            transaction_type: t.transaction_type || 'transaction',
+            amount: t.amount,
+            description: t.description,
+            created_at: t.created_at,
+            status: t.status,
+            type: t.transaction_type || 'transaction',
+            user_name: userName,
+            user_email: userEmail,
+            account_number: accounts?.account_number,
+            account_type: accounts?.account_type
+          };
         }));
 
         // Format remittance transactions
-        const remittanceTransactions: Transaction[] = (remittancesData || []).map(r => ({
-          id: r.id,
-          account_id: r.from_account_id,
-          transaction_type: 'international_transfer',
-          amount: r.amount,
-          description: `International Transfer to ${r.recipient_name}`,
-          created_at: r.created_at,
-          status: r.status,
-          type: 'international_transfer',
-          user_name: r.profiles?.full_name,
-          user_email: r.profiles?.email,
-          account_number: 'N/A',
-          account_type: 'International'
+        const remittanceTransactions: Transaction[] = await Promise.all((remittancesData || []).map(async r => {
+          const profiles = r.profiles as any;
+          let userName = 'Unknown';
+          let userEmail = '';
+          
+          if (r.user_id) {
+            const { data: profile } = await supabase
+              .from('profiles')
+              .select('full_name, email')
+              .eq('id', r.user_id)
+              .single();
+            
+            if (profile) {
+              userName = profile.full_name;
+              userEmail = profile.email;
+            }
+          }
+          
+          return {
+            id: r.id,
+            account_id: r.account_id,
+            transaction_type: 'international_transfer',
+            amount: r.amount,
+            description: `International Transfer to ${r.recipient_name}`,
+            created_at: r.created_at,
+            status: r.status,
+            type: 'international_transfer',
+            user_name: userName,
+            user_email: userEmail,
+            account_number: 'N/A',
+            account_type: 'International'
+          };
         }));
 
         const allTransactions = [...regularTransactions, ...remittanceTransactions]

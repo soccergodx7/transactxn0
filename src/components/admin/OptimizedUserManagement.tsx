@@ -55,9 +55,9 @@ export const OptimizedUserManagement = () => {
       
       // Use optimized database function with pagination
       const { data, error } = await supabase.rpc('get_admin_users_paginated', {
-        p_offset: page * PAGE_SIZE,
-        p_limit: PAGE_SIZE,
-        p_search: search || null
+        page_number: page + 1, // SQL pages start at 1
+        page_size: PAGE_SIZE,
+        search_term: search || null
       });
 
       if (error) throw error;

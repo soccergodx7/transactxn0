@@ -40,7 +40,7 @@ export function TransferLimitDialog({ isOpen, onClose, accountId, accountNumber,
     setIsLoadingData(true);
     try {
       const { data, error } = await supabase.rpc('get_account_transfer_limit', {
-        p_account_id: accountId
+        account_id: accountId
       });
 
       if (error) {
@@ -48,10 +48,10 @@ export function TransferLimitDialog({ isOpen, onClose, accountId, accountNumber,
         return;
       }
 
-      if (data && data.length > 0) {
-        const limitData = data[0] as TransferLimit;
-        setTransferLimit(limitData.transfer_limit.toString());
-        setCustomMessage(limitData.custom_message || defaultMessage);
+      const result = data as any;
+      if (result && typeof result === 'object') {
+        setTransferLimit(result.daily_limit?.toString() || '');
+        setCustomMessage(result.custom_message || defaultMessage);
       } else {
         // No existing limit - set default message
         setTransferLimit('');
@@ -76,9 +76,9 @@ export function TransferLimitDialog({ isOpen, onClose, accountId, accountNumber,
     setIsLoading(true);
     try {
       const { data, error } = await supabase.rpc('set_account_transfer_limit', {
-        p_account_id: accountId,
-        p_transfer_limit: limitAmount,
-        p_custom_message: customMessage.trim() || null
+        account_id: accountId,
+        daily_limit: limitAmount,
+        single_transaction_limit: limitAmount
       });
 
       if (error) {

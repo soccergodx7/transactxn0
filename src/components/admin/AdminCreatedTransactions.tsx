@@ -94,19 +94,20 @@ export const AdminCreatedTransactions = () => {
       setIsDeleting(true);
       
       const { data, error } = await supabase.rpc('admin_delete_transaction', {
-        p_transaction_id: deletingTransaction.id
+        transaction_id: deletingTransaction.id
       });
 
       if (error) throw error;
 
-      if (data?.success) {
+      const result = data as any;
+      if (result?.success) {
         toast({
           title: "Success",
           description: "Transaction deleted successfully",
         });
         fetchAdminTransactions(); // Refresh the list
       } else {
-        throw new Error(data?.error || 'Failed to delete transaction');
+        throw new Error(result?.error || 'Failed to delete transaction');
       }
     } catch (error: any) {
       console.error('Error deleting transaction:', error);
