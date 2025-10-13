@@ -71,26 +71,38 @@ export const AdminUsersTab = () => {
     try {
       setLoading(true);
       
-      const { data, error } = await supabase
+      const { data: profiles, error } = await supabase
         .from('profiles')
         .select('*')
-        .order('role', { ascending: false }) // Admin users first (admin before user)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      
-      // Sort to ensure admin users are at the top
-      const sortedUsers = (data || []).sort((a, b) => {
-        if (a.role === 'admin' && b.role !== 'admin') return -1;
-        if (b.role === 'admin' && a.role !== 'admin') return 1;
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      });
-      
-      setUsers(sortedUsers);
-      
-      // Count admin users
-      const adminUserCount = sortedUsers.filter(user => user.role === 'admin').length;
-      setAdminCount(adminUserCount);
+
+      // Fetch roles separately
+      if (profiles) {
+        const { data: roles } = await supabase
+          .from('user_roles')
+          .select('user_id, role')
+          .in('user_id', profiles.map(p => p.id));
+
+        const usersWithRoles = profiles.map(profile => ({
+          ...profile,
+          role: roles?.find(r => r.user_id === profile.id)?.role || 'user'
+        }));
+
+        // Sort to ensure admin users are at the top
+        const sortedUsers = usersWithRoles.sort((a, b) => {
+          if (a.role === 'admin' && b.role !== 'admin') return -1;
+          if (b.role === 'admin' && a.role !== 'admin') return 1;
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        });
+        
+        setUsers(sortedUsers);
+        
+        // Count admin users
+        const adminUserCount = sortedUsers.filter(user => user.role === 'admin').length;
+        setAdminCount(adminUserCount);
+      }
     } catch (error) {
       console.error('Error fetching users:', error);
       toast({

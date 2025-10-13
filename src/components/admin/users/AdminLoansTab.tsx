@@ -17,11 +17,15 @@ interface Loan {
   id: string;
   user_id: string;
   loan_type: string;
+  loan_amount: number;
   principal_amount: number;
   interest_rate: number;
-  term_months: number;
+  loan_term_months: number;
+  monthly_payment: number;
   remaining_balance: number;
   status: string;
+  disbursement_date: string | null;
+  maturity_date: string | null;
   created_at: string;
   profiles?: {
     full_name: string;
@@ -72,48 +76,68 @@ export const AdminLoansTab = () => {
     try {
       setLoansLoading(true);
       
-      // Fetch both loans and loan applications
-      const [loansResult, applicationsResult] = await Promise.all([
-        supabase
-          .from('loans')
-          .select(`
-            *,
-            profiles!loans_user_id_fkey(full_name, email)
-          `)
-          .eq('status', 'active')
-          .order('created_at', { ascending: false }),
-        supabase
-          .from('loan_applications')
-          .select(`
-            *,
-            profiles!loan_applications_user_id_fkey(full_name, email),
-            accounts!loan_applications_disbursement_account_id_fkey(account_type, account_number)
-          `)
-          .order('created_at', { ascending: false })
-      ]);
+      // Fetch loans and applications separately
+      const { data: loansData, error: loansError } = await supabase
+        .from('loans')
+        .select('*')
+        .order('created_at', { ascending: false });
 
-      if (loansResult.error) throw loansResult.error;
-      if (applicationsResult.error) throw applicationsResult.error;
+      const { data: applicationsData, error: appsError } = await supabase
+        .from('loan_applications')
+        .select('*')
+        .order('created_at', { ascending: false });
 
-      // Group loans by user
-      const grouped = (loansResult.data || []).reduce((acc: GroupedLoans[], loan) => {
-        const existingUser = acc.find(group => group.user_id === loan.user_id);
-        if (existingUser) {
-          existingUser.loans.push(loan);
-        } else {
-          acc.push({
-            user_id: loan.user_id,
-            user_name: loan.profiles?.full_name || 'Unknown User',
-            user_email: loan.profiles?.email || '',
-            loans: [loan]
-          });
-        }
-        return acc;
-      }, []);
+      if (loansError) throw loansError;
+      if (appsError) throw appsError;
 
-      setLoans(loansResult.data || []);
-      setGroupedLoans(grouped);
-      setLoanApplications(applicationsResult.data || []);
+      // Fetch profiles for loans
+      if (loansData && loansData.length > 0) {
+        const loanUserIds = [...new Set(loansData.map(l => l.user_id))];
+        const { data: loanProfiles } = await supabase
+          .from('profiles')
+          .select('id, full_name, email')
+          .in('id', loanUserIds);
+
+        const loansWithProfiles = loansData.map(loan => ({
+          ...loan,
+          profiles: loanProfiles?.find(p => p.id === loan.user_id) || { full_name: 'Unknown', email: 'Unknown' }
+        }));
+
+        // Group loans by user
+        const grouped = loansWithProfiles.reduce((acc: GroupedLoans[], loan) => {
+          const existingUser = acc.find(group => group.user_id === loan.user_id);
+          if (existingUser) {
+            existingUser.loans.push(loan as any);
+          } else {
+            acc.push({
+              user_id: loan.user_id,
+              user_name: loan.profiles.full_name,
+              user_email: loan.profiles.email,
+              loans: [loan as any]
+            });
+          }
+          return acc;
+        }, []);
+
+        setLoans(loansWithProfiles as any);
+        setGroupedLoans(grouped);
+      }
+
+      // Fetch profiles for loan applications
+      if (applicationsData && applicationsData.length > 0) {
+        const appUserIds = [...new Set(applicationsData.map(a => a.user_id))];
+        const { data: appProfiles } = await supabase
+          .from('profiles')
+          .select('id, full_name, email')
+          .in('id', appUserIds);
+
+        const applicationsWithProfiles = applicationsData.map(app => ({
+          ...app,
+          profiles: appProfiles?.find(p => p.id === app.user_id) || { full_name: 'Unknown', email: 'Unknown' }
+        }));
+
+        setLoanApplications(applicationsWithProfiles as any);
+      }
     } catch (error) {
       console.error('Error fetching loans:', error);
       toast({
@@ -134,8 +158,9 @@ export const AdminLoansTab = () => {
     try {
       if (decision === 'approve') {
         // Use new approval function that handles disbursement
-        const { data, error } = await supabase.rpc('admin_approve_loan_with_disbursement', {
+        const { data, error } = await supabase.rpc('admin_approve_loan_with_disbursement' as any, {
           p_application_id: applicationId,
+          p_approve: true,
           p_admin_notes: notes
         });
 
@@ -197,7 +222,7 @@ export const AdminLoansTab = () => {
 
   const handleDeleteLoan = async (loanId: string) => {
     try {
-      const { data, error } = await supabase.rpc('admin_delete_loan', {
+      const { data, error } = await supabase.rpc('admin_delete_loan' as any, {
         p_loan_id: loanId
       });
 

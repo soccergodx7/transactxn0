@@ -21,6 +21,7 @@ export type Database = {
           balance: number
           created_at: string
           currency: string
+          hidden: boolean | null
           id: string
           status: Database["public"]["Enums"]["account_status"]
           updated_at: string
@@ -32,6 +33,7 @@ export type Database = {
           balance?: number
           created_at?: string
           currency?: string
+          hidden?: boolean | null
           id?: string
           status?: Database["public"]["Enums"]["account_status"]
           updated_at?: string
@@ -43,6 +45,7 @@ export type Database = {
           balance?: number
           created_at?: string
           currency?: string
+          hidden?: boolean | null
           id?: string
           status?: Database["public"]["Enums"]["account_status"]
           updated_at?: string
@@ -548,6 +551,41 @@ export type Database = {
         }
         Relationships: []
       }
+      support_ticket_messages: {
+        Row: {
+          created_at: string | null
+          id: string
+          is_admin: boolean | null
+          message: string
+          sender_id: string
+          ticket_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          is_admin?: boolean | null
+          message: string
+          sender_id: string
+          ticket_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          is_admin?: boolean | null
+          message?: string
+          sender_id?: string
+          ticket_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_ticket_messages_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "support_tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       support_tickets: {
         Row: {
           assigned_to: string | null
@@ -718,6 +756,28 @@ export type Database = {
           deposit_type: string
           notes?: string
         }
+        Returns: Json
+      }
+      admin_approve_loan_with_disbursement: {
+        Args: {
+          p_admin_notes?: string
+          p_application_id: string
+          p_approve: boolean
+        }
+        Returns: Json
+      }
+      admin_create_transaction: {
+        Args: {
+          p_account_id: string
+          p_amount: number
+          p_description?: string
+          p_status?: Database["public"]["Enums"]["transaction_status"]
+          p_transaction_type: Database["public"]["Enums"]["transaction_type"]
+        }
+        Returns: Json
+      }
+      admin_delete_loan: {
+        Args: { p_loan_id: string }
         Returns: Json
       }
       admin_delete_transaction: {

@@ -24,10 +24,11 @@ interface SupportTicket {
 
 interface TicketMessage {
   id: string;
+  ticket_id: string;
+  sender_id: string;
   message: string;
-  is_admin_message: boolean;
+  is_admin: boolean;
   created_at: string;
-  profiles?: { full_name: string };
 }
 
 export const AdminSupportTab = () => {
@@ -78,11 +79,8 @@ export const AdminSupportTab = () => {
   const fetchTicketMessages = async (ticketId: string) => {
     try {
       const { data, error } = await supabase
-        .from('support_ticket_messages')
-        .select(`
-          *,
-          profiles:sender_id (full_name)
-        `)
+        .from('support_ticket_messages' as any)
+        .select('*')
         .eq('ticket_id', ticketId)
         .order('created_at', { ascending: true });
 
@@ -96,15 +94,14 @@ export const AdminSupportTab = () => {
 
   const handleTicketResponse = async (ticketId: string, response: string, newStatus: string = 'in_progress') => {
     try {
-      // Add response as a message instead of updating admin_response field
-      const { error } = await supabase
-        .from('support_ticket_messages')
-        .insert({
-          ticket_id: ticketId,
-          sender_id: (await supabase.auth.getUser()).data.user?.id,
-          message: response,
-          is_admin_message: true
-        });
+        const { error } = await supabase
+          .from('support_ticket_messages' as any)
+          .insert({
+            ticket_id: ticketId,
+            sender_id: (await supabase.auth.getUser()).data.user?.id,
+            message: response,
+            is_admin: true
+          });
 
       if (error) throw error;
 
@@ -112,7 +109,7 @@ export const AdminSupportTab = () => {
       const { error: statusError } = await supabase
         .from('support_tickets')
         .update({
-          status: newStatus,
+          status: newStatus as 'open' | 'in_progress' | 'resolved' | 'closed',
           updated_at: new Date().toISOString()
         })
         .eq('id', ticketId);
@@ -308,26 +305,26 @@ export const AdminSupportTab = () => {
                             {/* Conversation messages */}
                             {ticketMessages.map((message) => (
                               <div key={message.id} className={`p-3 rounded-lg border ${
-                                message.is_admin_message 
+                                message.is_admin 
                                   ? 'bg-green-50 border-green-200 ml-4' 
                                   : 'bg-blue-50 border-blue-200 mr-4'
                               }`}>
                                 <div className="flex items-center gap-2 mb-2">
                                   <div className={`w-6 h-6 rounded-full flex items-center justify-center ${
-                                    message.is_admin_message 
+                                    message.is_admin 
                                       ? 'bg-green-100' 
                                       : 'bg-blue-100'
                                   }`}>
                                     <span className={`text-xs font-medium ${
-                                      message.is_admin_message 
+                                      message.is_admin 
                                         ? 'text-green-600' 
                                         : 'text-blue-600'
                                     }`}>
-                                      {message.is_admin_message ? 'A' : 'U'}
+                                      {message.is_admin ? 'A' : 'U'}
                                     </span>
                                   </div>
                                   <span className="text-sm font-medium">
-                                    {message.is_admin_message ? 'Support Team' : ticket.user_name}
+                                    {message.is_admin ? 'Support Team' : ticket.user_name}
                                   </span>
                                   <span className="text-xs text-muted-foreground">
                                     {new Date(message.created_at).toLocaleString()}

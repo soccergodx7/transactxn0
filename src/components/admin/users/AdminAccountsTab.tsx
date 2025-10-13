@@ -69,20 +69,30 @@ export const AdminAccountsTab = () => {
     try {
       setAccountsLoading(true);
       
-      const { data, error } = await supabase
+      const { data: accountsData, error } = await supabase
         .from('accounts')
-        .select(`
-          *,
-          profiles!inner(full_name, email)
-        `)
+        .select('*')
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setAccounts(data || []);
-      
-      // Group accounts by user
-      const grouped = groupAccountsByUser(data || []);
-      setGroupedAccounts(grouped);
+
+      if (accountsData) {
+        // Fetch profiles separately
+        const userIds = [...new Set(accountsData.map(a => a.user_id))];
+        const { data: profilesData } = await supabase
+          .from('profiles')
+          .select('id, full_name, email')
+          .in('id', userIds);
+
+        const accountsWithProfiles = accountsData.map(account => ({
+          ...account,
+          profiles: profilesData?.find(p => p.id === account.user_id) || { full_name: 'Unknown', email: 'Unknown' }
+        }));
+
+        setAccounts(accountsWithProfiles as any);
+        const grouped = groupAccountsByUser(accountsWithProfiles as any);
+        setGroupedAccounts(grouped);
+      }
     } catch (error) {
       console.error('Error fetching accounts:', error);
       toast({
@@ -141,7 +151,7 @@ export const AdminAccountsTab = () => {
     try {
       const { error } = await supabase
         .from('accounts')
-        .update({ status: newStatus })
+        .update({ status: newStatus as 'active' | 'frozen' | 'closed' })
         .eq('id', accountId);
 
       if (error) throw error;
@@ -168,7 +178,7 @@ export const AdminAccountsTab = () => {
     try {
       const { error } = await supabase
         .from('accounts')
-        .update({ hidden: true })
+        .update({ hidden: true } as any)
         .eq('id', accountId);
 
       if (error) throw error;
@@ -195,7 +205,7 @@ export const AdminAccountsTab = () => {
     try {
       const { error } = await supabase
         .from('accounts')
-        .update({ hidden: false })
+        .update({ hidden: false } as any)
         .eq('id', accountId);
 
       if (error) throw error;
@@ -238,12 +248,12 @@ export const AdminAccountsTab = () => {
 
     setTransactionLoading(true);
     try {
-      const { data, error } = await supabase.rpc('admin_create_transaction', {
+      const { data, error } = await supabase.rpc('admin_create_transaction' as any, {
         p_account_id: transactionAccount.id,
-        p_transaction_type: transactionType,
+        p_transaction_type: transactionType as 'deposit' | 'withdrawal' | 'transfer' | 'payment' | 'fee' | 'interest',
         p_amount: amount,
         p_description: transactionDescription,
-        p_transaction_date: transactionDate.toISOString(),
+        p_status: 'completed'
       });
 
       if (error) throw error;

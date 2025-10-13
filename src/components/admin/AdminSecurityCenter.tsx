@@ -48,12 +48,12 @@ export const AdminSecurityCenter = () => {
           .select('id')
           .eq('status', 'open');
 
-        // Get user security info
-        const { data: userSecurity } = await supabase
-          .from('user_security')
+        // Get user security info from profiles
+        const { data: profiles } = await supabase
+          .from('profiles')
           .select('account_locked');
 
-        const lockedAccounts = userSecurity?.filter(sec => sec.account_locked === true).length || 0;
+        const lockedAccounts = profiles?.filter(p => p.account_locked === true).length || 0;
 
         setMetrics({
           totalUsers: users?.length || 0,
