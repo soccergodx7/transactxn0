@@ -14,16 +14,795 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      accounts: {
+        Row: {
+          account_number: string
+          account_type: Database["public"]["Enums"]["account_type"]
+          balance: number
+          created_at: string
+          currency: string
+          id: string
+          status: Database["public"]["Enums"]["account_status"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_number: string
+          account_type?: Database["public"]["Enums"]["account_type"]
+          balance?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          status?: Database["public"]["Enums"]["account_status"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_number?: string
+          account_type?: Database["public"]["Enums"]["account_type"]
+          balance?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          status?: Database["public"]["Enums"]["account_status"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      admin_activities: {
+        Row: {
+          action: string
+          admin_id: string
+          created_at: string
+          details: string | null
+          id: string
+          ip_address: string | null
+        }
+        Insert: {
+          action: string
+          admin_id: string
+          created_at?: string
+          details?: string | null
+          id?: string
+          ip_address?: string | null
+        }
+        Update: {
+          action?: string
+          admin_id?: string
+          created_at?: string
+          details?: string | null
+          id?: string
+          ip_address?: string | null
+        }
+        Relationships: []
+      }
+      admin_notifications: {
+        Row: {
+          created_at: string
+          id: string
+          link: string | null
+          message: string
+          read: boolean | null
+          title: string
+          type: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          link?: string | null
+          message: string
+          read?: boolean | null
+          title: string
+          type: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          link?: string | null
+          message?: string
+          read?: boolean | null
+          title?: string
+          type?: string
+        }
+        Relationships: []
+      }
+      check_deposits: {
+        Row: {
+          account_id: string
+          admin_notes: string | null
+          amount: number
+          back_image_url: string
+          check_number: string
+          created_at: string
+          front_image_url: string
+          id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["deposit_status"]
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          admin_notes?: string | null
+          amount: number
+          back_image_url: string
+          check_number: string
+          created_at?: string
+          front_image_url: string
+          id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["deposit_status"]
+          user_id: string
+        }
+        Update: {
+          account_id?: string
+          admin_notes?: string | null
+          amount?: number
+          back_image_url?: string
+          check_number?: string
+          created_at?: string
+          front_image_url?: string
+          id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["deposit_status"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "check_deposits_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crypto_deposit_config: {
+        Row: {
+          created_at: string
+          crypto_type: string
+          enabled: boolean | null
+          id: string
+          updated_at: string
+          wallet_address: string
+        }
+        Insert: {
+          created_at?: string
+          crypto_type: string
+          enabled?: boolean | null
+          id?: string
+          updated_at?: string
+          wallet_address: string
+        }
+        Update: {
+          created_at?: string
+          crypto_type?: string
+          enabled?: boolean | null
+          id?: string
+          updated_at?: string
+          wallet_address?: string
+        }
+        Relationships: []
+      }
+      crypto_deposits: {
+        Row: {
+          account_id: string
+          admin_notes: string | null
+          amount: number
+          created_at: string
+          crypto_type: string
+          id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["deposit_status"]
+          transaction_hash: string
+          user_id: string
+          wallet_address: string | null
+        }
+        Insert: {
+          account_id: string
+          admin_notes?: string | null
+          amount: number
+          created_at?: string
+          crypto_type: string
+          id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["deposit_status"]
+          transaction_hash: string
+          user_id: string
+          wallet_address?: string | null
+        }
+        Update: {
+          account_id?: string
+          admin_notes?: string | null
+          amount?: number
+          created_at?: string
+          crypto_type?: string
+          id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["deposit_status"]
+          transaction_hash?: string
+          user_id?: string
+          wallet_address?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crypto_deposits_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      foreign_remittances: {
+        Row: {
+          account_id: string
+          admin_notes: string | null
+          amount: number
+          completed_at: string | null
+          created_at: string
+          currency: string
+          id: string
+          purpose: string | null
+          recipient_account: string
+          recipient_bank: string
+          recipient_country: string
+          recipient_name: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["remittance_status"]
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          admin_notes?: string | null
+          amount: number
+          completed_at?: string | null
+          created_at?: string
+          currency: string
+          id?: string
+          purpose?: string | null
+          recipient_account: string
+          recipient_bank: string
+          recipient_country: string
+          recipient_name: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["remittance_status"]
+          user_id: string
+        }
+        Update: {
+          account_id?: string
+          admin_notes?: string | null
+          amount?: number
+          completed_at?: string | null
+          created_at?: string
+          currency?: string
+          id?: string
+          purpose?: string | null
+          recipient_account?: string
+          recipient_bank?: string
+          recipient_country?: string
+          recipient_name?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["remittance_status"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "foreign_remittances_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kyc_documents: {
+        Row: {
+          document_type: string
+          document_url: string
+          id: string
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          uploaded_at: string
+          user_id: string
+          verification_status: Database["public"]["Enums"]["kyc_status"]
+        }
+        Insert: {
+          document_type: string
+          document_url: string
+          id?: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          uploaded_at?: string
+          user_id: string
+          verification_status?: Database["public"]["Enums"]["kyc_status"]
+        }
+        Update: {
+          document_type?: string
+          document_url?: string
+          id?: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          uploaded_at?: string
+          user_id?: string
+          verification_status?: Database["public"]["Enums"]["kyc_status"]
+        }
+        Relationships: []
+      }
+      loan_applications: {
+        Row: {
+          admin_notes: string | null
+          created_at: string
+          disbursement_account_id: string | null
+          employment_status: string | null
+          id: string
+          loan_purpose: string | null
+          loan_term_months: number | null
+          loan_type: string
+          monthly_income: number | null
+          requested_amount: number
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["loan_status"]
+          user_id: string
+        }
+        Insert: {
+          admin_notes?: string | null
+          created_at?: string
+          disbursement_account_id?: string | null
+          employment_status?: string | null
+          id?: string
+          loan_purpose?: string | null
+          loan_term_months?: number | null
+          loan_type: string
+          monthly_income?: number | null
+          requested_amount: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["loan_status"]
+          user_id: string
+        }
+        Update: {
+          admin_notes?: string | null
+          created_at?: string
+          disbursement_account_id?: string | null
+          employment_status?: string | null
+          id?: string
+          loan_purpose?: string | null
+          loan_term_months?: number | null
+          loan_type?: string
+          monthly_income?: number | null
+          requested_amount?: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["loan_status"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loan_applications_disbursement_account_id_fkey"
+            columns: ["disbursement_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      loan_payments: {
+        Row: {
+          amount_due: number
+          amount_paid: number | null
+          created_at: string
+          due_date: string
+          id: string
+          late_fee: number | null
+          loan_id: string
+          payment_date: string | null
+          status: string | null
+        }
+        Insert: {
+          amount_due: number
+          amount_paid?: number | null
+          created_at?: string
+          due_date: string
+          id?: string
+          late_fee?: number | null
+          loan_id: string
+          payment_date?: string | null
+          status?: string | null
+        }
+        Update: {
+          amount_due?: number
+          amount_paid?: number | null
+          created_at?: string
+          due_date?: string
+          id?: string
+          late_fee?: number | null
+          loan_id?: string
+          payment_date?: string | null
+          status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loan_payments_loan_id_fkey"
+            columns: ["loan_id"]
+            isOneToOne: false
+            referencedRelation: "loans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      loans: {
+        Row: {
+          application_id: string | null
+          created_at: string
+          disbursement_date: string | null
+          id: string
+          interest_rate: number
+          loan_amount: number
+          loan_term_months: number
+          maturity_date: string | null
+          monthly_payment: number
+          remaining_balance: number
+          status: Database["public"]["Enums"]["loan_status"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          application_id?: string | null
+          created_at?: string
+          disbursement_date?: string | null
+          id?: string
+          interest_rate: number
+          loan_amount: number
+          loan_term_months: number
+          maturity_date?: string | null
+          monthly_payment: number
+          remaining_balance: number
+          status?: Database["public"]["Enums"]["loan_status"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          application_id?: string | null
+          created_at?: string
+          disbursement_date?: string | null
+          id?: string
+          interest_rate?: number
+          loan_amount?: number
+          loan_term_months?: number
+          maturity_date?: string | null
+          monthly_payment?: number
+          remaining_balance?: number
+          status?: Database["public"]["Enums"]["loan_status"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loans_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "loan_applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          account_locked: boolean | null
+          address: string | null
+          avatar_url: string | null
+          created_at: string
+          date_of_birth: string | null
+          email: string
+          full_name: string
+          id: string
+          loan_applications_allowed: boolean | null
+          phone: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_locked?: boolean | null
+          address?: string | null
+          avatar_url?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          email: string
+          full_name: string
+          id: string
+          loan_applications_allowed?: boolean | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_locked?: boolean | null
+          address?: string | null
+          avatar_url?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          email?: string
+          full_name?: string
+          id?: string
+          loan_applications_allowed?: boolean | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      support_tickets: {
+        Row: {
+          assigned_to: string | null
+          created_at: string
+          description: string
+          id: string
+          priority: string | null
+          resolved_at: string | null
+          status: Database["public"]["Enums"]["ticket_status"]
+          subject: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          assigned_to?: string | null
+          created_at?: string
+          description: string
+          id?: string
+          priority?: string | null
+          resolved_at?: string | null
+          status?: Database["public"]["Enums"]["ticket_status"]
+          subject: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          assigned_to?: string | null
+          created_at?: string
+          description?: string
+          id?: string
+          priority?: string | null
+          resolved_at?: string | null
+          status?: Database["public"]["Enums"]["ticket_status"]
+          subject?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      transactions: {
+        Row: {
+          account_id: string
+          amount: number
+          balance_after: number | null
+          completed_at: string | null
+          created_at: string
+          description: string | null
+          id: string
+          recipient_account: string | null
+          recipient_name: string | null
+          reference_number: string | null
+          status: Database["public"]["Enums"]["transaction_status"]
+          transaction_type: Database["public"]["Enums"]["transaction_type"]
+        }
+        Insert: {
+          account_id: string
+          amount: number
+          balance_after?: number | null
+          completed_at?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          recipient_account?: string | null
+          recipient_name?: string | null
+          reference_number?: string | null
+          status?: Database["public"]["Enums"]["transaction_status"]
+          transaction_type: Database["public"]["Enums"]["transaction_type"]
+        }
+        Update: {
+          account_id?: string
+          amount?: number
+          balance_after?: number | null
+          completed_at?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          recipient_account?: string | null
+          recipient_name?: string | null
+          reference_number?: string | null
+          status?: Database["public"]["Enums"]["transaction_status"]
+          transaction_type?: Database["public"]["Enums"]["transaction_type"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transactions_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      website_settings: {
+        Row: {
+          bank_address: string | null
+          bank_email: string | null
+          bank_name: string | null
+          bank_phone: string | null
+          created_at: string
+          favicon_url: string | null
+          id: string
+          logo_url: string | null
+          primary_color: string | null
+          secondary_color: string | null
+          support_email: string | null
+          updated_at: string
+        }
+        Insert: {
+          bank_address?: string | null
+          bank_email?: string | null
+          bank_name?: string | null
+          bank_phone?: string | null
+          created_at?: string
+          favicon_url?: string | null
+          id?: string
+          logo_url?: string | null
+          primary_color?: string | null
+          secondary_color?: string | null
+          support_email?: string | null
+          updated_at?: string
+        }
+        Update: {
+          bank_address?: string | null
+          bank_email?: string | null
+          bank_name?: string | null
+          bank_phone?: string | null
+          created_at?: string
+          favicon_url?: string | null
+          id?: string
+          logo_url?: string | null
+          primary_color?: string | null
+          secondary_color?: string | null
+          support_email?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      admin_approve_deposit: {
+        Args: {
+          approve: boolean
+          deposit_id: string
+          deposit_type: string
+          notes?: string
+        }
+        Returns: Json
+      }
+      admin_delete_transaction: {
+        Args: { transaction_id: string }
+        Returns: Json
+      }
+      approve_foreign_remittance: {
+        Args: { approve: boolean; notes?: string; remittance_id: string }
+        Returns: Json
+      }
+      generate_account_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      generate_reference_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_admin_notification_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_user_role: {
+        Args: { _user_id: string }
+        Returns: Database["public"]["Enums"]["app_role"]
+      }
+      get_website_settings: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          bank_address: string | null
+          bank_email: string | null
+          bank_name: string | null
+          bank_phone: string | null
+          created_at: string
+          favicon_url: string | null
+          id: string
+          logo_url: string | null
+          primary_color: string | null
+          secondary_color: string | null
+          support_email: string | null
+          updated_at: string
+        }[]
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      update_website_settings: {
+        Args: { settings: Json }
+        Returns: {
+          bank_address: string | null
+          bank_email: string | null
+          bank_name: string | null
+          bank_phone: string | null
+          created_at: string
+          favicon_url: string | null
+          id: string
+          logo_url: string | null
+          primary_color: string | null
+          secondary_color: string | null
+          support_email: string | null
+          updated_at: string
+        }[]
+      }
     }
     Enums: {
-      [_ in never]: never
+      account_status: "active" | "frozen" | "closed"
+      account_type: "checking" | "savings" | "business"
+      app_role: "user" | "admin"
+      deposit_status: "pending" | "approved" | "rejected"
+      kyc_status: "pending" | "approved" | "rejected"
+      loan_status:
+        | "pending"
+        | "approved"
+        | "denied"
+        | "active"
+        | "completed"
+        | "defaulted"
+      remittance_status: "pending" | "approved" | "rejected" | "completed"
+      ticket_status: "open" | "in_progress" | "resolved" | "closed"
+      transaction_status: "pending" | "completed" | "failed" | "cancelled"
+      transaction_type:
+        | "deposit"
+        | "withdrawal"
+        | "transfer"
+        | "payment"
+        | "fee"
+        | "interest"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +929,31 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      account_status: ["active", "frozen", "closed"],
+      account_type: ["checking", "savings", "business"],
+      app_role: ["user", "admin"],
+      deposit_status: ["pending", "approved", "rejected"],
+      kyc_status: ["pending", "approved", "rejected"],
+      loan_status: [
+        "pending",
+        "approved",
+        "denied",
+        "active",
+        "completed",
+        "defaulted",
+      ],
+      remittance_status: ["pending", "approved", "rejected", "completed"],
+      ticket_status: ["open", "in_progress", "resolved", "closed"],
+      transaction_status: ["pending", "completed", "failed", "cancelled"],
+      transaction_type: [
+        "deposit",
+        "withdrawal",
+        "transfer",
+        "payment",
+        "fee",
+        "interest",
+      ],
+    },
   },
 } as const
