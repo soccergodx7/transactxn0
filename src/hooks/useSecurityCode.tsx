@@ -13,7 +13,7 @@ export const useSecurityCode = () => {
 
   const fetchSecuritySettings = async (userId: string): Promise<SecuritySettings | null> => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('user_security')
         .select('security_code_enabled, security_code_updated_at')
         .eq('user_id', userId)
@@ -22,8 +22,8 @@ export const useSecurityCode = () => {
       if (error) throw error;
 
       return {
-        securityCodeEnabled: data?.security_code_enabled || false,
-        lastUpdated: data?.security_code_updated_at || null,
+        securityCodeEnabled: (data as any)?.security_code_enabled || false,
+        lastUpdated: (data as any)?.security_code_updated_at || null,
       };
     } catch (error: any) {
       toast({
@@ -38,7 +38,7 @@ export const useSecurityCode = () => {
   const toggleSecurityCode = async (userId: string, enabled: boolean) => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.rpc('toggle_security_code', {
+      const { data, error } = await (supabase as any).rpc('toggle_security_code', {
         p_user_id: userId,
         p_enabled: enabled
       });
@@ -66,7 +66,7 @@ export const useSecurityCode = () => {
   const updateSecurityCode = async (userId: string, oldCode: string | null, newCode: string) => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.rpc('update_security_code', {
+      const { data, error } = await (supabase as any).rpc('update_security_code', {
         p_user_id: userId,
         p_old_code: oldCode,
         p_new_code: newCode
@@ -100,7 +100,7 @@ export const useSecurityCode = () => {
   const generateBackupCodes = async (userId: string) => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.rpc('generate_backup_codes', {
+      const { data, error } = await (supabase as any).rpc('generate_backup_codes', {
         p_user_id: userId
       });
 
@@ -131,7 +131,7 @@ export const useSecurityCode = () => {
 
   const verifySecurityCode = async (userId: string, code: string) => {
     try {
-      const { data, error } = await supabase.rpc('verify_security_code', {
+      const { data, error } = await (supabase as any).rpc('verify_security_code', {
         p_user_id: userId,
         p_code: code,
         p_ip_address: null,

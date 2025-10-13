@@ -96,12 +96,12 @@ const AdminSignup = () => {
         return;
       }
 
-      // Update the user's role to admin
+      // Update the user's role to admin in user_roles table
       if (data.user) {
-        const { error: updateError } = await supabase
-          .from('profiles')
+        const { error: updateError } = await (supabase as any)
+          .from('user_roles')
           .update({ role: 'admin' })
-          .eq('id', data.user.id);
+          .eq('user_id', data.user.id);
 
         if (updateError) {
           console.error('Error updating user role:', updateError);

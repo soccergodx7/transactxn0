@@ -96,12 +96,12 @@ const Auth = () => {
       const {
         data: validationResult,
         error: validationError
-      } = await supabase.rpc('validate_user_credentials', {
+      } = await (supabase as any).rpc('validate_user_credentials', {
         p_email: formData.email,
         p_password: formData.password
       });
-      if (validationError || !validationResult?.success) {
-        if (validationResult?.account_locked) {
+      if (validationError || !(validationResult as any)?.success) {
+        if ((validationResult as any)?.account_locked) {
           setShowFrozenAccountDialog(true);
         } else {
           setErrors([validationResult?.error || "Invalid email or password. Please try again."]);
@@ -110,14 +110,14 @@ const Auth = () => {
       }
       console.log('Step 2: Credentials valid, checking security requirements');
       // Step 2: Check if security code is required
-      if (validationResult.security_code_enabled) {
+      if ((validationResult as any).security_code_enabled) {
         console.log('Step 3: Security code required, showing security screen');
         // Security code required - store credentials and show security prompt
         setValidatedCredentials({
           email: formData.email,
           password: formData.password
         });
-        setTempUserId(validationResult.user_id);
+        setTempUserId((validationResult as any).user_id);
         setRequiresSecurityCode(true);
         return;
       }

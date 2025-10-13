@@ -77,9 +77,9 @@ export const NotificationDropdown = () => {
                 <div
                   key={notification.id}
                   className={`p-3 border-b last:border-b-0 cursor-pointer hover:bg-muted/50 transition-colors ${
-                    !notification.read_status ? 'bg-primary/5' : ''
+                    !notification.read ? 'bg-primary/5' : ''
                   }`}
-                  onClick={() => handleNotificationClick(notification.id, notification.read_status)}
+                  onClick={() => handleNotificationClick(notification.id, notification.read)}
                 >
                   <div className="flex items-start gap-3">
                     <span className="text-lg flex-shrink-0">
@@ -90,7 +90,7 @@ export const NotificationDropdown = () => {
                         <p className="font-medium text-sm line-clamp-1">
                           {notification.title}
                         </p>
-                        {!notification.read_status && (
+                        {!notification.read && (
                           <div className="w-2 h-2 bg-primary rounded-full flex-shrink-0 mt-1" />
                         )}
                       </div>

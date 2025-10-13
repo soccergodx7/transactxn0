@@ -36,10 +36,10 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           bankName: settingsData.bank_name || 'Your Bank',
           bankAddress: settingsData.bank_address || '123 Main Street, Cityville, ST 12345',
           bankPhone: settingsData.bank_phone || '(555) 123-4567',
-          contactEmail: settingsData.contact_email || 'info@yourbank.com',
+          contactEmail: settingsData.support_email || 'info@yourbank.com',
           logoUrl: settingsData.logo_url,
           faviconUrl: settingsData.favicon_url,
-          emailAlertsEnabled: settingsData.email_alerts_enabled ?? true,
+          emailAlertsEnabled: true,
         });
       } else {
         // Default settings if no data found
@@ -72,22 +72,18 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
 
   const updateSettings = async (newSettings: Partial<WebsiteSettings>) => {
     try {
-      const { data, error } = await supabase.rpc('update_website_settings', {
-        p_bank_name: newSettings.bankName,
-        p_bank_address: newSettings.bankAddress,
-        p_bank_phone: newSettings.bankPhone,
-        p_contact_email: newSettings.contactEmail,
-        p_logo_url: newSettings.logoUrl,
-        p_favicon_url: newSettings.faviconUrl,
-        p_email_alerts_enabled: newSettings.emailAlertsEnabled,
+      const { data, error } = await (supabase as any).rpc('update_website_settings', {
+        settings: {
+          bank_name: newSettings.bankName,
+          bank_address: newSettings.bankAddress,
+          bank_phone: newSettings.bankPhone,
+          support_email: newSettings.contactEmail,
+          logo_url: newSettings.logoUrl,
+          favicon_url: newSettings.faviconUrl
+        }
       });
 
       if (error) throw error;
-      
-      const result = data as { success: boolean; error?: string; message?: string };
-      if (!result.success) {
-        throw new Error(result.error || 'Failed to update settings');
-      }
       
       // Update favicon in DOM if changed
       if (newSettings.faviconUrl !== undefined) {

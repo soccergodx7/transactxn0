@@ -42,16 +42,22 @@ export const OptimizedAuthProvider = ({ children }: AuthProviderProps) => {
   // Cached profile fetch with debouncing
   const fetchProfile = useCallback(async (userId: string) => {
     try {
-      const { data: profileData } = await supabase
+      const { data: profileData } = await (supabase as any)
         .from('profiles')
         .select('*')
         .eq('id', userId)
         .single();
       
       if (profileData) {
+        const { data: roleData } = await (supabase as any)
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', userId)
+          .single();
+        
         setProfile({
           ...profileData,
-          role: profileData.role as 'user' | 'admin'
+          role: (roleData?.role || 'user') as 'user' | 'admin'
         });
       }
       return profileData;
