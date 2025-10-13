@@ -85,7 +85,7 @@ export const AdminSupportTab = () => {
         .order('created_at', { ascending: true });
 
       if (error) throw error;
-      setTicketMessages(data || []);
+      setTicketMessages((data || []) as any);
     } catch (error) {
       console.error('Error fetching ticket messages:', error);
       setTicketMessages([]);

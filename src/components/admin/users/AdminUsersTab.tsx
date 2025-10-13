@@ -237,7 +237,7 @@ export const AdminUsersTab = () => {
       // Create Next-Of-Kin record if data is provided
       if (newUserForm.nok_full_name) {
         const { error: nokError } = await supabase
-          .from('next_of_kin')
+          .from('next_of_kin' as any)
           .insert({
             user_id: userId,
             full_name: newUserForm.nok_full_name,
@@ -339,7 +339,7 @@ export const AdminUsersTab = () => {
       if (newAccountForm.useAutoGenerate) {
         // Generate proper account number using the database function
         const { data, error: numberError } = await supabase
-          .rpc('generate_account_number', { 
+          .rpc('generate_account_number' as any, { 
             account_type: newAccountForm.account_type 
           });
 
@@ -347,7 +347,7 @@ export const AdminUsersTab = () => {
           console.error('Error generating account number:', numberError);
           throw numberError;
         }
-        accountNumber = data;
+        accountNumber = data as string;
       } else {
         // Use custom account number
         accountNumber = newAccountForm.customAccountNumber;

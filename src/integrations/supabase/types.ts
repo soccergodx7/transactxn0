@@ -509,6 +509,39 @@ export type Database = {
           },
         ]
       }
+      next_of_kin: {
+        Row: {
+          created_at: string | null
+          email: string | null
+          full_name: string
+          id: string
+          phone_number: string
+          relationship: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          email?: string | null
+          full_name: string
+          id?: string
+          phone_number: string
+          relationship: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          email?: string | null
+          full_name?: string
+          id?: string
+          phone_number?: string
+          relationship?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           account_locked: boolean | null
@@ -521,6 +554,15 @@ export type Database = {
           id: string
           loan_applications_allowed: boolean | null
           phone: string | null
+          transfer_code_1_enabled: boolean | null
+          transfer_code_1_name: string | null
+          transfer_code_1_value: string | null
+          transfer_code_2_enabled: boolean | null
+          transfer_code_2_name: string | null
+          transfer_code_2_value: string | null
+          transfer_code_3_enabled: boolean | null
+          transfer_code_3_name: string | null
+          transfer_code_3_value: string | null
           updated_at: string
         }
         Insert: {
@@ -534,6 +576,15 @@ export type Database = {
           id: string
           loan_applications_allowed?: boolean | null
           phone?: string | null
+          transfer_code_1_enabled?: boolean | null
+          transfer_code_1_name?: string | null
+          transfer_code_1_value?: string | null
+          transfer_code_2_enabled?: boolean | null
+          transfer_code_2_name?: string | null
+          transfer_code_2_value?: string | null
+          transfer_code_3_enabled?: boolean | null
+          transfer_code_3_name?: string | null
+          transfer_code_3_value?: string | null
           updated_at?: string
         }
         Update: {
@@ -547,6 +598,15 @@ export type Database = {
           id?: string
           loan_applications_allowed?: boolean | null
           phone?: string | null
+          transfer_code_1_enabled?: boolean | null
+          transfer_code_1_name?: string | null
+          transfer_code_1_value?: string | null
+          transfer_code_2_enabled?: boolean | null
+          transfer_code_2_name?: string | null
+          transfer_code_2_value?: string | null
+          transfer_code_3_enabled?: boolean | null
+          transfer_code_3_name?: string | null
+          transfer_code_3_value?: string | null
           updated_at?: string
         }
         Relationships: []
