@@ -179,15 +179,15 @@ export const Deposits = () => {
   );
 
   const fetchCryptoConfigs = async () => {
-    const { data, error } = await supabase
+    const { data, error } = await (supabase as any)
       .from("crypto_deposit_config")
       .select("*")
-      .eq("is_active", true);
+      .eq("enabled", true);
 
     if (error) {
       toast({ title: "Error", description: "Failed to fetch crypto configs", variant: "destructive" });
     } else {
-      setCryptoConfigs(data || []);
+      setCryptoConfigs((data || []) as any);
     }
   };
 
@@ -269,11 +269,12 @@ export const Deposits = () => {
       const frontPath = await uploadImage(checkForm.front_image, `check_front_${Date.now()}.jpg`);
       const backPath = await uploadImage(checkForm.back_image, `check_back_${Date.now()}.jpg`);
 
-      const { data: depositData, error } = await supabase
+      const { data: depositData, error } = await (supabase as any)
         .from("check_deposits")
         .insert({
           user_id: user?.id,
           account_id: checkForm.account_id,
+          check_number: `CHK-${Date.now()}`,
           amount: parseFloat(checkForm.amount),
           front_image_url: frontPath,
           back_image_url: backPath

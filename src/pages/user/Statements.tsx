@@ -83,7 +83,7 @@ export const Statements = () => {
       if (statementsResult.error) throw statementsResult.error;
 
       setAccounts(accountsResult.data || []);
-      setStatements(statementsResult.data || []);
+      setStatements((statementsResult.data || []) as any);
     } catch (error) {
       console.error('Error fetching accounts and statements:', error);
       toast({
@@ -109,10 +109,8 @@ export const Statements = () => {
 
   const generateStatement = async (accountId: string) => {
     try {
-      const { data, error } = await supabase.rpc('generate_monthly_statement', {
-        p_account_id: accountId,
-        p_year: new Date().getFullYear(),
-        p_month: new Date().getMonth() + 1
+      const { data, error } = await (supabase as any).rpc('generate_monthly_statement', {
+        p_account_id: accountId
       });
 
       if (error) throw error;

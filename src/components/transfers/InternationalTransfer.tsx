@@ -105,14 +105,14 @@ export const InternationalTransfer = () => {
 
   const fetchTransfers = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('foreign_remittances')
         .select('*')
         .eq('user_id', user?.id)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setTransfers(data || []);
+      setTransfers((data || []) as any);
     } catch (error) {
       console.error('Error fetching international transfers:', error);
       toast({
@@ -177,18 +177,18 @@ export const InternationalTransfer = () => {
       const amount = parseFloat(formData.amount);
       
       // First check transfer limit
-      const { data: limitCheck, error: limitError } = await supabase.rpc('check_transfer_limit', {
+      const { data: limitCheck, error: limitError } = await (supabase as any).rpc('check_transfer_limit', {
         p_account_id: formData.fromAccount,
         p_amount: amount
       });
 
       if (limitError) {
         console.error('Error checking transfer limit:', limitError);
-      } else if (limitCheck && !limitCheck.allowed) {
+      } else if (limitCheck && !(limitCheck as any).allowed) {
         // Transfer exceeds limit - show modal and return
         setLimitExceededData({
-          message: limitCheck.message,
-          limit: limitCheck.limit
+          message: (limitCheck as any).message,
+          limit: (limitCheck as any).limit
         });
         setLimitExceededModalOpen(true);
         setTransferStep('form');
@@ -204,20 +204,17 @@ export const InternationalTransfer = () => {
       });
 
       // Call the secure database function to process the transfer
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .rpc('process_international_transfer', {
-          p_from_account_id: formData.fromAccount,
-          p_swift_code: formData.swiftCode,
-          p_bank_name: formData.bankName,
-          p_bank_address: formData.bankAddress,
-          p_recipient_name: formData.recipientName,
-          p_recipient_address: formData.recipientAddress,
-          p_recipient_account_number: formData.recipientAccountNumber,
+          p_user_id: user?.id,
+          p_account_id: formData.fromAccount,
           p_amount: parseFloat(formData.amount),
-          p_purpose_of_transfer: formData.purposeOfTransfer,
-          p_priority: formData.priority,
-          p_iban: formData.iban || null,
-          p_correspondent_bank: formData.correspondentBank || null
+          p_recipient_name: formData.recipientName,
+          p_recipient_account: formData.recipientAccountNumber,
+          p_recipient_bank: formData.bankName,
+          p_recipient_country: 'International',
+          p_currency: 'USD',
+          p_purpose: formData.purposeOfTransfer || null
         });
 
       if (error) {

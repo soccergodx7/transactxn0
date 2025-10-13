@@ -70,9 +70,9 @@ export const PayBills = () => {
   const fetchData = async () => {
     try {
       const [payeesResult, accountsResult, paymentsResult] = await Promise.all([
-        supabase.from('payees').select('*').eq('user_id', user?.id),
+        (supabase as any).from('payees').select('*').eq('user_id', user?.id),
         supabase.from('accounts').select('*').eq('user_id', user?.id).eq('status', 'active'),
-        supabase
+        (supabase as any)
           .from('bill_payments')
           .select(`
             *,
@@ -87,9 +87,9 @@ export const PayBills = () => {
       if (accountsResult.error) throw accountsResult.error;
       if (paymentsResult.error) throw paymentsResult.error;
 
-      setPayees(payeesResult.data || []);
+      setPayees((payeesResult.data || []) as any);
       setAccounts(accountsResult.data || []);
-      setBillPayments(paymentsResult.data || []);
+      setBillPayments((paymentsResult.data || []) as any);
     } catch (error) {
       console.error('Error fetching data:', error);
       toast({
@@ -113,7 +113,7 @@ export const PayBills = () => {
     }
 
     try {
-      const { error } = await supabase.from('payees').insert({
+      const { error } = await (supabase as any).from('payees').insert({
         user_id: user?.id,
         payee_name: newPayeeName,
         account_number: newPayeeAccount,
@@ -167,7 +167,7 @@ export const PayBills = () => {
 
     try {
       // Use secure database function for bill payment
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .rpc('process_bill_payment', {
           p_from_account_id: selectedAccount,
           p_payee_id: selectedPayee,

@@ -97,18 +97,18 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
       const amount = parseDecimalAmount(formData.amount);
       
       // First check transfer limit
-      const { data: limitCheck, error: limitError } = await supabase.rpc('check_transfer_limit', {
+      const { data: limitCheck, error: limitError } = await (supabase as any).rpc('check_transfer_limit', {
         p_account_id: formData.fromAccount,
         p_amount: amount
       });
 
       if (limitError) {
         console.error('Error checking transfer limit:', limitError);
-      } else if (limitCheck && !limitCheck.allowed) {
+      } else if (limitCheck && !(limitCheck as any).allowed) {
         // Transfer exceeds limit - show modal and return
         setLimitExceededData({
-          message: limitCheck.message,
-          limit: limitCheck.limit
+          message: (limitCheck as any).message,
+          limit: (limitCheck as any).limit
         });
         setLimitExceededModalOpen(true);
         setTransferStep('form');

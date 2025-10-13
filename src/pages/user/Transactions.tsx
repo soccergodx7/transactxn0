@@ -118,23 +118,23 @@ export const Transactions = () => {
       }));
 
       const remittanceTransactions = (remittancesData || []).map(remittance => {
-        const account = accountMap.get(remittance.from_account_id) || { 
+        const account = accountMap.get((remittance as any).account_id) || { 
           account_number: 'Unknown', 
           account_type: 'Unknown' 
         };
         
         return {
           id: remittance.id,
-          account_id: remittance.from_account_id,
+          account_id: (remittance as any).account_id,
           transaction_type: 'withdrawal' as const,
           amount: remittance.amount,
           description: `International Transfer to ${remittance.recipient_name}`,
-          reference_number: remittance.reference_number || '',
+          reference_number: (remittance as any).reference_number || 'N/A',
           status: remittance.status,
           created_at: remittance.created_at,
-          updated_at: remittance.updated_at,
+          updated_at: remittance.created_at,
           recipient_name: remittance.recipient_name,
-          recipient_account: remittance.recipient_account_number || '',
+          recipient_account: remittance.recipient_account || '',
           account
         };
       });

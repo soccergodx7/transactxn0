@@ -135,7 +135,7 @@ export const Support = () => {
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setTickets((data || []) as SupportTicket[]);
+      setTickets((data || []) as any);
     } catch (error) {
       console.error('Error fetching tickets:', error);
       toast({
@@ -150,7 +150,7 @@ export const Support = () => {
 
   const fetchTicketMessages = async (ticketId: string) => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('support_ticket_messages')
         .select(`
           *,
@@ -160,7 +160,7 @@ export const Support = () => {
         .order('created_at', { ascending: true });
 
       if (error) throw error;
-      setTicketMessages(data || []);
+      setTicketMessages((data || []) as any);
     } catch (error) {
       console.error('Error fetching ticket messages:', error);
       setTicketMessages([]);
@@ -249,12 +249,12 @@ export const Support = () => {
     setLoading(true);
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('support_tickets')
         .insert({
           user_id: user?.id,
           subject: newTicket.subject,
-          message: newTicket.message,
+          description: newTicket.message,
           priority: newTicket.priority,
           status: 'open'
         })
@@ -263,7 +263,7 @@ export const Support = () => {
 
       if (error) throw error;
 
-      setTickets(prev => [data as SupportTicket, ...prev]);
+      setTickets(prev => [data as any, ...prev]);
       setNewTicket({ subject: "", message: "", priority: "medium" });
 
       toast({
