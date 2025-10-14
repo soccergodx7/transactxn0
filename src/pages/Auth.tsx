@@ -409,8 +409,12 @@ const Auth = () => {
       <Footer />
 
       {/* Frozen Account Dialog */}
-      <Dialog open={showFrozenAccountDialog} onOpenChange={setShowFrozenAccountDialog}>
-        <DialogContent className="max-w-md">
+      <Dialog open={showFrozenAccountDialog} onOpenChange={() => {}} modal={true}>
+        <DialogContent 
+          className="max-w-md"
+          onPointerDownOutside={(e) => e.preventDefault()}
+          onEscapeKeyDown={(e) => e.preventDefault()}
+        >
           <DialogHeader>
             <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full">
               <Ban className="w-8 h-8 text-red-600" />
