@@ -96,19 +96,20 @@ Deno.serve(async (req) => {
     }
 
     // Directly assign role using service role privileges
-    // Using UPSERT to handle cases where trigger already created default 'user' role
     if (user.user) {
+      // First, delete any existing roles created by the trigger
+      await supabaseAdmin
+        .from('user_roles')
+        .delete()
+        .eq('user_id', user.user.id)
+
+      // Then insert the desired role
       const { error: roleError } = await supabaseAdmin
         .from('user_roles')
-        .upsert(
-          { 
-            user_id: user.user.id, 
-            role: role as 'user' | 'admin' 
-          },
-          { 
-            onConflict: 'user_id,role'
-          }
-        )
+        .insert({ 
+          user_id: user.user.id, 
+          role: role as 'user' | 'admin' 
+        })
 
       if (roleError) {
         console.error('Error assigning user role:', roleError)
