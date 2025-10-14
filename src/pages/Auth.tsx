@@ -120,9 +120,21 @@ const Auth = () => {
         return;
       }
 
-      console.log('Account not locked, proceeding with authentication');
+      // Step 3: Check if security code is required BEFORE signing in
+      if (statusData?.requires_security_code) {
+        console.log('Security code required, prompting user without signing in');
+        setValidatedCredentials({
+          email: formData.email,
+          password: formData.password
+        });
+        setTempUserId(statusData.user_id);
+        setRequiresSecurityCode(true);
+        return;
+      }
+
+      console.log('Account not locked and no security code required, proceeding with sign in');
       
-      // Step 3: Attempt to sign in only if account is not locked
+      // Step 4: Attempt to sign in (only if no security code required)
       const { error: signInError } = await signIn(formData.email, formData.password);
       
       if (signInError) {
@@ -137,48 +149,8 @@ const Auth = () => {
         return;
       }
 
-      console.log('Sign in successful, getting session...');
-      
-      // Step 4: Get the current session to access user ID
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      if (!session?.user) {
-        setErrors(["Authentication failed. Please try again."]);
-        return;
-      }
-
-      console.log('Session retrieved, checking for security code requirement...');
-
-      // Step 5: Check if security code is required
-      const { data: securitySettings, error: securityError } = await supabase
-        .from('user_security')
-        .select('security_code_enabled')
-        .eq('user_id', session.user.id)
-        .maybeSingle();
-
-      if (securityError) {
-        console.error('Security settings fetch error:', securityError);
-        setErrors(["An error occurred. Please try again."]);
-        await supabase.auth.signOut();
-        return;
-      }
-
-      // Step 6: Check if security code is required
-      if (securitySettings?.security_code_enabled) {
-        console.log('Security code required, signing out temporarily');
-        // Security code required - sign out temporarily and prompt for it
-        await supabase.auth.signOut();
-        setValidatedCredentials({
-          email: formData.email,
-          password: formData.password
-        });
-        setTempUserId(session.user.id);
-        setRequiresSecurityCode(true);
-        return;
-      }
-
-      console.log('No security code required, authentication complete');
-      // Step 7: No security code required - user is already signed in, will redirect via useEffect
+      console.log('Sign in successful, authentication complete');
+      // Step 5: User is signed in, will redirect via useEffect
     } catch (error) {
       console.error('Auth error:', error);
       setErrors(["An unexpected error occurred. Please try again."]);

@@ -36,10 +36,10 @@ serve(async (req) => {
 
     console.log('Checking account status for:', email);
 
-    // Query the profiles table for the account_locked status
+    // Query the profiles table for the account_locked status and user_id
     const { data: profile, error } = await supabase
       .from('profiles')
-      .select('account_locked')
+      .select('id, account_locked')
       .eq('email', email)
       .single();
 
@@ -60,7 +60,8 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ 
           exists: false,
-          locked: false 
+          locked: false,
+          requires_security_code: false
         }),
         { 
           status: 200,
@@ -69,13 +70,24 @@ serve(async (req) => {
       );
     }
 
+    // Check if security code is required
+    const { data: securitySettings } = await supabase
+      .from('user_security')
+      .select('security_code_enabled')
+      .eq('user_id', profile.id)
+      .maybeSingle();
+
     const isLocked = profile.account_locked || false;
-    console.log('Account status:', { email, locked: isLocked });
+    const requiresSecurityCode = securitySettings?.security_code_enabled || false;
+    
+    console.log('Account status:', { email, locked: isLocked, requires_security_code: requiresSecurityCode });
 
     return new Response(
       JSON.stringify({ 
         exists: true,
-        locked: isLocked 
+        locked: isLocked,
+        requires_security_code: requiresSecurityCode,
+        user_id: profile.id
       }),
       { 
         status: 200,
