@@ -951,6 +951,8 @@ export type Database = {
       user_security: {
         Row: {
           account_locked: boolean | null
+          backup_codes: Json | null
+          backup_codes_generated_at: string | null
           created_at: string | null
           id: string
           last_login: string | null
@@ -964,6 +966,8 @@ export type Database = {
         }
         Insert: {
           account_locked?: boolean | null
+          backup_codes?: Json | null
+          backup_codes_generated_at?: string | null
           created_at?: string | null
           id?: string
           last_login?: string | null
@@ -977,6 +981,8 @@ export type Database = {
         }
         Update: {
           account_locked?: boolean | null
+          backup_codes?: Json | null
+          backup_codes_generated_at?: string | null
           created_at?: string | null
           id?: string
           last_login?: string | null
@@ -1110,6 +1116,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      generate_backup_codes: {
+        Args: { p_user_id: string }
+        Returns: Json
+      }
       generate_custom_statement: {
         Args: { p_account_id: string; p_end_date: string; p_start_date: string }
         Returns: Json
@@ -1208,8 +1218,16 @@ export type Database = {
         }
         Returns: Json
       }
+      toggle_security_code: {
+        Args: { p_enabled: boolean; p_user_id: string }
+        Returns: Json
+      }
       update_email_template: {
         Args: { new_body: string; new_subject: string; template_id: string }
+        Returns: Json
+      }
+      update_security_code: {
+        Args: { p_new_code: string; p_old_code: string; p_user_id: string }
         Returns: Json
       }
       update_website_settings: {
@@ -1228,6 +1246,15 @@ export type Database = {
           support_email: string | null
           updated_at: string
         }[]
+      }
+      verify_security_code: {
+        Args: {
+          p_code: string
+          p_ip_address?: string
+          p_user_agent?: string
+          p_user_id: string
+        }
+        Returns: Json
       }
     }
     Enums: {

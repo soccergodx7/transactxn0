@@ -15,7 +15,7 @@ export const useSecurityCode = () => {
     try {
       const { data, error } = await (supabase as any)
         .from('user_security')
-        .select('security_code_enabled, security_code_updated_at')
+        .select('security_code_enabled, updated_at')
         .eq('user_id', userId)
         .maybeSingle();
 
@@ -23,7 +23,7 @@ export const useSecurityCode = () => {
 
       return {
         securityCodeEnabled: (data as any)?.security_code_enabled || false,
-        lastUpdated: (data as any)?.security_code_updated_at || null,
+        lastUpdated: (data as any)?.updated_at || null,
       };
     } catch (error: any) {
       toast({

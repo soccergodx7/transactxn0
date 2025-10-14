@@ -84,11 +84,40 @@ export const Security = () => {
         .from('user_security')
         .select('*')
         .eq('user_id', user?.id)
-        .single();
+        .maybeSingle();
 
-      if (error && error.code !== 'PGRST116') throw error;
+      if (error) throw error;
       
-      if (data) {
+      // If no record exists, create one
+      if (!data) {
+        const { error: insertError } = await (supabase as any)
+          .from('user_security')
+          .insert({
+            user_id: user?.id,
+            two_factor_enabled: false,
+            security_code_enabled: false,
+            account_locked: false,
+            login_attempts: 0
+          });
+
+        if (insertError) throw insertError;
+        
+        // Fetch again after creation
+        const { data: newData } = await (supabase as any)
+          .from('user_security')
+          .select('*')
+          .eq('user_id', user?.id)
+          .maybeSingle();
+          
+        if (newData) {
+          setSecuritySettings({
+            two_factor_enabled: newData.two_factor_enabled || false,
+            last_login: newData.last_login || '',
+            login_attempts: newData.login_attempts || 0,
+            account_locked: newData.account_locked || false
+          });
+        }
+      } else {
         setSecuritySettings({
           two_factor_enabled: data.two_factor_enabled || false,
           last_login: data.last_login || '',
