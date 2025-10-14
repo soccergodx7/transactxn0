@@ -34,21 +34,53 @@ export const EmailTemplateManager = () => {
   const fetchTemplates = async () => {
     try {
       const { data, error } = await supabase.rpc('get_email_templates');
-      if (error) throw error;
-      const result = Array.isArray(data) ? data : (data ? [data] : []);
-      setTemplates((result).map((template: any) => ({
-        ...template,
-        template_variables: Array.isArray(template.template_variables) 
-          ? template.template_variables 
-          : JSON.parse(template.template_variables || '[]')
-      })));
+      
+      console.log('Email templates fetch result:', { data, error });
+      
+      if (error) {
+        console.error('RPC Error:', error);
+        throw error;
+      }
+      
+      // Handle the response more defensively
+      let templateArray = [];
+      if (Array.isArray(data)) {
+        templateArray = data;
+      } else if (data && typeof data === 'object') {
+        templateArray = [data];
+      }
+      
+      const processedTemplates = templateArray.map((template: any) => {
+        let templateVars = [];
+        try {
+          if (Array.isArray(template.template_variables)) {
+            templateVars = template.template_variables;
+          } else if (typeof template.template_variables === 'string') {
+            templateVars = JSON.parse(template.template_variables);
+          } else if (template.template_variables) {
+            templateVars = template.template_variables;
+          }
+        } catch (e) {
+          console.warn('Failed to parse template variables:', e);
+          templateVars = [];
+        }
+        
+        return {
+          ...template,
+          template_variables: templateVars
+        };
+      });
+      
+      setTemplates(processedTemplates);
     } catch (error) {
       console.error('Error fetching templates:', error);
       toast({
         title: "Error",
-        description: "Failed to fetch email templates",
+        description: `Failed to fetch email templates: ${error instanceof Error ? error.message : 'Unknown error'}`,
         variant: "destructive"
       });
+      // Set empty array instead of leaving it undefined
+      setTemplates([]);
     } finally {
       setLoading(false);
     }

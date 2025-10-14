@@ -52,6 +52,14 @@ export const AdminSettingsPage = () => {
 
       if (error) throw error;
 
+      // Also update the profiles table
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .update({ email: newEmail })
+        .eq('id', user?.id);
+
+      if (profileError) throw profileError;
+
       toast({
         title: "Email Update Initiated",
         description: "Please check your new email address for confirmation.",
@@ -140,28 +148,21 @@ export const AdminSettingsPage = () => {
 
     setLoading(true);
     try {
-      // Create new admin user
-      const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-        email: adminForm.email,
-        password: adminForm.password,
-        email_confirm: true,
-        user_metadata: {
-          full_name: adminForm.fullName
+      // Call the edge function to create admin user
+      const { data, error } = await supabase.functions.invoke('admin-create-user', {
+        body: {
+          email: adminForm.email,
+          password: adminForm.password,
+          full_name: adminForm.fullName,
+          role: 'admin'
         }
       });
 
-      if (authError) throw authError;
+      if (error) throw error;
 
-      // Update profile with admin role
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({ 
-          role: 'admin',
-          full_name: adminForm.fullName 
-        })
-        .eq('id', authData.user.id);
-
-      if (profileError) throw profileError;
+      if (!data?.success) {
+        throw new Error(data?.error || 'Failed to create admin');
+      }
 
       toast({
         title: "Admin Created",
@@ -179,7 +180,7 @@ export const AdminSettingsPage = () => {
       console.error('Error creating admin:', error);
       toast({
         title: "Error",
-        description: "Failed to create admin user. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to create admin user. Please try again.",
         variant: "destructive",
       });
     } finally {
