@@ -95,21 +95,20 @@ Deno.serve(async (req) => {
       )
     }
 
-    // Assign the role in user_roles table (not in profiles)
+    // Assign the role using admin_assign_role function
+    // This handles update/insert logic properly (trigger already creates default 'user' role)
     if (user.user) {
-      const { error: roleInsertError } = await supabaseAdmin
-        .from('user_roles')
-        .insert({ 
-          user_id: user.user.id, 
-          role: role as 'user' | 'admin' 
-        })
+      const { error: roleError } = await supabaseAdmin.rpc('admin_assign_role', {
+        target_user_id: user.user.id,
+        assigned_role: role as 'user' | 'admin'
+      })
 
-      if (roleInsertError) {
-        console.error('Error assigning user role:', roleInsertError)
+      if (roleError) {
+        console.error('Error assigning user role:', roleError)
         // Rollback user creation if role assignment fails
         await supabaseAdmin.auth.admin.deleteUser(user.user.id)
         return new Response(
-          JSON.stringify({ error: 'Failed to assign role', details: roleInsertError.message }),
+          JSON.stringify({ error: 'Failed to assign role', details: roleError.message }),
           { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
       }
