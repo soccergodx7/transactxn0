@@ -39,6 +39,7 @@ const Auth = () => {
   const [errors, setErrors] = useState<string[]>([]);
   const [successMessage, setSuccessMessage] = useState("");
   const [showFrozenAccountDialog, setShowFrozenAccountDialog] = useState(false);
+  const [isAccountLocked, setIsAccountLocked] = useState(false);
 
   // Security Code states
   const [requiresSecurityCode, setRequiresSecurityCode] = useState(false);
@@ -53,14 +54,15 @@ const Auth = () => {
     console.log('Auth useEffect triggered:', {
       user: !!user,
       requiresSecurityCode,
+      isAccountLocked,
       userEmail: user?.email
     });
-    // Only redirect if already logged in AND not in security code flow
-    if (user && !requiresSecurityCode) {
+    // Only redirect if already logged in AND not in security code flow AND account is not locked
+    if (user && !requiresSecurityCode && !isAccountLocked) {
       console.log('Redirecting to dashboard');
       navigate("/dashboard");
     }
-  }, [user, navigate, requiresSecurityCode]);
+  }, [user, navigate, requiresSecurityCode, isAccountLocked]);
   const validateForm = () => {
     const newErrors: string[] = [];
 
@@ -124,6 +126,7 @@ const Auth = () => {
       // Step 4: Check if account is locked
       if (profile.account_locked) {
         await supabase.auth.signOut();
+        setIsAccountLocked(true);
         setShowFrozenAccountDialog(true);
         return;
       }
@@ -438,7 +441,10 @@ const Auth = () => {
             </div>
           </div>
           <DialogFooter>
-            <Button onClick={() => setShowFrozenAccountDialog(false)} className="w-full" variant="outline">
+            <Button onClick={() => {
+              setShowFrozenAccountDialog(false);
+              setIsAccountLocked(false);
+            }} className="w-full" variant="outline">
               Close
             </Button>
           </DialogFooter>
