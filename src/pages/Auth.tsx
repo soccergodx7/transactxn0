@@ -147,24 +147,24 @@ const Auth = () => {
         return;
       }
 
-      console.log('Session retrieved, fetching profile for security code check...');
+      console.log('Session retrieved, checking for security code requirement...');
 
-      // Step 5: Check user profile for security code requirements
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('id, transfer_code_1_enabled')
-        .eq('id', session.user.id)
-        .single();
+      // Step 5: Check if security code is required
+      const { data: securitySettings, error: securityError } = await supabase
+        .from('user_security')
+        .select('security_code_enabled')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
 
-      if (profileError) {
-        console.error('Profile fetch error:', profileError);
+      if (securityError) {
+        console.error('Security settings fetch error:', securityError);
         setErrors(["An error occurred. Please try again."]);
         await supabase.auth.signOut();
         return;
       }
 
       // Step 6: Check if security code is required
-      if (profile.transfer_code_1_enabled) {
+      if (securitySettings?.security_code_enabled) {
         console.log('Security code required, signing out temporarily');
         // Security code required - sign out temporarily and prompt for it
         await supabase.auth.signOut();
@@ -172,7 +172,7 @@ const Auth = () => {
           email: formData.email,
           password: formData.password
         });
-        setTempUserId(profile.id);
+        setTempUserId(session.user.id);
         setRequiresSecurityCode(true);
         return;
       }
