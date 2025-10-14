@@ -5,13 +5,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Vault, AlertCircle, UserPlus } from "lucide-react";
+import { Vault, AlertCircle, UserPlus, Shield } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { z } from "zod";
+import { useToast } from "@/hooks/use-toast";
+
+const adminSignupSchema = z.object({
+  email: z.string().email("Invalid email address").max(255, "Email too long"),
+  password: z.string().min(8, "Password must be at least 8 characters").max(100, "Password too long"),
+  fullName: z.string().trim().min(1, "Full name is required").max(100, "Name too long"),
+  confirmPassword: z.string()
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords do not match",
+  path: ["confirmPassword"]
+});
 
 const AdminSignup = () => {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
     email: "",
@@ -23,43 +36,29 @@ const AdminSignup = () => {
   const [successMessage, setSuccessMessage] = useState("");
 
   useEffect(() => {
-    // Redirect if already logged in
-    if (user) {
-      navigate("/admin-dashboard");
+    // Redirect non-admin users
+    if (!user) {
+      navigate("/admin-auth");
+    } else if (profile && profile.role !== 'admin') {
+      toast({
+        title: "Access Denied",
+        description: "Only administrators can create admin accounts.",
+        variant: "destructive"
+      });
+      navigate("/dashboard");
     }
-  }, [user, navigate]);
+  }, [user, profile, navigate, toast]);
 
   const validateForm = () => {
-    const newErrors: string[] = [];
-
-    // Email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!formData.email) {
-      newErrors.push("Email is required");
-    } else if (!emailRegex.test(formData.email)) {
-      newErrors.push("Please enter a valid email address");
+    try {
+      adminSignupSchema.parse(formData);
+      return [];
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return error.errors.map(err => err.message);
+      }
+      return ["Validation failed"];
     }
-
-    // Password validation
-    if (!formData.password) {
-      newErrors.push("Password is required");
-    } else if (formData.password.length < 8) {
-      newErrors.push("Password must be at least 8 characters");
-    }
-
-    // Full name validation
-    if (!formData.fullName) {
-      newErrors.push("Full name is required");
-    }
-
-    // Confirm password validation
-    if (!formData.confirmPassword) {
-      newErrors.push("Please confirm your password");
-    } else if (formData.password !== formData.confirmPassword) {
-      newErrors.push("Passwords do not match");
-    }
-
-    return newErrors;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -75,40 +74,33 @@ const AdminSignup = () => {
 
     setIsLoading(true);
     try {
-      // Sign up the user
-      const { data, error: signUpError } = await supabase.auth.signUp({
-        email: formData.email,
-        password: formData.password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/admin-dashboard`,
-          data: {
-            full_name: formData.fullName
-          }
+      // Use the secure admin-create-user edge function
+      const { data, error } = await supabase.functions.invoke('admin-create-user', {
+        body: {
+          email: formData.email,
+          password: formData.password,
+          full_name: formData.fullName,
+          role: 'admin'
         }
       });
 
-      if (signUpError) {
-        if (signUpError.message.includes('already registered')) {
-          setErrors(["An account with this email already exists."]);
-        } else {
-          setErrors([signUpError.message]);
-        }
+      if (error) {
+        console.error('Admin creation error:', error);
+        setErrors([error.message || "Failed to create admin account"]);
         return;
       }
 
-      // Update the user's role to admin in user_roles table
-      if (data.user) {
-        const { error: updateError } = await (supabase as any)
-          .from('user_roles')
-          .update({ role: 'admin' })
-          .eq('user_id', data.user.id);
-
-        if (updateError) {
-          console.error('Error updating user role:', updateError);
-        }
+      if (data.error) {
+        setErrors([data.error]);
+        return;
       }
 
-      setSuccessMessage("Admin account created successfully! Please check your email to verify your account.");
+      toast({
+        title: "Success",
+        description: "Admin account created successfully!",
+      });
+
+      setSuccessMessage("Admin account created successfully! The new admin can now log in.");
       setFormData({
         email: "",
         password: "",
@@ -134,28 +126,40 @@ const AdminSignup = () => {
     }
   };
 
+  // Show loading while checking authentication
+  if (!profile) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="flex items-center space-x-2">
+          <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          <span className="text-muted-foreground">Verifying permissions...</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background flex items-center justify-center">
       <div className="container mx-auto px-4 max-w-md">
         <div className="text-center mb-8">
           <div className="flex justify-center mb-6">
             <div className="w-16 h-16 gradient-primary rounded-full flex items-center justify-center">
-              <Vault className="h-8 w-8 text-white" />
+              <Shield className="h-8 w-8 text-white" />
             </div>
           </div>
-          <h1 className="text-4xl font-bold text-primary mb-4">Admin Signup</h1>
+          <h1 className="text-4xl font-bold text-primary mb-4">Create Admin Account</h1>
           <p className="text-xl text-muted-foreground">
-            Create an administrator account for StarBank
+            Securely add a new administrator
           </p>
         </div>
 
         <Card className="shadow-banking">
           <CardHeader className="text-center">
             <CardTitle className="text-primary text-2xl">
-              Create Admin Account
+              New Administrator
             </CardTitle>
             <CardDescription>
-              This is a temporary signup form for administrators
+              Only admins can create admin accounts via secure edge function
             </CardDescription>
           </CardHeader>
           <CardContent>
