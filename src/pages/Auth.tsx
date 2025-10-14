@@ -91,45 +91,57 @@ const Auth = () => {
     }
     setIsLoading(true);
     try {
-      console.log('Step 1: Validating credentials without signing in');
-      // Step 1: Use our validation function to check credentials and security requirements WITHOUT signing in
-      const {
-        data: validationResult,
-        error: validationError
-      } = await (supabase as any).rpc('validate_user_credentials', {
-        p_email: formData.email,
-        p_password: formData.password
-      });
-      if (validationError || !(validationResult as any)?.success) {
-        if ((validationResult as any)?.account_locked) {
-          setShowFrozenAccountDialog(true);
-        } else {
-          setErrors([validationResult?.error || "Invalid email or password. Please try again."]);
-        }
+      // Step 1: Attempt to sign in with Supabase Auth
+      const { error: signInError } = await signIn(formData.email, formData.password);
+      
+      if (signInError) {
+        setErrors(["Invalid email or password. Please try again."]);
         return;
       }
-      console.log('Step 2: Credentials valid, checking security requirements');
-      // Step 2: Check if security code is required
-      if ((validationResult as any).security_code_enabled) {
-        console.log('Step 3: Security code required, showing security screen');
-        // Security code required - store credentials and show security prompt
+
+      // Step 2: Get the current session to access user ID
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session?.user) {
+        setErrors(["Authentication failed. Please try again."]);
+        return;
+      }
+
+      // Step 3: Check user profile for account status and security code requirements
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('id, account_locked, transfer_code_1_enabled')
+        .eq('id', session.user.id)
+        .single();
+
+      if (profileError) {
+        console.error('Profile fetch error:', profileError);
+        setErrors(["An error occurred. Please try again."]);
+        await supabase.auth.signOut();
+        return;
+      }
+
+      // Step 4: Check if account is locked
+      if (profile.account_locked) {
+        await supabase.auth.signOut();
+        setShowFrozenAccountDialog(true);
+        return;
+      }
+
+      // Step 5: Check if security code is required
+      if (profile.transfer_code_1_enabled) {
+        // Security code required - sign out temporarily and prompt for it
+        await supabase.auth.signOut();
         setValidatedCredentials({
           email: formData.email,
           password: formData.password
         });
-        setTempUserId((validationResult as any).user_id);
+        setTempUserId(profile.id);
         setRequiresSecurityCode(true);
         return;
       }
-      console.log('Step 4: No security code required, signing in user');
-      // Step 3: No security code required - sign in the user directly
-      const {
-        error: signInError
-      } = await signIn(formData.email, formData.password);
-      if (signInError) {
-        setErrors([signInError.message]);
-      }
-      // Navigation will happen automatically via useAuth hook
+
+      // Step 6: No security code required - user is already signed in, will redirect via useEffect
     } catch (error) {
       console.error('Auth error:', error);
       setErrors(["An unexpected error occurred. Please try again."]);
