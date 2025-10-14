@@ -8,10 +8,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { Vault, Lock, CreditCard, AlertCircle, UserPlus, Ban, Smartphone, Shield } from "lucide-react";
+import { Vault, Lock, CreditCard, AlertCircle, UserPlus, Smartphone, Shield } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AnimatedBackground from "@/components/AnimatedBackground";
+import { AccountLockedDialog } from "@/components/AccountLockedDialog";
 import { useAuth } from "@/hooks/useAuth";
 import { useSecurityCode } from "@/hooks/useSecurityCode";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
@@ -444,45 +445,14 @@ const Auth = () => {
 
       <Footer />
 
-      {/* Frozen Account Dialog */}
-      <Dialog open={showFrozenAccountDialog} onOpenChange={() => {}} modal={true}>
-        <DialogContent 
-          className="max-w-md"
-          onPointerDownOutside={(e) => e.preventDefault()}
-          onEscapeKeyDown={(e) => e.preventDefault()}
-        >
-          <DialogHeader>
-            <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full">
-              <Ban className="w-8 h-8 text-red-600" />
-            </div>
-            <DialogTitle className="text-center text-xl font-bold text-red-600">
-              Account Temporarily Frozen
-            </DialogTitle>
-            <DialogDescription className="text-center">
-              Your account has been temporarily frozen for security reasons. 
-              Please contact our support team for immediate assistance.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-              <h4 className="font-semibold text-red-800 mb-2">Contact Support</h4>
-              <div className="space-y-1 text-sm text-red-700">
-                <p>📞 Phone: {settings?.bankPhone || '1-800-STARBANK'}</p>
-                <p>✉️ Email: {settings?.contactEmail || 'support@starbank.com'}</p>
-                <p>🕒 Available 24/7 for urgent matters</p>
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button onClick={() => {
-              setShowFrozenAccountDialog(false);
-              setIsAccountLocked(false);
-            }} className="w-full" variant="outline">
-              Close
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Account Locked Dialog */}
+      <AccountLockedDialog 
+        open={showFrozenAccountDialog} 
+        onClose={() => {
+          setShowFrozenAccountDialog(false);
+          setIsAccountLocked(false);
+        }}
+      />
     </div>;
 };
 export default Auth;
