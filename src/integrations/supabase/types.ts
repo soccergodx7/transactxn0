@@ -149,6 +149,60 @@ export type Database = {
         }
         Relationships: []
       }
+      bill_payments: {
+        Row: {
+          account_id: string
+          amount: number
+          created_at: string | null
+          description: string | null
+          id: string
+          payee_id: string
+          payment_date: string | null
+          reference_number: string | null
+          status: string | null
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          amount: number
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          payee_id: string
+          payment_date?: string | null
+          reference_number?: string | null
+          status?: string | null
+          user_id: string
+        }
+        Update: {
+          account_id?: string
+          amount?: number
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          payee_id?: string
+          payment_date?: string | null
+          reference_number?: string | null
+          status?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_payments_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bill_payments_payee_id_fkey"
+            columns: ["payee_id"]
+            isOneToOne: false
+            referencedRelation: "payees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       check_deposits: {
         Row: {
           account_id: string
@@ -614,6 +668,36 @@ export type Database = {
         }
         Relationships: []
       }
+      payees: {
+        Row: {
+          account_number: string
+          bank_name: string | null
+          created_at: string | null
+          id: string
+          payee_name: string
+          payee_type: string | null
+          user_id: string
+        }
+        Insert: {
+          account_number: string
+          bank_name?: string | null
+          created_at?: string | null
+          id?: string
+          payee_name: string
+          payee_type?: string | null
+          user_id: string
+        }
+        Update: {
+          account_number?: string
+          bank_name?: string | null
+          created_at?: string | null
+          id?: string
+          payee_name?: string
+          payee_type?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           account_locked: boolean | null
@@ -864,6 +948,48 @@ export type Database = {
         }
         Relationships: []
       }
+      user_security: {
+        Row: {
+          account_locked: boolean | null
+          created_at: string | null
+          id: string
+          last_login: string | null
+          last_updated: string | null
+          login_attempts: number | null
+          security_code_enabled: boolean | null
+          security_code_hash: string | null
+          two_factor_enabled: boolean | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          account_locked?: boolean | null
+          created_at?: string | null
+          id?: string
+          last_login?: string | null
+          last_updated?: string | null
+          login_attempts?: number | null
+          security_code_enabled?: boolean | null
+          security_code_hash?: string | null
+          two_factor_enabled?: boolean | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          account_locked?: boolean | null
+          created_at?: string | null
+          id?: string
+          last_login?: string | null
+          last_updated?: string | null
+          login_attempts?: number | null
+          security_code_enabled?: boolean | null
+          security_code_hash?: string | null
+          two_factor_enabled?: boolean | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       website_settings: {
         Row: {
           bank_address: string | null
@@ -1039,6 +1165,15 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      process_bill_payment: {
+        Args: {
+          p_account_id: string
+          p_amount: number
+          p_description?: string
+          p_payee_id: string
+        }
+        Returns: Json
       }
       process_external_transfer: {
         Args: {
