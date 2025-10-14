@@ -32,6 +32,22 @@ serve(async (req) => {
     if (existingUser) {
       console.log('Admin user already exists:', existingUser.id)
       userId = existingUser.id
+      
+      // Update password for existing user
+      console.log('Updating admin password...')
+      const { error: updateError } = await supabase.auth.admin.updateUserById(
+        userId,
+        { password: adminPassword }
+      )
+      
+      if (updateError) {
+        console.error('Error updating password:', updateError)
+        return new Response(
+          JSON.stringify({ error: 'Failed to update password', details: updateError.message }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+      console.log('Password updated successfully')
     } else {
       // Create the admin user
       console.log('Creating new admin user...')
