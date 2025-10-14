@@ -931,6 +931,13 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_assign_role: {
+        Args: {
+          assigned_role: Database["public"]["Enums"]["app_role"]
+          target_user_id: string
+        }
+        Returns: Json
+      }
       admin_create_transaction: {
         Args: {
           p_account_id: string
@@ -955,6 +962,13 @@ export type Database = {
           new_description?: string
           new_status?: Database["public"]["Enums"]["transaction_status"]
           transaction_id: string
+        }
+        Returns: Json
+      }
+      admin_update_user_role: {
+        Args: {
+          new_role: Database["public"]["Enums"]["app_role"]
+          target_user_id: string
         }
         Returns: Json
       }

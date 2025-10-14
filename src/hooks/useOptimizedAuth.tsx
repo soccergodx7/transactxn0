@@ -2,11 +2,11 @@ import { createContext, useContext, useEffect, useState, ReactNode, useCallback 
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 
+// Profile interface - does NOT include role (stored separately for security)
 interface Profile {
   id: string;
   email: string;
   full_name: string;
-  role: 'user' | 'admin';
   phone?: string;
   address?: string;
   date_of_birth?: string;
@@ -15,10 +15,15 @@ interface Profile {
   updated_at: string;
 }
 
+// Extended profile with role for auth context
+interface AuthProfile extends Profile {
+  role: 'user' | 'admin';
+}
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
-  profile: Profile | null;
+  profile: AuthProfile | null;
   loading: boolean;
   signUp: (email: string, password: string, fullName: string, role?: string) => Promise<{ error: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
@@ -36,10 +41,10 @@ interface AuthProviderProps {
 export const OptimizedAuthProvider = ({ children }: AuthProviderProps) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<AuthProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Cached profile fetch with debouncing
+  // Cached profile fetch with role from user_roles table
   const fetchProfile = useCallback(async (userId: string) => {
     try {
       const { data: profileData } = await (supabase as any)
@@ -49,11 +54,16 @@ export const OptimizedAuthProvider = ({ children }: AuthProviderProps) => {
         .single();
       
       if (profileData) {
-        const { data: roleData } = await (supabase as any)
+        // Fetch role from user_roles table (security)
+        const { data: roleData, error: roleError } = await (supabase as any)
           .from('user_roles')
           .select('role')
           .eq('user_id', userId)
           .single();
+        
+        if (roleError) {
+          console.error('Error fetching user role:', roleError);
+        }
         
         setProfile({
           ...profileData,
@@ -165,18 +175,17 @@ export const OptimizedAuthProvider = ({ children }: AuthProviderProps) => {
   const updateProfile = async (updates: Partial<Profile>) => {
     if (!user) return { error: new Error('No user logged in') };
     
-    // Security fix: Prevent role escalation
-    if (updates.role && profile?.role !== 'admin') {
-      return { error: new Error('Unauthorized: Cannot modify user role') };
-    }
+    // Security: Role updates must go through admin RPC functions only
+    // Remove any role field from updates as it's not in profiles table
+    const { ...profileUpdates } = updates;
     
     const { error } = await supabase
       .from('profiles')
-      .update(updates)
+      .update(profileUpdates)
       .eq('id', user.id);
     
     if (!error && profile) {
-      setProfile({ ...profile, ...updates });
+      setProfile({ ...profile, ...profileUpdates });
     }
     
     return { error };

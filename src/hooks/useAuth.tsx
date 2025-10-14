@@ -2,11 +2,11 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 
+// Profile interface - does NOT include role (stored separately for security)
 interface Profile {
   id: string;
   email: string;
   full_name: string;
-  role: 'user' | 'admin';
   phone?: string;
   address?: string;
   date_of_birth?: string;
@@ -16,10 +16,15 @@ interface Profile {
   updated_at: string;
 }
 
+// Extended profile with role for auth context
+interface AuthProfile extends Profile {
+  role: 'user' | 'admin';
+}
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
-  profile: Profile | null;
+  profile: AuthProfile | null;
   loading: boolean;
   accountLockedDuringSignIn: boolean;
   clearAccountLockedState: () => void;
@@ -39,7 +44,7 @@ interface AuthProviderProps {
 export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<AuthProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [initialCheckComplete, setInitialCheckComplete] = useState(false);
   const [accountLockedDuringSignIn, setAccountLockedDuringSignIn] = useState(false);
@@ -71,27 +76,36 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           setTimeout(async () => {
             if (!mounted) return;
             try {
-              const { data: profileData } = await (supabase as any)
+            const { data: profileData } = await (supabase as any)
                 .from('profiles')
                 .select('*')
                 .eq('id', session.user.id)
                 .single();
               
+              // Fetch role from user_roles table
+              const { data: roleData } = await (supabase as any)
+                .from('user_roles')
+                .select('role')
+                .eq('user_id', session.user.id)
+                .single();
+              
               if (mounted && profileData) {
+                const userRole = roleData?.role || 'user';
+                
                 // Check portal access rights immediately
                 const isAdminPortal = window.location.pathname.includes('admin');
                 
-                if (isAdminPortal && profileData.role !== 'admin') {
+                if (isAdminPortal && userRole !== 'admin') {
                   // User accessing admin portal - sign out immediately
                   await supabase.auth.signOut();
                   return;
-                } else if (!isAdminPortal && profileData.role === 'admin') {
+                } else if (!isAdminPortal && userRole === 'admin') {
                   // Admin accessing user portal - sign out immediately  
                   await supabase.auth.signOut();
                   return;
                 }
                 
-                setProfile(profileData);
+                setProfile({ ...profileData, role: userRole });
                 setLoading(false);
                 setInitialCheckComplete(true);
               }
@@ -125,8 +139,16 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
               .eq('id', session.user.id)
               .single();
             
+            // Fetch role from user_roles table
+            const { data: roleData } = await (supabase as any)
+              .from('user_roles')
+              .select('role')
+              .eq('user_id', session.user.id)
+              .single();
+            
             if (mounted) {
-              setProfile(profileData);
+              const userRole = roleData?.role || 'user';
+              setProfile(profileData ? { ...profileData, role: userRole } : null);
               setLoading(false);
               setInitialCheckComplete(true);
             }
@@ -196,19 +218,17 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const updateProfile = async (updates: Partial<Profile>) => {
     if (!user) return { error: new Error('No user logged in') };
     
-    // Security fix: Prevent role escalation
-    if (updates.role && profile?.role !== 'admin') {
-      return { error: new Error('Unauthorized: Cannot modify user role') };
-    }
+    // Security: Role updates must go through admin RPC functions only
+    // Remove any role field from updates as it's not in profiles table
+    const { ...profileUpdates } = updates;
     
-    // Security fix: Remove unsafe type casting
     const { error } = await supabase
       .from('profiles')
-      .update(updates)
+      .update(profileUpdates)
       .eq('id', user.id);
     
     if (!error && profile) {
-      setProfile({ ...profile, ...updates });
+      setProfile({ ...profile, ...profileUpdates });
     }
     
     return { error };

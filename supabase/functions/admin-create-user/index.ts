@@ -44,14 +44,22 @@ Deno.serve(async (req) => {
       },
     })
 
-    // Verify the requesting user is an admin
-    const { data: profile, error: profileError } = await supabaseClient
-      .from('profiles')
-      .select('role')
-      .eq('id', (await supabaseClient.auth.getUser()).data.user?.id)
-      .single()
+    // Verify the requesting user is an admin using security definer function
+    const { data: { user: requestingUser } } = await supabaseClient.auth.getUser()
+    
+    if (!requestingUser) {
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized: Not authenticated' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
-    if (profileError || profile?.role !== 'admin') {
+    const { data: isAdmin, error: roleCheckError } = await supabaseAdmin.rpc('has_role', {
+      _user_id: requestingUser.id,
+      _role: 'admin'
+    })
+
+    if (roleCheckError || !isAdmin) {
       return new Response(
         JSON.stringify({ error: 'Unauthorized: Admin access required' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -87,15 +95,23 @@ Deno.serve(async (req) => {
       )
     }
 
-    // Update the profile with the role
+    // Assign the role in user_roles table (not in profiles)
     if (user.user) {
-      const { error: profileUpdateError } = await supabaseAdmin
-        .from('profiles')
-        .update({ role })
-        .eq('id', user.user.id)
+      const { error: roleInsertError } = await supabaseAdmin
+        .from('user_roles')
+        .insert({ 
+          user_id: user.user.id, 
+          role: role as 'user' | 'admin' 
+        })
 
-      if (profileUpdateError) {
-        console.error('Error updating profile role:', profileUpdateError)
+      if (roleInsertError) {
+        console.error('Error assigning user role:', roleInsertError)
+        // Rollback user creation if role assignment fails
+        await supabaseAdmin.auth.admin.deleteUser(user.user.id)
+        return new Response(
+          JSON.stringify({ error: 'Failed to assign role', details: roleInsertError.message }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
       }
     }
 
