@@ -337,11 +337,9 @@ export const AdminUsersTab = () => {
       let accountNumber;
       
       if (newAccountForm.useAutoGenerate) {
-        // Generate proper account number using the database function
+        // Generate account number using the database function (no parameters needed)
         const { data, error: numberError } = await supabase
-          .rpc('generate_account_number' as any, { 
-            account_type: newAccountForm.account_type 
-          });
+          .rpc('generate_account_number');
 
         if (numberError) {
           console.error('Error generating account number:', numberError);
