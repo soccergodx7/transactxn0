@@ -23,64 +23,66 @@ export const useOptimizedAdminStatistics = (): AdminStats => {
   useEffect(() => {
     const fetchStatistics = async () => {
       try {
-        // Use materialized view for fast statistics
-        const { data: statsData } = await (supabase as any)
-          .from('admin_stats_view')
-          .select('*')
-          .single();
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const yesterday = new Date(today);
+        yesterday.setDate(yesterday.getDate() - 1);
 
-        if (statsData) {
-          // Calculate growth percentage
-          const growth = (statsData as any).new_users_today > 0 ? 
-            Math.round(((statsData as any).new_users_today / Math.max((statsData as any).total_users - (statsData as any).new_users_today, 1)) * 100) : 0;
-          const userGrowth = growth > 0 ? `+${growth}%` : `${growth}%`;
+        // Fetch total users
+        const { count: totalUsersCount } = await supabase
+          .from('profiles')
+          .select('*', { count: 'exact', head: true });
 
-          setStats({
-            totalUsers: (statsData as any).total_users || 0,
-            userGrowth,
-            transactionsToday: (statsData as any).transactions_today || 0,
-            totalBalance: (statsData as any).total_balance || 0,
-            openTickets: (statsData as any).open_tickets || 0,
-            isLoading: false,
-          });
-        }
+        // Fetch new users today
+        const { count: newUsersToday } = await supabase
+          .from('profiles')
+          .select('*', { count: 'exact', head: true })
+          .gte('created_at', today.toISOString());
+
+        // Fetch transactions today
+        const { count: transactionsTodayCount } = await supabase
+          .from('transactions')
+          .select('*', { count: 'exact', head: true })
+          .gte('created_at', today.toISOString())
+          .eq('status', 'completed');
+
+        // Fetch total balance across all accounts
+        const { data: balanceData } = await supabase
+          .from('accounts')
+          .select('balance')
+          .eq('status', 'active');
+
+        const totalBalance = balanceData?.reduce((sum, account) => sum + Number(account.balance), 0) || 0;
+
+        // Fetch open support tickets
+        const { count: openTicketsCount } = await supabase
+          .from('support_tickets')
+          .select('*', { count: 'exact', head: true })
+          .in('status', ['open', 'in_progress']);
+
+        // Calculate growth percentage
+        const growth = newUsersToday && totalUsersCount ? 
+          Math.round((newUsersToday / Math.max(totalUsersCount - newUsersToday, 1)) * 100) : 0;
+        const userGrowth = growth > 0 ? `+${growth}%` : `${growth}%`;
+
+        setStats({
+          totalUsers: totalUsersCount || 0,
+          userGrowth,
+          transactionsToday: transactionsTodayCount || 0,
+          totalBalance,
+          openTickets: openTicketsCount || 0,
+          isLoading: false,
+        });
       } catch (error) {
         console.error('Error fetching admin statistics:', error);
-        // Fallback to refresh materialized view and retry
-        try {
-          await (supabase as any).rpc('refresh_admin_stats');
-          const { data: statsData } = await (supabase as any)
-            .from('admin_stats_view')
-            .select('*')
-            .single();
-
-          if (statsData) {
-            const growth = (statsData as any).new_users_today > 0 ? 
-              Math.round(((statsData as any).new_users_today / Math.max((statsData as any).total_users - (statsData as any).new_users_today, 1)) * 100) : 0;
-            const userGrowth = growth > 0 ? `+${growth}%` : `${growth}%`;
-
-            setStats({
-              totalUsers: (statsData as any).total_users || 0,
-              userGrowth,
-              transactionsToday: (statsData as any).transactions_today || 0,
-              totalBalance: (statsData as any).total_balance || 0,
-              openTickets: (statsData as any).open_tickets || 0,
-              isLoading: false,
-            });
-          }
-        } catch (fallbackError) {
-          console.error('Fallback error:', fallbackError);
-          setStats(prev => ({ ...prev, isLoading: false }));
-        }
+        setStats(prev => ({ ...prev, isLoading: false }));
       }
     };
 
     fetchStatistics();
 
     // Set up periodic refresh every 5 minutes for real-time updates
-    const interval = setInterval(() => {
-      (supabase as any).rpc('refresh_admin_stats').then(fetchStatistics);
-    }, 5 * 60 * 1000);
+    const interval = setInterval(fetchStatistics, 5 * 60 * 1000);
 
     return () => clearInterval(interval);
   }, []);
