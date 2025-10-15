@@ -14,6 +14,162 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_applications: {
+        Row: {
+          account_name: string
+          account_ownership: string
+          account_type: string
+          accuracy_confirmed: boolean
+          admin_notes: string | null
+          apartment: string | null
+          business_registration_number: string | null
+          city: string
+          company_name: string | null
+          country: string
+          created_at: string
+          date_of_birth: string
+          desired_username: string
+          electronic_consent: boolean
+          email: string
+          employment_status: string | null
+          first_name: string
+          id: string
+          id_document_url: string
+          id_full_name: string
+          id_number: string
+          id_type: string
+          joint_applicant_data: Json | null
+          last_name: string
+          marketing_consent: boolean | null
+          middle_name: string | null
+          next_of_kin_address: string | null
+          next_of_kin_email: string
+          next_of_kin_name: string
+          next_of_kin_phone: string
+          next_of_kin_relationship: string
+          phone_number: string
+          postal_code: string
+          proof_of_address_date: string | null
+          proof_of_address_type: string
+          proof_of_address_url: string
+          reference_number: string
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          source_of_funds: string | null
+          state: string
+          status: string
+          street_address: string
+          tax_country: string | null
+          tax_identification_number: string | null
+          terms_accepted: boolean
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          account_name: string
+          account_ownership: string
+          account_type: string
+          accuracy_confirmed?: boolean
+          admin_notes?: string | null
+          apartment?: string | null
+          business_registration_number?: string | null
+          city: string
+          company_name?: string | null
+          country: string
+          created_at?: string
+          date_of_birth: string
+          desired_username: string
+          electronic_consent?: boolean
+          email: string
+          employment_status?: string | null
+          first_name: string
+          id?: string
+          id_document_url: string
+          id_full_name: string
+          id_number: string
+          id_type: string
+          joint_applicant_data?: Json | null
+          last_name: string
+          marketing_consent?: boolean | null
+          middle_name?: string | null
+          next_of_kin_address?: string | null
+          next_of_kin_email: string
+          next_of_kin_name: string
+          next_of_kin_phone: string
+          next_of_kin_relationship: string
+          phone_number: string
+          postal_code: string
+          proof_of_address_date?: string | null
+          proof_of_address_type: string
+          proof_of_address_url: string
+          reference_number: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          source_of_funds?: string | null
+          state: string
+          status?: string
+          street_address: string
+          tax_country?: string | null
+          tax_identification_number?: string | null
+          terms_accepted?: boolean
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          account_name?: string
+          account_ownership?: string
+          account_type?: string
+          accuracy_confirmed?: boolean
+          admin_notes?: string | null
+          apartment?: string | null
+          business_registration_number?: string | null
+          city?: string
+          company_name?: string | null
+          country?: string
+          created_at?: string
+          date_of_birth?: string
+          desired_username?: string
+          electronic_consent?: boolean
+          email?: string
+          employment_status?: string | null
+          first_name?: string
+          id?: string
+          id_document_url?: string
+          id_full_name?: string
+          id_number?: string
+          id_type?: string
+          joint_applicant_data?: Json | null
+          last_name?: string
+          marketing_consent?: boolean | null
+          middle_name?: string | null
+          next_of_kin_address?: string | null
+          next_of_kin_email?: string
+          next_of_kin_name?: string
+          next_of_kin_phone?: string
+          next_of_kin_relationship?: string
+          phone_number?: string
+          postal_code?: string
+          proof_of_address_date?: string | null
+          proof_of_address_type?: string
+          proof_of_address_url?: string
+          reference_number?: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          source_of_funds?: string | null
+          state?: string
+          status?: string
+          street_address?: string
+          tax_country?: string | null
+          tax_identification_number?: string | null
+          terms_accepted?: boolean
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       account_statements: {
         Row: {
           account_id: string
@@ -1113,6 +1269,10 @@ export type Database = {
         Returns: Json
       }
       generate_account_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      generate_application_reference: {
         Args: Record<PropertyKey, never>
         Returns: string
       }

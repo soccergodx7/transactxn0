@@ -1,0 +1,152 @@
+export interface PersonalInformation {
+  title: string;
+  firstName: string;
+  middleName?: string;
+  lastName: string;
+  dateOfBirth: Date | null;
+  streetAddress: string;
+  apartment?: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  phoneNumber: string;
+  email: string;
+  confirmEmail: string;
+}
+
+export interface JointApplicant {
+  title: string;
+  firstName: string;
+  middleName?: string;
+  lastName: string;
+  dateOfBirth: Date | null;
+  streetAddress: string;
+  apartment?: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  phoneNumber: string;
+  email: string;
+}
+
+export interface AccountDetails {
+  accountOwnership: 'individual' | 'joint' | 'corporate';
+  accountName: string;
+  accountType: string;
+  jointApplicant?: JointApplicant;
+  businessRegistrationNumber?: string;
+  companyName?: string;
+  taxCountry?: string;
+  taxIdentificationNumber?: string;
+  employmentStatus?: string;
+  sourceOfFunds?: string;
+}
+
+export interface IdentityVerification {
+  idType: string;
+  idFullName: string;
+  idNumber: string;
+  idDocument: File | null;
+  proofOfAddressType: string;
+  proofOfAddressDate: Date | null;
+  proofOfAddressDocument: File | null;
+}
+
+export interface Security {
+  desiredUsername: string;
+  password: string;
+  confirmPassword: string;
+  nextOfKinName: string;
+  nextOfKinRelationship: string;
+  nextOfKinPhone: string;
+  nextOfKinEmail: string;
+  nextOfKinAddress?: string;
+  marketingConsent: boolean;
+}
+
+export interface ReviewAndSubmit {
+  termsAccepted: boolean;
+  accuracyConfirmed: boolean;
+  electronicConsent: boolean;
+}
+
+export interface AccountApplicationData {
+  personalInformation: PersonalInformation;
+  accountDetails: AccountDetails;
+  identityVerification: IdentityVerification;
+  security: Security;
+  reviewAndSubmit: ReviewAndSubmit;
+}
+
+export type ApplicationStep = 
+  | 'personal-information' 
+  | 'account-details' 
+  | 'identity-verification' 
+  | 'security' 
+  | 'review-submit';
+
+export const ACCOUNT_TYPES = {
+  'Everyday Banking': [
+    { value: 'checking', label: 'Checking Account' },
+    { value: 'premium-checking', label: 'Premium Checking Account' }
+  ],
+  'Savings & Growth': [
+    { value: 'savings', label: 'Savings Account' },
+    { value: 'premium-savings', label: 'Premium Savings Account' },
+    { value: 'high-yield-savings', label: 'High Yield Savings Account' }
+  ],
+  'Specialized Accounts': [
+    { value: 'escrow', label: 'Escrow Account' },
+    { value: 'call', label: 'Call Account' },
+    { value: 'investment', label: 'Investment Account' },
+    { value: 'trust', label: 'Trust Account' }
+  ]
+};
+
+export const TITLES = ['Mr.', 'Mrs.', 'Ms.', 'Dr.', 'Prof.', 'Rev.'];
+
+export const RELATIONSHIPS = [
+  'Spouse',
+  'Parent',
+  'Sibling',
+  'Child',
+  'Friend',
+  'Partner',
+  'Guardian',
+  'Other'
+];
+
+export const ID_TYPES = [
+  'Passport',
+  'Driver\'s License',
+  'National ID Card',
+  'Other'
+];
+
+export const PROOF_OF_ADDRESS_TYPES = [
+  'Utility Bill',
+  'Bank Statement',
+  'Tax Notice',
+  'Lease Agreement'
+];
+
+export const EMPLOYMENT_STATUSES = [
+  'Employed',
+  'Self-Employed',
+  'Retired',
+  'Student',
+  'Unemployed',
+  'Other'
+];
+
+export const SOURCE_OF_FUNDS = [
+  'Salary',
+  'Business Income',
+  'Investments',
+  'Inheritance',
+  'Savings',
+  'Pension',
+  'Other'
+];

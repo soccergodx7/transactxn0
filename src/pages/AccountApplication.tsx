@@ -1,0 +1,255 @@
+import { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useNavigate } from 'react-router-dom';
+import { StepIndicator } from '@/components/account-application/StepIndicator';
+import { FormNavigation } from '@/components/account-application/FormNavigation';
+import { PersonalInformationStep } from '@/components/account-application/PersonalInformationStep';
+import { AccountDetailsStep } from '@/components/account-application/AccountDetailsStep';
+import { IdentityVerificationStep } from '@/components/account-application/IdentityVerificationStep';
+import { SecurityStep } from '@/components/account-application/SecurityStep';
+import { ReviewAndSubmitStep } from '@/components/account-application/ReviewAndSubmitStep';
+import { AccountApplicationData, PersonalInformation, AccountDetails, IdentityVerification, Security, ReviewAndSubmit } from '@/types/accountApplication';
+import { personalInformationSchema, accountDetailsSchema, identityVerificationSchema, securitySchema, reviewAndSubmitSchema } from '@/lib/accountApplicationSchema';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from '@/hooks/use-toast';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { CheckCircle } from 'lucide-react';
+
+const STEPS = [
+  'Personal Details',
+  'Account Details',
+  'Identity Verification',
+  'Security',
+  'Review & Submit'
+];
+
+const LOCAL_STORAGE_KEY = 'account-application-draft';
+
+export default function AccountApplication() {
+  const navigate = useNavigate();
+  const [currentStep, setCurrentStep] = useState(1);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [successData, setSuccessData] = useState<{ referenceNumber: string; email: string } | null>(null);
+
+  const personalForm = useForm<PersonalInformation>({
+    resolver: zodResolver(personalInformationSchema),
+    defaultValues: {
+      title: '',
+      firstName: '',
+      middleName: '',
+      lastName: '',
+      dateOfBirth: null,
+      streetAddress: '',
+      apartment: '',
+      city: '',
+      state: '',
+      postalCode: '',
+      country: '',
+      phoneNumber: '',
+      email: '',
+      confirmEmail: '',
+    },
+  });
+
+  const accountForm = useForm<AccountDetails>({
+    resolver: zodResolver(accountDetailsSchema),
+    defaultValues: {
+      accountOwnership: 'individual',
+      accountName: '',
+      accountType: '',
+    },
+  });
+
+  const identityForm = useForm<IdentityVerification>({
+    resolver: zodResolver(identityVerificationSchema),
+    defaultValues: {
+      idType: '',
+      idFullName: '',
+      idNumber: '',
+      idDocument: null,
+      proofOfAddressType: '',
+      proofOfAddressDate: null,
+      proofOfAddressDocument: null,
+    },
+  });
+
+  const securityForm = useForm<Security>({
+    resolver: zodResolver(securitySchema),
+    defaultValues: {
+      desiredUsername: '',
+      password: '',
+      confirmPassword: '',
+      nextOfKinName: '',
+      nextOfKinRelationship: '',
+      nextOfKinPhone: '',
+      nextOfKinEmail: '',
+      nextOfKinAddress: '',
+      marketingConsent: false,
+    },
+  });
+
+  const reviewForm = useForm<ReviewAndSubmit>({
+    resolver: zodResolver(reviewAndSubmitSchema),
+    defaultValues: {
+      termsAccepted: false,
+      accuracyConfirmed: false,
+      electronicConsent: false,
+    },
+  });
+
+  useEffect(() => {
+    const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (saved) {
+      try {
+        const data = JSON.parse(saved);
+        if (data.personalInformation) personalForm.reset(data.personalInformation);
+        if (data.accountDetails) accountForm.reset(data.accountDetails);
+        if (data.security) securityForm.reset(data.security);
+      } catch (e) {
+        console.error('Error loading draft:', e);
+      }
+    }
+  }, []);
+
+  const handleNext = async () => {
+    let isValid = false;
+    
+    switch (currentStep) {
+      case 1:
+        isValid = await personalForm.trigger();
+        if (isValid) {
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({ personalInformation: personalForm.getValues() }));
+          setCurrentStep(2);
+        }
+        break;
+      case 2:
+        isValid = await accountForm.trigger();
+        if (isValid) setCurrentStep(3);
+        break;
+      case 3:
+        isValid = await identityForm.trigger();
+        if (isValid) setCurrentStep(4);
+        break;
+      case 4:
+        isValid = await securityForm.trigger();
+        if (isValid) setCurrentStep(5);
+        break;
+    }
+  };
+
+  const handleSubmit = async () => {
+    const isValid = await reviewForm.trigger();
+    if (!isValid) return;
+
+    setIsSubmitting(true);
+    try {
+      const formData = new FormData();
+      const personal = personalForm.getValues();
+      const account = accountForm.getValues();
+      const identity = identityForm.getValues();
+      const security = securityForm.getValues();
+      const review = reviewForm.getValues();
+
+      if (identity.idDocument) formData.append('idDocument', identity.idDocument);
+      if (identity.proofOfAddressDocument) formData.append('proofDocument', identity.proofOfAddressDocument);
+
+      const applicationData = {
+        ...personal,
+        ...account,
+        ...identity,
+        ...security,
+        ...review,
+        dateOfBirth: personal.dateOfBirth?.toISOString().split('T')[0],
+        proofOfAddressDate: identity.proofOfAddressDate?.toISOString().split('T')[0],
+      };
+
+      formData.append('data', JSON.stringify(applicationData));
+
+      const { data, error } = await supabase.functions.invoke('process-account-application', {
+        body: formData,
+      });
+
+      if (error) throw error;
+
+      setSuccessData({ referenceNumber: data.referenceNumber, email: personal.email });
+      localStorage.removeItem(LOCAL_STORAGE_KEY);
+    } catch (error: any) {
+      toast({
+        title: 'Submission Failed',
+        description: error.message || 'Failed to submit application',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const applicationData: AccountApplicationData = {
+    personalInformation: personalForm.getValues(),
+    accountDetails: accountForm.getValues(),
+    identityVerification: identityForm.getValues(),
+    security: securityForm.getValues(),
+    reviewAndSubmit: reviewForm.getValues(),
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
+      <div className="container max-w-4xl mx-auto py-8 px-4">
+        <div className="text-center mb-8">
+          <h1 className="text-4xl font-bold mb-2">Open a New Account</h1>
+          <p className="text-muted-foreground">Complete the form below to apply for a new bank account</p>
+        </div>
+
+        <StepIndicator currentStep={currentStep} totalSteps={5} steps={STEPS} />
+
+        <div className="bg-card rounded-lg shadow-lg p-6 md:p-8">
+          {currentStep === 1 && <PersonalInformationStep form={personalForm} />}
+          {currentStep === 2 && <AccountDetailsStep form={accountForm} />}
+          {currentStep === 3 && <IdentityVerificationStep form={identityForm} />}
+          {currentStep === 4 && <SecurityStep form={securityForm} />}
+          {currentStep === 5 && (
+            <ReviewAndSubmitStep
+              form={reviewForm}
+              applicationData={applicationData}
+              onEditStep={setCurrentStep}
+            />
+          )}
+
+          <FormNavigation
+            currentStep={currentStep}
+            totalSteps={5}
+            onPrevious={() => setCurrentStep((prev) => Math.max(1, prev - 1))}
+            onNext={handleNext}
+            onSubmit={handleSubmit}
+            isSubmitting={isSubmitting}
+          />
+        </div>
+      </div>
+
+      <Dialog open={!!successData} onOpenChange={() => successData && navigate('/')}>
+        <DialogContent>
+          <DialogHeader>
+            <div className="flex justify-center mb-4">
+              <CheckCircle className="w-16 h-16 text-success" />
+            </div>
+            <DialogTitle className="text-center text-2xl">Application Received!</DialogTitle>
+            <DialogDescription className="text-center space-y-4">
+              <p className="text-lg">
+                Your reference number is: <strong>{successData?.referenceNumber}</strong>
+              </p>
+              <p>
+                A confirmation email has been sent to <strong>{successData?.email}</strong>
+              </p>
+              <p className="text-sm">
+                Once your application is reviewed and approved, you will be notified via email with your account details and login credentials.
+              </p>
+            </DialogDescription>
+          </DialogHeader>
+          <Button onClick={() => navigate('/')} className="w-full">Return to Home</Button>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
