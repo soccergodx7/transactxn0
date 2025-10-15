@@ -492,6 +492,39 @@ export type Database = {
           },
         ]
       }
+      email_templates: {
+        Row: {
+          created_at: string | null
+          html_template: string
+          id: string
+          is_active: boolean | null
+          subject_template: string
+          template_name: string
+          template_variables: Json | null
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          html_template: string
+          id?: string
+          is_active?: boolean | null
+          subject_template: string
+          template_name: string
+          template_variables?: Json | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          html_template?: string
+          id?: string
+          is_active?: boolean | null
+          subject_template?: string
+          template_name?: string
+          template_variables?: Json | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       foreign_remittances: {
         Row: {
           account_id: string
