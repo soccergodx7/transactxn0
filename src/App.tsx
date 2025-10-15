@@ -15,6 +15,7 @@ import AdminAuth from "./pages/AdminAuth";
 import AdminSignup from "./pages/AdminSignup";
 import Dashboard from "./pages/Dashboard";
 import AdminDashboard from "./pages/AdminDashboard";
+import AccountApplication from "./pages/AccountApplication";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -34,6 +35,7 @@ const App = () => (
               <Route path="/services" element={<Services />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/auth" element={<Auth />} />
+              <Route path="/account-application" element={<AccountApplication />} />
               <Route path="/admin-auth" element={<AdminAuth />} />
               <Route path="/admin-signup" element={<AdminSignup />} />
               <Route path="/dashboard" element={<Dashboard />} />

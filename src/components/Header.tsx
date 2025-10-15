@@ -180,7 +180,7 @@ const Header = () => {
                 asChild
                 className="px-4 lg:px-6"
               >
-                <Link to="/auth" className="flex items-center space-x-2">
+                <Link to="/account-application" className="flex items-center space-x-2">
                   <span className="font-medium hidden lg:inline">Open Account</span>
                   <span className="font-medium lg:hidden">Account</span>
                 </Link>
@@ -278,7 +278,7 @@ const Header = () => {
                       className="w-full"
                       onClick={() => setIsOpen(false)}
                     >
-                      <Link to="/auth" className="flex items-center justify-center space-x-2">
+                      <Link to="/account-application" className="flex items-center justify-center space-x-2">
                         <span className="font-medium">Open Account</span>
                       </Link>
                     </Button>
