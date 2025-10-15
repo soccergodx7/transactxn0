@@ -130,6 +130,10 @@ export const PersonalInformationStep = ({ form }: PersonalInformationStepProps) 
                       date > new Date() || date < new Date('1900-01-01')
                     }
                     initialFocus
+                    captionLayout="dropdown-buttons"
+                    fromYear={1900}
+                    toYear={new Date().getFullYear()}
+                    defaultMonth={new Date(2000, 0)}
                     className="pointer-events-auto"
                   />
                 </PopoverContent>
