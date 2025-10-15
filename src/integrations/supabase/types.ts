@@ -1260,6 +1260,10 @@ export type Database = {
         }
         Returns: Json
       }
+      approve_account_application: {
+        Args: { p_admin_notes?: string; p_application_id: string }
+        Returns: Json
+      }
       approve_foreign_remittance: {
         Args: { approve: boolean; notes?: string; remittance_id: string }
         Returns: Json
@@ -1367,6 +1371,14 @@ export type Database = {
           p_recipient_country: string
           p_recipient_name: string
           p_user_id: string
+        }
+        Returns: Json
+      }
+      reject_account_application: {
+        Args: {
+          p_admin_notes?: string
+          p_application_id: string
+          p_rejection_reason: string
         }
         Returns: Json
       }

@@ -60,6 +60,13 @@ export const AdminNotificationDropdown = () => {
         : `${counts.pendingCryptoDeposits} crypto deposit${counts.pendingCryptoDeposits > 1 ? 's' : ''} awaiting approval`,
       type: 'crypto_deposit',
       count: counts.pendingCryptoDeposits
+    }] : []),
+    ...(counts.pendingApplications > 0 ? [{
+      id: 'applications',
+      title: 'Account Opening Submissions',
+      message: `${counts.pendingApplications} account opening submission${counts.pendingApplications > 1 ? 's' : ''} awaiting review`,
+      type: 'application',
+      count: counts.pendingApplications
     }] : [])
   ];
 
@@ -77,6 +84,8 @@ export const AdminNotificationDropdown = () => {
         return '📑';
       case 'crypto_deposit':
         return '₿';
+      case 'application':
+        return '📋';
       default:
         return 'ℹ️';
     }

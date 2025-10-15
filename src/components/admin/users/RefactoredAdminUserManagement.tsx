@@ -1,7 +1,7 @@
 
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Users, CreditCard, DollarSign, Globe, Activity, Shield, MessageSquare } from "lucide-react";
+import { Users, CreditCard, DollarSign, Globe, Activity, Shield, MessageSquare, FileText } from "lucide-react";
 import { AdminUsersTab } from "./AdminUsersTab";
 import { AdminAccountsTab } from "./AdminAccountsTab";
 import { AdminLoansTab } from "./AdminLoansTab";
@@ -9,6 +9,7 @@ import { AdminTransactionsTab } from "./AdminTransactionsTab";
 import { AdminKYCTab } from "./AdminKYCTab";
 import { AdminSupportTab } from "./AdminSupportTab";
 import { AdminForeignRemittances } from "@/components/admin/AdminForeignRemittances";
+import { AdminAOSTab } from "./AdminAOSTab";
 
 export const RefactoredAdminUserManagement = () => {
   return (
@@ -28,7 +29,7 @@ export const RefactoredAdminUserManagement = () => {
 
       {/* Main Content */}
       <Tabs defaultValue="users" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-7">
+        <TabsList className="grid w-full grid-cols-8">
           <TabsTrigger value="users" className="flex items-center gap-2">
             <Users className="h-4 w-4" />
             <span className="hidden sm:inline">Users</span>
@@ -56,6 +57,10 @@ export const RefactoredAdminUserManagement = () => {
           <TabsTrigger value="support" className="flex items-center gap-2">
             <MessageSquare className="h-4 w-4" />
             <span className="hidden sm:inline">Support</span>
+          </TabsTrigger>
+          <TabsTrigger value="aos" className="flex items-center gap-2">
+            <FileText className="h-4 w-4" />
+            <span className="hidden sm:inline">AOS</span>
           </TabsTrigger>
         </TabsList>
 
@@ -86,6 +91,10 @@ export const RefactoredAdminUserManagement = () => {
 
         <TabsContent value="support">
           <AdminSupportTab />
+        </TabsContent>
+
+        <TabsContent value="aos">
+          <AdminAOSTab />
         </TabsContent>
       </Tabs>
     </div>
