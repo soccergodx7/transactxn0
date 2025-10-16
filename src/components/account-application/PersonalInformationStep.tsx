@@ -122,9 +122,8 @@ export const PersonalInformationStep = ({ form }: PersonalInformationStepProps) 
                   </FormControl>
                 </PopoverTrigger>
                 <PopoverContent 
-                  className="w-auto p-0 max-w-[calc(100vw-2rem)]" 
-                  align="center"
-                  sideOffset={8}
+                  className="w-auto p-0" 
+                  align="start"
                 >
                   <Calendar
                     mode="single"
