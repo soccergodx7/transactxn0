@@ -16,23 +16,16 @@ import { toast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { CheckCircle } from 'lucide-react';
-
-const STEPS = [
-  'Personal Details',
-  'Account Details',
-  'Identity Verification',
-  'Security',
-  'Review & Submit'
-];
-
+const STEPS = ['Personal Details', 'Account Details', 'Identity Verification', 'Security', 'Review & Submit'];
 const LOCAL_STORAGE_KEY = 'account-application-draft';
-
 export default function AccountApplication() {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [successData, setSuccessData] = useState<{ referenceNumber: string; email: string } | null>(null);
-
+  const [successData, setSuccessData] = useState<{
+    referenceNumber: string;
+    email: string;
+  } | null>(null);
   const personalForm = useForm<PersonalInformation>({
     resolver: zodResolver(personalInformationSchema),
     defaultValues: {
@@ -49,19 +42,17 @@ export default function AccountApplication() {
       country: '',
       phoneNumber: '',
       email: '',
-      confirmEmail: '',
-    },
+      confirmEmail: ''
+    }
   });
-
   const accountForm = useForm<AccountDetails>({
     resolver: zodResolver(accountDetailsSchema),
     defaultValues: {
       accountOwnership: 'individual',
       accountName: '',
-      accountType: '',
-    },
+      accountType: ''
+    }
   });
-
   const identityForm = useForm<IdentityVerification>({
     resolver: zodResolver(identityVerificationSchema),
     defaultValues: {
@@ -71,10 +62,9 @@ export default function AccountApplication() {
       idDocument: null,
       proofOfAddressType: '',
       proofOfAddressDate: null,
-      proofOfAddressDocument: null,
-    },
+      proofOfAddressDocument: null
+    }
   });
-
   const securityForm = useForm<Security>({
     resolver: zodResolver(securitySchema),
     defaultValues: {
@@ -86,19 +76,17 @@ export default function AccountApplication() {
       nextOfKinPhone: '',
       nextOfKinEmail: '',
       nextOfKinAddress: '',
-      marketingConsent: false,
-    },
+      marketingConsent: false
+    }
   });
-
   const reviewForm = useForm<ReviewAndSubmit>({
     resolver: zodResolver(reviewAndSubmitSchema),
     defaultValues: {
       termsAccepted: false,
       accuracyConfirmed: false,
-      electronicConsent: false,
-    },
+      electronicConsent: false
+    }
   });
-
   useEffect(() => {
     const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (saved) {
@@ -112,15 +100,15 @@ export default function AccountApplication() {
       }
     }
   }, []);
-
   const handleNext = async () => {
     let isValid = false;
-    
     switch (currentStep) {
       case 1:
         isValid = await personalForm.trigger();
         if (isValid) {
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({ personalInformation: personalForm.getValues() }));
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
+            personalInformation: personalForm.getValues()
+          }));
           setCurrentStep(2);
         }
         break;
@@ -138,11 +126,9 @@ export default function AccountApplication() {
         break;
     }
   };
-
   const handleSubmit = async () => {
     const isValid = await reviewForm.trigger();
     if (!isValid) return;
-
     setIsSubmitting(true);
     try {
       const formData = new FormData();
@@ -151,10 +137,8 @@ export default function AccountApplication() {
       const identity = identityForm.getValues();
       const security = securityForm.getValues();
       const review = reviewForm.getValues();
-
       if (identity.idDocument) formData.append('idDocument', identity.idDocument);
       if (identity.proofOfAddressDocument) formData.append('proofDocument', identity.proofOfAddressDocument);
-
       const applicationData = {
         ...personal,
         ...account,
@@ -162,43 +146,42 @@ export default function AccountApplication() {
         ...security,
         ...review,
         dateOfBirth: personal.dateOfBirth?.toISOString().split('T')[0],
-        proofOfAddressDate: identity.proofOfAddressDate?.toISOString().split('T')[0],
+        proofOfAddressDate: identity.proofOfAddressDate?.toISOString().split('T')[0]
       };
-
       formData.append('data', JSON.stringify(applicationData));
-
-      const { data, error } = await supabase.functions.invoke('process-account-application', {
-        body: formData,
+      const {
+        data,
+        error
+      } = await supabase.functions.invoke('process-account-application', {
+        body: formData
       });
-
       if (error) throw error;
-
-      setSuccessData({ referenceNumber: data.referenceNumber, email: personal.email });
+      setSuccessData({
+        referenceNumber: data.referenceNumber,
+        email: personal.email
+      });
       localStorage.removeItem(LOCAL_STORAGE_KEY);
     } catch (error: any) {
       toast({
         title: 'Submission Failed',
         description: error.message || 'Failed to submit application',
-        variant: 'destructive',
+        variant: 'destructive'
       });
     } finally {
       setIsSubmitting(false);
     }
   };
-
   const applicationData: AccountApplicationData = {
     personalInformation: personalForm.getValues(),
     accountDetails: accountForm.getValues(),
     identityVerification: identityForm.getValues(),
     security: securityForm.getValues(),
-    reviewAndSubmit: reviewForm.getValues(),
+    reviewAndSubmit: reviewForm.getValues()
   };
-
-  return (
-    <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
+  return <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
       <div className="container max-w-4xl mx-auto py-8 px-4">
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold mb-2">Open a New Account</h1>
+          <h1 className="text-4xl font-bold mb-2">New Account Application</h1>
           <p className="text-muted-foreground">Complete the form below to apply for a new bank account</p>
         </div>
 
@@ -209,22 +192,9 @@ export default function AccountApplication() {
           {currentStep === 2 && <AccountDetailsStep form={accountForm} />}
           {currentStep === 3 && <IdentityVerificationStep form={identityForm} />}
           {currentStep === 4 && <SecurityStep form={securityForm} />}
-          {currentStep === 5 && (
-            <ReviewAndSubmitStep
-              form={reviewForm}
-              applicationData={applicationData}
-              onEditStep={setCurrentStep}
-            />
-          )}
+          {currentStep === 5 && <ReviewAndSubmitStep form={reviewForm} applicationData={applicationData} onEditStep={setCurrentStep} />}
 
-          <FormNavigation
-            currentStep={currentStep}
-            totalSteps={5}
-            onPrevious={() => setCurrentStep((prev) => Math.max(1, prev - 1))}
-            onNext={handleNext}
-            onSubmit={handleSubmit}
-            isSubmitting={isSubmitting}
-          />
+          <FormNavigation currentStep={currentStep} totalSteps={5} onPrevious={() => setCurrentStep(prev => Math.max(1, prev - 1))} onNext={handleNext} onSubmit={handleSubmit} isSubmitting={isSubmitting} />
         </div>
       </div>
 
@@ -250,6 +220,5 @@ export default function AccountApplication() {
           <Button onClick={() => navigate('/')} className="w-full">Return to Home</Button>
         </DialogContent>
       </Dialog>
-    </div>
-  );
+    </div>;
 }
