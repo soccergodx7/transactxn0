@@ -284,21 +284,7 @@ export const Deposits = () => {
 
       if (error) throw error;
 
-      // Create pending transaction record
-      const { error: transactionError } = await supabase
-        .from("transactions")
-        .insert({
-          account_id: checkForm.account_id,
-          transaction_type: "deposit",
-          amount: parseFloat(checkForm.amount),
-          description: "Check Deposit - Pending",
-          status: "pending",
-          reference_number: `CHK-PEN-${depositData.id.substring(0, 8)}`
-        });
-
-      if (transactionError) throw transactionError;
-
-      toast({ title: "Success", description: "Check deposit submitted successfully" });
+      toast({ title: "Success", description: "Check deposit submitted successfully. Awaiting admin approval." });
       setCheckForm({ account_id: "", amount: "", front_image: null, back_image: null });
       setFrontPreview(null);
       setBackPreview(null);
