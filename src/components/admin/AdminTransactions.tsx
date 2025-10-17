@@ -60,6 +60,40 @@ export const AdminTransactions = () => {
 
         if (remittancesError) throw remittancesError;
 
+        // Fetch check deposits
+        const { data: checkDepositsData, error: checkDepositsError } = await supabase
+          .from('check_deposits')
+          .select(`
+            *,
+            accounts(
+              account_number,
+              account_type,
+              user_id,
+              profiles(full_name, email)
+            )
+          `)
+          .order('created_at', { ascending: false })
+          .limit(25);
+
+        if (checkDepositsError) throw checkDepositsError;
+
+        // Fetch crypto deposits
+        const { data: cryptoDepositsData, error: cryptoDepositsError } = await supabase
+          .from('crypto_deposits')
+          .select(`
+            *,
+            accounts(
+              account_number,
+              account_type,
+              user_id,
+              profiles(full_name, email)
+            )
+          `)
+          .order('created_at', { ascending: false })
+          .limit(25);
+
+        if (cryptoDepositsError) throw cryptoDepositsError;
+
         // Format regular transactions
         const regularTransactions: Transaction[] = await Promise.all((transactionsData || []).map(async t => {
           const accounts = t.accounts as any;
@@ -130,7 +164,82 @@ export const AdminTransactions = () => {
           };
         }));
 
-        const allTransactions = [...regularTransactions, ...remittanceTransactions]
+        // Format check deposit transactions
+        const checkDepositTransactions: Transaction[] = await Promise.all((checkDepositsData || []).map(async cd => {
+          const accounts = cd.accounts as any;
+          let userName = 'Unknown';
+          let userEmail = '';
+          
+          if (accounts?.user_id) {
+            const { data: profile } = await supabase
+              .from('profiles')
+              .select('full_name, email')
+              .eq('id', accounts.user_id)
+              .single();
+            
+            if (profile) {
+              userName = profile.full_name;
+              userEmail = profile.email;
+            }
+          }
+          
+          return {
+            id: cd.id,
+            account_id: cd.account_id,
+            transaction_type: 'deposit',
+            amount: cd.amount,
+            description: `Check Deposit #${cd.check_number}`,
+            created_at: cd.created_at,
+            status: cd.status,
+            type: 'deposit',
+            user_name: userName,
+            user_email: userEmail,
+            account_number: accounts?.account_number,
+            account_type: accounts?.account_type
+          };
+        }));
+
+        // Format crypto deposit transactions
+        const cryptoDepositTransactions: Transaction[] = await Promise.all((cryptoDepositsData || []).map(async cd => {
+          const accounts = cd.accounts as any;
+          let userName = 'Unknown';
+          let userEmail = '';
+          
+          if (accounts?.user_id) {
+            const { data: profile } = await supabase
+              .from('profiles')
+              .select('full_name, email')
+              .eq('id', accounts.user_id)
+              .single();
+            
+            if (profile) {
+              userName = profile.full_name;
+              userEmail = profile.email;
+            }
+          }
+          
+          return {
+            id: cd.id,
+            account_id: cd.account_id,
+            transaction_type: 'deposit',
+            amount: cd.amount,
+            description: `${cd.crypto_type} Crypto Deposit`,
+            created_at: cd.created_at,
+            status: cd.status,
+            type: 'deposit',
+            user_name: userName,
+            user_email: userEmail,
+            account_number: accounts?.account_number,
+            account_type: accounts?.account_type
+          };
+        }));
+
+        const allTransactions = [
+          ...regularTransactions, 
+          ...remittanceTransactions,
+          ...checkDepositTransactions,
+          ...cryptoDepositTransactions
+        ]
           .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
           .slice(0, 50);
 
