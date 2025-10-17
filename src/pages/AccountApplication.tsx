@@ -16,6 +16,7 @@ import { toast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { CheckCircle } from 'lucide-react';
+import Header from '@/components/Header';
 const STEPS = ['Personal Details', 'Account Details', 'Identity Verification', 'Security', 'Review & Submit'];
 const LOCAL_STORAGE_KEY = 'account-application-draft';
 export default function AccountApplication() {
@@ -178,7 +179,9 @@ export default function AccountApplication() {
     security: securityForm.getValues(),
     reviewAndSubmit: reviewForm.getValues()
   };
-  return <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
+  return <>
+    <Header />
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
       <div className="container max-w-4xl mx-auto py-8 px-4">
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold mb-2">New Account Application</h1>
@@ -220,5 +223,6 @@ export default function AccountApplication() {
           <Button onClick={() => navigate('/')} className="w-full">Return to Home</Button>
         </DialogContent>
       </Dialog>
-    </div>;
+    </div>
+  </>;
 }
