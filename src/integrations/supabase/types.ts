@@ -1463,7 +1463,13 @@ export type Database = {
       }
     }
     Enums: {
-      account_status: "active" | "frozen" | "closed"
+      account_status:
+        | "active"
+        | "frozen"
+        | "closed"
+        | "inactive"
+        | "dormant"
+        | "awaiting_deposit"
       account_type: "checking" | "savings" | "business"
       app_role: "user" | "admin"
       deposit_status: "pending" | "approved" | "rejected"
@@ -1612,7 +1618,14 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      account_status: ["active", "frozen", "closed"],
+      account_status: [
+        "active",
+        "frozen",
+        "closed",
+        "inactive",
+        "dormant",
+        "awaiting_deposit",
+      ],
       account_type: ["checking", "savings", "business"],
       app_role: ["user", "admin"],
       deposit_status: ["pending", "approved", "rejected"],
