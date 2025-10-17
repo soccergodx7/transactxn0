@@ -410,6 +410,13 @@ export type Database = {
             referencedRelation: "accounts"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "fk_check_deposits_account"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
         ]
       }
       crypto_deposit_config: {
@@ -485,6 +492,13 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "crypto_deposits_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_crypto_deposits_account"
             columns: ["account_id"]
             isOneToOne: false
             referencedRelation: "accounts"
