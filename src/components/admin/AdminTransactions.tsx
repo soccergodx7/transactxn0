@@ -31,7 +31,7 @@ export const AdminTransactions = () => {
       try {
         setIsLoading(true);
         
-        // Fetch regular transactions
+        // Fetch all transactions (includes deposits, withdrawals, transfers, etc.)
         const { data: transactionsData, error: transactionsError } = await supabase
           .from('transactions')
           .select(`
@@ -44,55 +44,22 @@ export const AdminTransactions = () => {
             )
           `)
           .order('created_at', { ascending: false })
-          .limit(25);
+          .limit(50);
 
         if (transactionsError) throw transactionsError;
 
-        // Fetch foreign remittances
+        // Fetch foreign remittances (these may not be in transactions table yet if pending)
         const { data: remittancesData, error: remittancesError } = await supabase
           .from('foreign_remittances')
           .select(`
             *,
-            profiles(full_name, email)
+            profiles(full_name, email),
+            accounts(account_number, account_type)
           `)
           .order('created_at', { ascending: false })
           .limit(25);
 
         if (remittancesError) throw remittancesError;
-
-        // Fetch check deposits
-        const { data: checkDepositsData, error: checkDepositsError } = await supabase
-          .from('check_deposits')
-          .select(`
-            *,
-            accounts(
-              account_number,
-              account_type,
-              user_id,
-              profiles(full_name, email)
-            )
-          `)
-          .order('created_at', { ascending: false })
-          .limit(25);
-
-        if (checkDepositsError) throw checkDepositsError;
-
-        // Fetch crypto deposits
-        const { data: cryptoDepositsData, error: cryptoDepositsError } = await supabase
-          .from('crypto_deposits')
-          .select(`
-            *,
-            accounts(
-              account_number,
-              account_type,
-              user_id,
-              profiles(full_name, email)
-            )
-          `)
-          .order('created_at', { ascending: false })
-          .limit(25);
-
-        if (cryptoDepositsError) throw cryptoDepositsError;
 
         // Format regular transactions
         const regularTransactions: Transaction[] = (transactionsData || []).map(t => {
@@ -115,73 +82,33 @@ export const AdminTransactions = () => {
           };
         });
 
-        // Format remittance transactions
-        const remittanceTransactions: Transaction[] = (remittancesData || []).map(r => {
-          const profiles = r.profiles as any;
-          
-          return {
-            id: r.id,
-            account_id: r.account_id,
-            transaction_type: 'international_transfer',
-            amount: r.amount,
-            description: `International Transfer to ${r.recipient_name}`,
-            created_at: r.created_at,
-            status: r.status,
-            type: 'international_transfer',
-            user_name: profiles?.full_name || 'Unknown',
-            user_email: profiles?.email || '',
-            account_number: 'N/A',
-            account_type: 'International'
-          };
-        });
+        // Format remittance transactions (only pending ones not yet in transactions)
+        const remittanceTransactions: Transaction[] = (remittancesData || [])
+          .filter(r => r.status === 'pending') // Only show pending remittances separately
+          .map(r => {
+            const profiles = r.profiles as any;
+            const accounts = r.accounts as any;
+            
+            return {
+              id: r.id,
+              account_id: r.account_id,
+              transaction_type: 'international_transfer',
+              amount: r.amount,
+              description: `International Transfer to ${r.recipient_name}`,
+              created_at: r.created_at,
+              status: r.status,
+              type: 'international_transfer',
+              user_name: profiles?.full_name || 'Unknown',
+              user_email: profiles?.email || '',
+              account_number: accounts?.account_number || 'N/A',
+              account_type: accounts?.account_type || 'International'
+            };
+          });
 
-        // Format check deposit transactions
-        const checkDepositTransactions: Transaction[] = (checkDepositsData || []).map(cd => {
-          const accounts = cd.accounts as any;
-          const profiles = accounts?.profiles as any;
-          
-          return {
-            id: cd.id,
-            account_id: cd.account_id,
-            transaction_type: 'deposit',
-            amount: cd.amount,
-            description: `Check Deposit #${cd.check_number}`,
-            created_at: cd.created_at,
-            status: cd.status,
-            type: 'deposit',
-            user_name: profiles?.full_name || 'Unknown',
-            user_email: profiles?.email || '',
-            account_number: accounts?.account_number,
-            account_type: accounts?.account_type
-          };
-        });
-
-        // Format crypto deposit transactions
-        const cryptoDepositTransactions: Transaction[] = (cryptoDepositsData || []).map(cd => {
-          const accounts = cd.accounts as any;
-          const profiles = accounts?.profiles as any;
-          
-          return {
-            id: cd.id,
-            account_id: cd.account_id,
-            transaction_type: 'deposit',
-            amount: cd.amount,
-            description: `${cd.crypto_type} Crypto Deposit`,
-            created_at: cd.created_at,
-            status: cd.status,
-            type: 'deposit',
-            user_name: profiles?.full_name || 'Unknown',
-            user_email: profiles?.email || '',
-            account_number: accounts?.account_number,
-            account_type: accounts?.account_type
-          };
-        });
-
+        // Combine all transactions (regular transactions already include approved deposits)
         const allTransactions = [
           ...regularTransactions, 
-          ...remittanceTransactions,
-          ...checkDepositTransactions,
-          ...cryptoDepositTransactions
+          ...remittanceTransactions
         ]
           .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
           .slice(0, 50);

@@ -36,7 +36,7 @@ export const AdminCreatedTransactions = () => {
     try {
       setIsLoading(true);
       
-      // Fetch admin-created transactions (identified by CRE- or DBT- reference patterns)
+      // Fetch all transactions - admin can manage any transaction
       const { data: transactionData, error: transactionError } = await supabase
         .from('transactions')
         .select(`
@@ -47,8 +47,8 @@ export const AdminCreatedTransactions = () => {
             profiles(full_name, email)
           )
         `)
-        .or('reference_number.like.CRE-%,reference_number.like.DBT-%')
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(100);
 
       if (transactionError) throw transactionError;
 
