@@ -36,7 +36,7 @@ export const AdminCreatedTransactions = () => {
     try {
       setIsLoading(true);
       
-      // Fetch all transactions - admin can manage any transaction
+      // Fetch only admin-created transactions (created_by is not null)
       const { data: transactionData, error: transactionError } = await supabase
         .from('transactions')
         .select(`
@@ -47,6 +47,7 @@ export const AdminCreatedTransactions = () => {
             profiles(full_name, email)
           )
         `)
+        .not('created_by', 'is', null)
         .order('created_at', { ascending: false })
         .limit(100);
 

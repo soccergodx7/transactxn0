@@ -1054,6 +1054,7 @@ export type Database = {
           balance_after: number | null
           completed_at: string | null
           created_at: string
+          created_by: string | null
           description: string | null
           id: string
           recipient_account: string | null
@@ -1068,6 +1069,7 @@ export type Database = {
           balance_after?: number | null
           completed_at?: string | null
           created_at?: string
+          created_by?: string | null
           description?: string | null
           id?: string
           recipient_account?: string | null
@@ -1082,6 +1084,7 @@ export type Database = {
           balance_after?: number | null
           completed_at?: string | null
           created_at?: string
+          created_by?: string | null
           description?: string | null
           id?: string
           recipient_account?: string | null
