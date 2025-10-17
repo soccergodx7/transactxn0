@@ -169,8 +169,8 @@ export const PayBills = () => {
       // Use secure database function for bill payment
       const { data, error } = await (supabase as any)
         .rpc('process_bill_payment', {
-          p_from_account_id: selectedAccount,
           p_payee_id: selectedPayee,
+          p_account_id: selectedAccount,
           p_amount: paymentAmount,
           p_description: description || null
         });
