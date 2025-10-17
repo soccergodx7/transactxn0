@@ -349,7 +349,7 @@ export const Deposits = () => {
           crypto_type: cryptoForm.crypto_type,
           amount: preciseForgot,
           transaction_hash: cryptoForm.transaction_hash,
-          wallet_address_used: selectedConfig?.wallet_address || ""
+          wallet_address: selectedConfig?.wallet_address || ""
         })
         .select()
         .single();
