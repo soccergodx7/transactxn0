@@ -144,6 +144,15 @@ export const PayBills = () => {
   };
 
   const processPayment = async () => {
+    if (!user) {
+      toast({
+        title: "Error",
+        description: "You must be logged in to process payments",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (!selectedPayee || !selectedAccount || !amount) {
       toast({
         title: "Error",
@@ -166,6 +175,13 @@ export const PayBills = () => {
     setIsProcessingPayment(true);
 
     try {
+      console.log('Processing bill payment with params:', {
+        p_payee_id: selectedPayee,
+        p_account_id: selectedAccount,
+        p_amount: paymentAmount,
+        p_description: description || null
+      });
+
       // Use secure database function for bill payment
       const { data, error } = await (supabase as any)
         .rpc('process_bill_payment', {
@@ -175,13 +191,24 @@ export const PayBills = () => {
           p_description: description || null
         });
 
-      if (error) throw error;
+      console.log('RPC response:', { data, error });
+
+      if (error) {
+        console.error('RPC error:', error);
+        throw error;
+      }
+
+      if (!data) {
+        console.error('No data returned from RPC');
+        throw new Error('No response received from payment processing');
+      }
 
       const result = data as { success: boolean; error?: string };
       if (!result.success) {
+        console.error('Payment processing failed:', result.error);
         toast({
           title: "Payment Failed",
-          description: result.error || "Payment failed",
+          description: result.error || "Payment processing failed. Please try again.",
           variant: "destructive",
         });
         return;
@@ -197,11 +224,20 @@ export const PayBills = () => {
         title: "Success",
         description: "Payment processed successfully",
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error processing payment:', error);
+      
+      // Show more specific error message
+      let errorMessage = "Failed to process payment";
+      if (error?.message) {
+        errorMessage = error.message;
+      } else if (error?.code) {
+        errorMessage = `Error code: ${error.code}`;
+      }
+      
       toast({
         title: "Error",
-        description: "Failed to process payment",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
