@@ -173,7 +173,7 @@ interface CryptoDeposit {
   crypto_type: string;
   amount: number;
   transaction_hash: string | null;
-  wallet_address_used: string;
+  wallet_address: string | null;
   status: string;
   admin_notes: string | null;
   created_at: string;
@@ -192,7 +192,7 @@ interface CryptoConfig {
   crypto_type: string;
   wallet_address: string;
   qr_code_url: string | null;
-  is_active: boolean;
+  enabled: boolean;
 }
 
 export const AdminDeposits = () => {
@@ -256,11 +256,7 @@ export const AdminDeposits = () => {
     if (error) {
       toast({ title: "Error", description: "Failed to fetch crypto configs", variant: "destructive" });
     } else {
-      setCryptoConfigs((data || []).map(config => ({
-        ...config,
-        qr_code_url: config.wallet_address || null, // temporary mapping
-        is_active: config.enabled || false
-      })));
+      setCryptoConfigs(data || []);
     }
   };
 
@@ -647,8 +643,8 @@ export const AdminDeposits = () => {
                         <div className="flex items-center justify-between">
                           <h3 className="text-lg font-semibold">{config.crypto_type}</h3>
                           <Switch
-                            checked={config.is_active}
-                            onCheckedChange={(checked) => updateCryptoConfig(config.id, { is_active: checked })}
+                            checked={config.enabled}
+                            onCheckedChange={(checked) => updateCryptoConfig(config.id, { enabled: checked })}
                           />
                         </div>
                         

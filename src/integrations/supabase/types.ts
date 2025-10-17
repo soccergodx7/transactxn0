@@ -425,6 +425,7 @@ export type Database = {
           crypto_type: string
           enabled: boolean | null
           id: string
+          qr_code_url: string | null
           updated_at: string
           wallet_address: string
         }
@@ -433,6 +434,7 @@ export type Database = {
           crypto_type: string
           enabled?: boolean | null
           id?: string
+          qr_code_url?: string | null
           updated_at?: string
           wallet_address: string
         }
@@ -441,6 +443,7 @@ export type Database = {
           crypto_type?: string
           enabled?: boolean | null
           id?: string
+          qr_code_url?: string | null
           updated_at?: string
           wallet_address?: string
         }
