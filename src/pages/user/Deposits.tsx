@@ -356,21 +356,7 @@ export const Deposits = () => {
 
       if (error) throw error;
 
-      // Create pending transaction record with precise amount
-      const { error: transactionError } = await supabase
-        .from("transactions")
-        .insert({
-          account_id: cryptoForm.account_id,
-          transaction_type: "deposit",
-          amount: preciseForgot,
-          description: `${cryptoForm.crypto_type} Crypto Deposit - Pending`,
-          status: "pending",
-          reference_number: `CRY-PEN-${depositData.id.substring(0, 8)}`
-        });
-
-      if (transactionError) throw transactionError;
-
-      toast({ title: "Success", description: "Crypto deposit recorded successfully" });
+      toast({ title: "Success", description: "Crypto deposit recorded successfully. Awaiting admin approval." });
       setCryptoForm({ account_id: "", crypto_type: "", amount: "", transaction_hash: "" });
       fetchCryptoDepositsHistory();
     } catch (error) {
