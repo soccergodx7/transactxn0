@@ -18,7 +18,7 @@ const Header = () => {
   const { settings, isLoading } = useWebsiteSettings();
   const [isOpen, setIsOpen] = useState(false);
   
-  // Hide navigation on login pages
+  // Hide navigation only on auth pages
   const hideNavigation = location.pathname === '/auth' || location.pathname === '/admin-auth';
   
   return (
