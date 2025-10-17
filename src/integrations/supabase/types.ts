@@ -1249,7 +1249,74 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      admin_check_deposits_view: {
+        Row: {
+          account_id: string | null
+          accounts: Json | null
+          admin_notes: string | null
+          amount: number | null
+          back_image_url: string | null
+          check_number: string | null
+          created_at: string | null
+          front_image_url: string | null
+          id: string | null
+          profiles: Json | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["deposit_status"] | null
+          user_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "check_deposits_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_check_deposits_account"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      admin_crypto_deposits_view: {
+        Row: {
+          account_id: string | null
+          accounts: Json | null
+          admin_notes: string | null
+          amount: number | null
+          created_at: string | null
+          crypto_type: string | null
+          id: string | null
+          profiles: Json | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["deposit_status"] | null
+          transaction_hash: string | null
+          user_id: string | null
+          wallet_address: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crypto_deposits_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_crypto_deposits_account"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       admin_approve_deposit: {

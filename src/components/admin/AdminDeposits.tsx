@@ -213,12 +213,8 @@ export const AdminDeposits = () => {
 
   const fetchCheckDeposits = async () => {
     const { data, error } = await supabase
-      .from("check_deposits")
-      .select(`
-        *,
-        profiles!inner(full_name, email),
-        accounts!inner(account_number, account_type)
-      `)
+      .from("admin_check_deposits_view")
+      .select("*")
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -231,12 +227,8 @@ export const AdminDeposits = () => {
 
   const fetchCryptoDeposits = async () => {
     const { data, error } = await supabase
-      .from("crypto_deposits")
-      .select(`
-        *,
-        profiles!inner(full_name, email),
-        accounts!inner(account_number, account_type)
-      `)
+      .from("admin_crypto_deposits_view")
+      .select("*")
       .order("created_at", { ascending: false });
 
     if (error) {
