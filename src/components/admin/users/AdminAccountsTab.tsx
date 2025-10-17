@@ -248,10 +248,13 @@ export const AdminAccountsTab = () => {
 
     setTransactionLoading(true);
     try {
+      // Map transaction type and determine amount sign
+      const finalAmount = transactionType === 'deposit' ? amount : -amount;
+      
       const { data, error } = await supabase.rpc('admin_create_transaction' as any, {
         p_account_id: transactionAccount.id,
         p_transaction_type: transactionType as 'deposit' | 'withdrawal' | 'transfer' | 'payment' | 'fee' | 'interest',
-        p_amount: amount,
+        p_amount: finalAmount,
         p_description: transactionDescription,
         p_status: 'completed'
       });
@@ -583,8 +586,8 @@ export const AdminAccountsTab = () => {
                   <SelectValue placeholder="Select transaction type" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="credit">Credit (Deposit)</SelectItem>
-                  <SelectItem value="debit">Debit (Withdrawal)</SelectItem>
+                  <SelectItem value="deposit">Deposit</SelectItem>
+                  <SelectItem value="withdrawal">Withdrawal</SelectItem>
                 </SelectContent>
               </Select>
             </div>

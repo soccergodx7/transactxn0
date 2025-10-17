@@ -95,23 +95,9 @@ export const AdminTransactions = () => {
         if (cryptoDepositsError) throw cryptoDepositsError;
 
         // Format regular transactions
-        const regularTransactions: Transaction[] = await Promise.all((transactionsData || []).map(async t => {
+        const regularTransactions: Transaction[] = (transactionsData || []).map(t => {
           const accounts = t.accounts as any;
-          let userName = 'Unknown';
-          let userEmail = '';
-          
-          if (accounts?.user_id) {
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('full_name, email')
-              .eq('id', accounts.user_id)
-              .single();
-            
-            if (profile) {
-              userName = profile.full_name;
-              userEmail = profile.email;
-            }
-          }
+          const profiles = accounts?.profiles as any;
           
           return {
             id: t.id,
@@ -122,31 +108,16 @@ export const AdminTransactions = () => {
             created_at: t.created_at,
             status: t.status,
             type: t.transaction_type || 'transaction',
-            user_name: userName,
-            user_email: userEmail,
+            user_name: profiles?.full_name || 'Unknown',
+            user_email: profiles?.email || '',
             account_number: accounts?.account_number,
             account_type: accounts?.account_type
           };
-        }));
+        });
 
         // Format remittance transactions
-        const remittanceTransactions: Transaction[] = await Promise.all((remittancesData || []).map(async r => {
+        const remittanceTransactions: Transaction[] = (remittancesData || []).map(r => {
           const profiles = r.profiles as any;
-          let userName = 'Unknown';
-          let userEmail = '';
-          
-          if (r.user_id) {
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('full_name, email')
-              .eq('id', r.user_id)
-              .single();
-            
-            if (profile) {
-              userName = profile.full_name;
-              userEmail = profile.email;
-            }
-          }
           
           return {
             id: r.id,
@@ -157,31 +128,17 @@ export const AdminTransactions = () => {
             created_at: r.created_at,
             status: r.status,
             type: 'international_transfer',
-            user_name: userName,
-            user_email: userEmail,
+            user_name: profiles?.full_name || 'Unknown',
+            user_email: profiles?.email || '',
             account_number: 'N/A',
             account_type: 'International'
           };
-        }));
+        });
 
         // Format check deposit transactions
-        const checkDepositTransactions: Transaction[] = await Promise.all((checkDepositsData || []).map(async cd => {
+        const checkDepositTransactions: Transaction[] = (checkDepositsData || []).map(cd => {
           const accounts = cd.accounts as any;
-          let userName = 'Unknown';
-          let userEmail = '';
-          
-          if (accounts?.user_id) {
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('full_name, email')
-              .eq('id', accounts.user_id)
-              .single();
-            
-            if (profile) {
-              userName = profile.full_name;
-              userEmail = profile.email;
-            }
-          }
+          const profiles = accounts?.profiles as any;
           
           return {
             id: cd.id,
@@ -192,31 +149,17 @@ export const AdminTransactions = () => {
             created_at: cd.created_at,
             status: cd.status,
             type: 'deposit',
-            user_name: userName,
-            user_email: userEmail,
+            user_name: profiles?.full_name || 'Unknown',
+            user_email: profiles?.email || '',
             account_number: accounts?.account_number,
             account_type: accounts?.account_type
           };
-        }));
+        });
 
         // Format crypto deposit transactions
-        const cryptoDepositTransactions: Transaction[] = await Promise.all((cryptoDepositsData || []).map(async cd => {
+        const cryptoDepositTransactions: Transaction[] = (cryptoDepositsData || []).map(cd => {
           const accounts = cd.accounts as any;
-          let userName = 'Unknown';
-          let userEmail = '';
-          
-          if (accounts?.user_id) {
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('full_name, email')
-              .eq('id', accounts.user_id)
-              .single();
-            
-            if (profile) {
-              userName = profile.full_name;
-              userEmail = profile.email;
-            }
-          }
+          const profiles = accounts?.profiles as any;
           
           return {
             id: cd.id,
@@ -227,12 +170,12 @@ export const AdminTransactions = () => {
             created_at: cd.created_at,
             status: cd.status,
             type: 'deposit',
-            user_name: userName,
-            user_email: userEmail,
+            user_name: profiles?.full_name || 'Unknown',
+            user_email: profiles?.email || '',
             account_number: accounts?.account_number,
             account_type: accounts?.account_type
           };
-        }));
+        });
 
         const allTransactions = [
           ...regularTransactions, 
