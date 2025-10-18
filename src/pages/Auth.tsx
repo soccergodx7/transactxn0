@@ -51,19 +51,24 @@ const Auth = () => {
     email: string;
     password: string;
   } | null>(null);
+  
+  // Flag to prevent redirect race condition during security code validation
+  const [validatingSecurityCodeFlow, setValidatingSecurityCodeFlow] = useState(false);
   useEffect(() => {
     console.log('Auth useEffect triggered:', {
       user: !!user,
       requiresSecurityCode,
       isAccountLocked,
+      validatingSecurityCodeFlow,
       userEmail: user?.email
     });
     // Only redirect if already logged in AND not in security code flow AND account is not locked
-    if (user && !requiresSecurityCode && !isAccountLocked) {
+    // AND not currently validating security code requirements
+    if (user && !requiresSecurityCode && !isAccountLocked && !validatingSecurityCodeFlow) {
       console.log('Redirecting to dashboard');
       navigate("/dashboard");
     }
-  }, [user, navigate, requiresSecurityCode, isAccountLocked]);
+  }, [user, navigate, requiresSecurityCode, isAccountLocked, validatingSecurityCodeFlow]);
   const validateForm = () => {
     const newErrors: string[] = [];
 
@@ -93,6 +98,7 @@ const Auth = () => {
       return;
     }
     setIsLoading(true);
+    setValidatingSecurityCodeFlow(true); // Prevent redirect during security code check
     try {
       console.log('Attempting sign in...');
       
@@ -154,14 +160,17 @@ const Auth = () => {
         });
         setTempUserId(statusData.user_id);
         setRequiresSecurityCode(true);
+        setValidatingSecurityCodeFlow(false); // Clear flag, we're showing security code prompt
         return;
       }
 
       console.log('Sign in successful, authentication complete');
+      setValidatingSecurityCodeFlow(false); // Clear flag, normal sign-in complete
       // User is signed in, will redirect via useEffect
     } catch (error) {
       console.error('Auth error:', error);
       setErrors(["An unexpected error occurred. Please try again."]);
+      setValidatingSecurityCodeFlow(false); // Clear flag on error
     } finally {
       setIsLoading(false);
     }
