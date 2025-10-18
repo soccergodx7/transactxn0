@@ -84,7 +84,7 @@ export const AdminLoansTab = () => {
 
       const { data: applicationsData, error: appsError } = await supabase
         .from('loan_applications')
-        .select('*')
+        .select('*, accounts:disbursement_account_id(account_type, account_number)')
         .order('created_at', { ascending: false });
 
       if (loansError) throw loansError;
