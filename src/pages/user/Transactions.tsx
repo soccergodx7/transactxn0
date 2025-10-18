@@ -191,9 +191,10 @@ export const Transactions = () => {
   };
 
   const formatTransactionAmount = (amount: number, type: string) => {
-    const prefix = type === 'deposit' ? '+' : '-';
-    const color = type === 'deposit' ? 'text-green-600' : 'text-red-600';
-    return <span className={color}>{prefix}${formatAmount(amount)}</span>;
+    const isCredit = amount > 0;
+    const prefix = isCredit ? '+' : '-';
+    const color = isCredit ? 'text-green-600' : 'text-red-600';
+    return <span className={color}>{prefix}${formatAmount(Math.abs(amount))}</span>;
   };
 
   const exportTransactions = () => {
