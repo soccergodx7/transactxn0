@@ -73,6 +73,7 @@ export const Loans = () => {
           .from('loan_payments')
           .select('*, loans!inner(user_id)')
           .eq('loans.user_id', user?.id)
+          .eq('status', 'pending')
           .gte('due_date', new Date().toISOString().split('T')[0])
           .lte('due_date', new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0])
           .order('due_date', { ascending: true }),
