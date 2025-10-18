@@ -69,6 +69,10 @@ export const TransferReviewModal = ({
     }
   };
 
+  const capitalizeFirstLetter = (text: string) => {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  };
+
   const getPriorityColor = (priority?: string) => {
     switch (priority?.toLowerCase()) {
       case 'urgent': return 'bg-red-100 text-red-800 border-red-200';
@@ -114,7 +118,7 @@ export const TransferReviewModal = ({
               {reviewData.fromAccount && (
                 <div className="p-4 border rounded-lg">
                   <p className="text-sm text-muted-foreground">From Account</p>
-                  <p className="font-medium">{reviewData.fromAccount.account_type}</p>
+                  <p className="font-medium">{capitalizeFirstLetter(reviewData.fromAccount.account_type)}</p>
                   <p className="text-sm text-muted-foreground">{reviewData.fromAccount.account_number}</p>
                   <p className="text-sm">Balance: ${formatAmount(reviewData.fromAccount.balance)}</p>
                 </div>
@@ -123,7 +127,7 @@ export const TransferReviewModal = ({
               {reviewData.type === 'internal' && reviewData.toAccount && (
                 <div className="p-4 border rounded-lg">
                   <p className="text-sm text-muted-foreground">To Account</p>
-                  <p className="font-medium">{reviewData.toAccount.account_type}</p>
+                  <p className="font-medium">{capitalizeFirstLetter(reviewData.toAccount.account_type)}</p>
                   <p className="text-sm text-muted-foreground">{reviewData.toAccount.account_number}</p>
                 </div>
               )}
@@ -200,29 +204,41 @@ export const TransferReviewModal = ({
             </>
           )}
 
-          {/* Transfer Details */}
-          <Separator />
-          <div className="space-y-4">
-            <h4 className="font-semibold">Transfer Details</h4>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {reviewData.priority && (
-                <div>
-                  <p className="text-sm text-muted-foreground">Priority</p>
-                  <Badge className={getPriorityColor(reviewData.priority)}>
-                    {reviewData.priority.charAt(0).toUpperCase() + reviewData.priority.slice(1)}
-                  </Badge>
-                </div>
-              )}
+          {/* Description/Transfer Details */}
+          {(reviewData.description || reviewData.priority || reviewData.purposeOfTransfer) && (
+            <>
+              <Separator />
+              <div className="space-y-4">
+                <h4 className="font-semibold">
+                  {reviewData.type === 'internal' ? 'Description' : 'Transfer Details'}
+                </h4>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {reviewData.type === 'internal' && reviewData.description && (
+                    <div className="md:col-span-2">
+                      <p className="font-medium">{reviewData.description}</p>
+                    </div>
+                  )}
 
-              {reviewData.purposeOfTransfer && (
-                <div className="md:col-span-2">
-                  <p className="text-sm text-muted-foreground">Purpose of Transfer</p>
-                  <p className="font-medium">{reviewData.purposeOfTransfer}</p>
+                  {reviewData.priority && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Priority</p>
+                      <Badge className={getPriorityColor(reviewData.priority)}>
+                        {reviewData.priority.charAt(0).toUpperCase() + reviewData.priority.slice(1)}
+                      </Badge>
+                    </div>
+                  )}
+
+                  {reviewData.purposeOfTransfer && (
+                    <div className="md:col-span-2">
+                      <p className="text-sm text-muted-foreground">Purpose of Transfer</p>
+                      <p className="font-medium">{reviewData.purposeOfTransfer}</p>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          </div>
+              </div>
+            </>
+          )}
 
           {/* Processing Information */}
           {reviewData.type === 'international' && (
