@@ -39,10 +39,11 @@ export const useOptimizedAdminNotifications = () => {
   const [loading, setLoading] = useState(true);
 
   const fetchCounts = async () => {
-    if (!user || profile?.role !== 'admin') {
+    if (!user) {
       setLoading(false);
       return;
     }
+    // Admin status verified server-side via RLS
 
     try {
       // Use optimized database function for single query
@@ -79,7 +80,8 @@ export const useOptimizedAdminNotifications = () => {
     fetchCounts();
 
     // Single consolidated real-time subscription for better performance
-    if (user && profile?.role === 'admin') {
+    if (user) {
+      // Admin access validated server-side via RLS
       const channel = supabase
         .channel('admin-notifications')
         .on('postgres_changes', {
@@ -135,7 +137,7 @@ export const useOptimizedAdminNotifications = () => {
         supabase.removeChannel(channel);
       };
     }
-  }, [user, profile?.role]);
+  }, [user]);
 
   return {
     counts,

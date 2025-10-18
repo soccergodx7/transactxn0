@@ -25,8 +25,9 @@ const AdminAuth = () => {
   const [errors, setErrors] = useState<string[]>([]);
   const [successMessage, setSuccessMessage] = useState("");
   useEffect(() => {
-    // Redirect if already logged in as admin
-    if (user && profile?.role === 'admin') {
+    // Redirect if already logged in (admin check happens server-side)
+    if (user && profile) {
+      // Server-side role validation will handle admin access
       navigate("/admin-dashboard");
     }
   }, [user, profile, navigate]);

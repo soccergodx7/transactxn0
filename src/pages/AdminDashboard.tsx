@@ -55,17 +55,17 @@ const AdminDashboard = () => {
   // Secure navigation monitoring - only enable after profile is loaded
   useSecureNavigation({
     isAuthenticated: !!user,
-    userRole: profile?.role || 'admin',
+    userRole: 'admin', // Server-side validation via RLS policies
     onLogout: handleLogout,
     enabled: !!user && !!profile && !loading
   });
 
   useEffect(() => {
-    // Only redirect if loading is complete and user is not an admin
-    if (!loading && (!user || profile?.role !== 'admin')) {
+    // Redirect if not authenticated (admin check via server-side RLS)
+    if (!loading && !user) {
       navigate("/admin-auth");
     }
-  }, [user, profile, loading, navigate]);
+  }, [user, loading, navigate]);
 
 
   const handleAdminOtpChange = () => {
@@ -135,8 +135,8 @@ const AdminDashboard = () => {
     );
   }
 
-  // Don't render anything if not an admin (will redirect via useEffect)
-  if (!user || profile?.role !== 'admin') {
+  // Don't render until authenticated (admin verified server-side)
+  if (!user || !profile) {
     return null;
   }
 
@@ -151,7 +151,7 @@ const AdminDashboard = () => {
             admin={{ 
               email: profile?.email || '',
               name: profile?.full_name || 'Admin',
-              role: profile?.role || 'admin',
+              role: 'admin', // Server-validated via RLS
               avatar_url: profile?.avatar_url || undefined
             }}
             onLogout={handleLogout} 

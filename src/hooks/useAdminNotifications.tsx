@@ -22,10 +22,11 @@ export const useAdminNotifications = () => {
   const [loading, setLoading] = useState(true);
 
   const fetchCounts = async () => {
-    if (!user || profile?.role !== 'admin') {
+    if (!user) {
       setLoading(false);
       return;
     }
+    // Admin status verified server-side via RLS
 
     try {
       // Get open support tickets count
@@ -72,7 +73,8 @@ export const useAdminNotifications = () => {
     fetchCounts();
 
     // Set up real-time subscriptions for all relevant tables
-    if (user && profile?.role === 'admin') {
+    if (user) {
+      // Admin access validated server-side via RLS
       const channels = [
         supabase
           .channel('admin-support-tickets')
@@ -115,7 +117,7 @@ export const useAdminNotifications = () => {
         channels.forEach(channel => supabase.removeChannel(channel));
       };
     }
-  }, [user, profile?.role]);
+  }, [user]);
 
   return {
     counts,

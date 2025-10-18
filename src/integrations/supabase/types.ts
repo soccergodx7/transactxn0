@@ -1401,7 +1401,7 @@ export type Database = {
         Returns: Json
       }
       generate_account_number: {
-        Args: Record<PropertyKey, never>
+        Args: Record<PropertyKey, never> | { account_type: string }
         Returns: string
       }
       generate_application_reference: {
@@ -1435,6 +1435,10 @@ export type Database = {
       get_admin_users_paginated: {
         Args: { page_number?: number; page_size?: number; search_term?: string }
         Returns: Json
+      }
+      get_current_user_role: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       get_email_templates: {
         Args: Record<PropertyKey, never>

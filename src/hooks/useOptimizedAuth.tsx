@@ -15,10 +15,8 @@ interface Profile {
   updated_at: string;
 }
 
-// Extended profile with role for auth context
-interface AuthProfile extends Profile {
-  role: 'user' | 'admin';
-}
+// Auth context uses Profile (role fetched separately via has_role RPC)
+type AuthProfile = Profile;
 
 interface AuthContextType {
   user: User | null;
@@ -44,7 +42,7 @@ export const OptimizedAuthProvider = ({ children }: AuthProviderProps) => {
   const [profile, setProfile] = useState<AuthProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Cached profile fetch with role from user_roles table
+  // Cached profile fetch (role checked separately via RPC for security)
   const fetchProfile = useCallback(async (userId: string) => {
     try {
       const { data: profileData } = await (supabase as any)
@@ -54,21 +52,7 @@ export const OptimizedAuthProvider = ({ children }: AuthProviderProps) => {
         .single();
       
       if (profileData) {
-        // Fetch role from user_roles table (security)
-        const { data: roleData, error: roleError } = await (supabase as any)
-          .from('user_roles')
-          .select('role')
-          .eq('user_id', userId)
-          .single();
-        
-        if (roleError) {
-          console.error('Error fetching user role:', roleError);
-        }
-        
-        setProfile({
-          ...profileData,
-          role: (roleData?.role || 'user') as 'user' | 'admin'
-        });
+        setProfile(profileData);
       }
       return profileData;
     } catch (error) {

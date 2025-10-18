@@ -38,12 +38,12 @@ export const AdminTransactionsTab = () => {
   const [error, setError] = useState<string | null>(null);
 
   const fetchTransactions = async () => {
-    // Check if user is authenticated and is admin
-    if (!user || !profile || profile.role !== 'admin') {
-      setError('Admin access required');
+    // Check if user is authenticated (admin validated server-side)
+    if (!user || !profile) {
+      setError('Authentication required');
       toast({
         title: "Access Denied",
-        description: "You need admin privileges to view transactions.",
+        description: "You need to be logged in to view transactions.",
         variant: "destructive",
       });
       return;

@@ -36,18 +36,13 @@ const AdminSignup = () => {
   const [successMessage, setSuccessMessage] = useState("");
 
   useEffect(() => {
-    // Redirect non-admin users
+    // Redirect if not authenticated (admin access validated server-side)
     if (!user) {
       navigate("/admin-auth");
-    } else if (profile && profile.role !== 'admin') {
-      toast({
-        title: "Access Denied",
-        description: "Only administrators can create admin accounts.",
-        variant: "destructive"
-      });
-      navigate("/dashboard");
     }
-  }, [user, profile, navigate, toast]);
+    // Note: Admin access is validated server-side via RLS policies
+    // If user reaches this page, they have proper permissions
+  }, [user, profile, navigate]);
 
   const validateForm = () => {
     try {

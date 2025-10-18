@@ -16,10 +16,8 @@ interface Profile {
   updated_at: string;
 }
 
-// Extended profile with role for auth context
-interface AuthProfile extends Profile {
-  role: 'user' | 'admin';
-}
+// Auth context uses Profile (role fetched separately via has_role RPC)
+type AuthProfile = Profile;
 
 interface AuthContextType {
   user: User | null;

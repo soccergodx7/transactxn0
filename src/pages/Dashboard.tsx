@@ -71,7 +71,7 @@ const Dashboard = () => {
   // Secure navigation monitoring
   useSecureNavigation({
     isAuthenticated: !!user,
-    userRole: profile?.role || 'user',
+    userRole: 'user', // Server-side validation via RLS policies
     onLogout: handleLogout,
     enabled: !!user
   });
