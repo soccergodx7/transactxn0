@@ -981,6 +981,36 @@ export type Database = {
         }
         Relationships: []
       }
+      security_code_verification_attempts: {
+        Row: {
+          attempt_time: string
+          created_at: string
+          id: string
+          ip_address: string | null
+          success: boolean
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          attempt_time?: string
+          created_at?: string
+          id?: string
+          ip_address?: string | null
+          success?: boolean
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          attempt_time?: string
+          created_at?: string
+          id?: string
+          ip_address?: string | null
+          success?: boolean
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       support_ticket_messages: {
         Row: {
           created_at: string | null
@@ -1168,10 +1198,13 @@ export type Database = {
       user_security: {
         Row: {
           account_locked: boolean | null
+          account_locked_until: string | null
           backup_codes: Json | null
           backup_codes_generated_at: string | null
           created_at: string | null
+          failed_verification_attempts: number | null
           id: string
+          last_failed_attempt: string | null
           last_login: string | null
           last_updated: string | null
           login_attempts: number | null
@@ -1183,10 +1216,13 @@ export type Database = {
         }
         Insert: {
           account_locked?: boolean | null
+          account_locked_until?: string | null
           backup_codes?: Json | null
           backup_codes_generated_at?: string | null
           created_at?: string | null
+          failed_verification_attempts?: number | null
           id?: string
+          last_failed_attempt?: string | null
           last_login?: string | null
           last_updated?: string | null
           login_attempts?: number | null
@@ -1198,10 +1234,13 @@ export type Database = {
         }
         Update: {
           account_locked?: boolean | null
+          account_locked_until?: string | null
           backup_codes?: Json | null
           backup_codes_generated_at?: string | null
           created_at?: string | null
+          failed_verification_attempts?: number | null
           id?: string
+          last_failed_attempt?: string | null
           last_login?: string | null
           last_updated?: string | null
           login_attempts?: number | null

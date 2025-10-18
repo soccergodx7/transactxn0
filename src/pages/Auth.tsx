@@ -94,58 +94,60 @@ const Auth = () => {
     }
     setIsLoading(true);
     try {
-      console.log('Checking account status before login...');
+      console.log('Attempting sign in...');
       
-      // Step 1: Check if account is locked BEFORE attempting sign-in
-      const { data: statusData, error: statusError } = await supabase.functions.invoke(
-        'check-account-status',
-        {
-          body: { email: formData.email }
-        }
-      );
-
-      if (statusError) {
-        console.error('Failed to check account status:', statusError);
-        setErrors(['Failed to verify account status. Please try again.']);
-        return;
-      }
-
-      console.log('Account status check result:', statusData);
-
-      // Step 2: If account is locked, show dialog and don't attempt sign-in
-      if (statusData?.locked) {
-        console.log('Account is locked, showing dialog without signing in');
-        setIsAccountLocked(true);
-        setShowFrozenAccountDialog(true);
-        return;
-      }
-
-      // Step 3: Check if security code is required BEFORE signing in
-      if (statusData?.requires_security_code) {
-        console.log('Security code required, prompting user without signing in');
-        setValidatedCredentials({
-          email: formData.email,
-          password: formData.password
-        });
-        setTempUserId(statusData.user_id);
-        setRequiresSecurityCode(true);
-        return;
-      }
-
-      console.log('Account not locked and no security code required, proceeding with sign in');
-      
-      // Step 4: Attempt to sign in (only if no security code required)
+      // Attempt to sign in first - this prevents account enumeration
       const { error: signInError } = await signIn(formData.email, formData.password);
       
       if (signInError) {
         console.error('Sign in error:', signInError);
+        
+        // After failed login, check if it's due to account being locked
         if (signInError.message.includes('Invalid login credentials')) {
+          // Check account status after authentication failure
+          const { data: statusData } = await supabase.functions.invoke(
+            'check-account-status',
+            { body: { email: formData.email } }
+          );
+          
+          // If account exists and is locked, show specific message
+          if (statusData?.exists && statusData?.locked) {
+            setIsAccountLocked(true);
+            setShowFrozenAccountDialog(true);
+            return;
+          }
+          
+          // If account exists and temporarily locked, show lockout message
+          if (statusData?.exists && statusData?.temporarily_locked) {
+            const lockedUntil = new Date(statusData.locked_until);
+            setErrors([`Account temporarily locked due to too many failed attempts. Please try again after ${lockedUntil.toLocaleString()}.`]);
+            return;
+          }
+          
+          // Generic error for invalid credentials
           setErrors(['Invalid email or password']);
         } else if (signInError.message.includes('Email not confirmed')) {
           setErrors(['Please confirm your email address before logging in']);
         } else {
           setErrors([signInError.message]);
         }
+        return;
+      }
+      
+      // After successful authentication, check if security code is required
+      const { data: statusData } = await supabase.functions.invoke(
+        'check-account-status',
+        { body: { email: formData.email } }
+      );
+      
+      if (statusData?.exists && statusData?.requires_security_code) {
+        console.log('Security code required after authentication');
+        setValidatedCredentials({
+          email: formData.email,
+          password: formData.password
+        });
+        setTempUserId(statusData.user_id);
+        setRequiresSecurityCode(true);
         return;
       }
 

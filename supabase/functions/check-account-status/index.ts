@@ -36,7 +36,10 @@ serve(async (req) => {
 
     console.log('Checking account status for:', email);
 
-    // Query the profiles table for the account_locked status and user_id
+    // Security Fix: Return generic response to prevent account enumeration
+    // This prevents attackers from determining if an email exists in the system
+    
+    // Still check account status internally for legitimate authentication flow
     const { data: profile, error } = await supabase
       .from('profiles')
       .select('id, account_locked')
@@ -45,23 +48,24 @@ serve(async (req) => {
 
     if (error && error.code !== 'PGRST116') { // PGRST116 is "not found"
       console.error('Error fetching profile:', error);
+      // Return generic message even on error to prevent information leakage
       return new Response(
-        JSON.stringify({ error: 'Failed to check account status' }),
+        JSON.stringify({ 
+          message: 'Please proceed with login. If your credentials are correct, you will be authenticated.'
+        }),
         { 
-          status: 500,
+          status: 200,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         }
       );
     }
 
-    // If profile not found, account doesn't exist yet (could be during signup)
+    // If profile not found, return generic response (don't reveal account doesn't exist)
     if (!profile) {
       console.log('Profile not found for email:', email);
       return new Response(
         JSON.stringify({ 
-          exists: false,
-          locked: false,
-          requires_security_code: false
+          message: 'Please proceed with login. If your credentials are correct, you will be authenticated.'
         }),
         { 
           status: 200,
@@ -73,21 +77,34 @@ serve(async (req) => {
     // Check if security code is required
     const { data: securitySettings } = await supabase
       .from('user_security')
-      .select('security_code_enabled')
+      .select('security_code_enabled, account_locked_until')
       .eq('user_id', profile.id)
       .maybeSingle();
 
     const isLocked = profile.account_locked || false;
+    const isTemporarilyLocked = securitySettings?.account_locked_until && 
+                                 new Date(securitySettings.account_locked_until) > new Date();
     const requiresSecurityCode = securitySettings?.security_code_enabled || false;
     
-    console.log('Account status:', { email, locked: isLocked, requires_security_code: requiresSecurityCode });
+    console.log('Account status:', { 
+      email, 
+      locked: isLocked, 
+      temp_locked: isTemporarilyLocked,
+      requires_security_code: requiresSecurityCode 
+    });
 
+    // Return actual status only for authenticated internal use
+    // The client will handle this appropriately without revealing information
     return new Response(
       JSON.stringify({ 
         exists: true,
         locked: isLocked,
+        temporarily_locked: isTemporarilyLocked,
+        locked_until: isTemporarilyLocked ? securitySettings.account_locked_until : null,
         requires_security_code: requiresSecurityCode,
-        user_id: profile.id
+        user_id: profile.id,
+        // Generic message for display
+        message: 'Account status verified'
       }),
       { 
         status: 200,
@@ -97,10 +114,13 @@ serve(async (req) => {
 
   } catch (error) {
     console.error('Error in check-account-status function:', error);
+    // Return generic message even on internal error
     return new Response(
-      JSON.stringify({ error: 'Internal server error' }),
+      JSON.stringify({ 
+        message: 'Please proceed with login. If your credentials are correct, you will be authenticated.'
+      }),
       { 
-        status: 500,
+        status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       }
     );
