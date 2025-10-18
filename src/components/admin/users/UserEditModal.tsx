@@ -15,7 +15,6 @@ interface UserData {
   id: string;
   email: string;
   full_name: string;
-  middle_name?: string;
   role: string;
   phone?: string;
   date_of_birth?: string;
@@ -45,7 +44,6 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     id: "",
     email: "",
     full_name: "",
-    middle_name: "",
     role: "user",
     phone: "",
     date_of_birth: "",
@@ -89,7 +87,6 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
         id: user.id,
         email: user.email,
         full_name: user.full_name,
-        middle_name: user.middle_name || "",
         role: user.role,
         phone: user.phone || "",
         date_of_birth: user.date_of_birth || "",
@@ -270,7 +267,6 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
         .update({
           email: formData.email,
           full_name: formData.full_name,
-          middle_name: formData.middle_name || null,
           phone: formData.phone || null,
           date_of_birth: formData.date_of_birth || null,
           address: formData.address || null,
