@@ -141,7 +141,13 @@ const Auth = () => {
       );
       
       if (statusData?.exists && statusData?.requires_security_code) {
-        console.log('Security code required after authentication');
+        console.log('Security code required - signing out to prompt for code');
+        
+        // CRITICAL FIX: Sign out immediately to prevent auto-redirect
+        // The user is authenticated but we need the security code first
+        await supabase.auth.signOut();
+        
+        // Store validated credentials for re-authentication after security code
         setValidatedCredentials({
           email: formData.email,
           password: formData.password
@@ -152,7 +158,7 @@ const Auth = () => {
       }
 
       console.log('Sign in successful, authentication complete');
-      // Step 5: User is signed in, will redirect via useEffect
+      // User is signed in, will redirect via useEffect
     } catch (error) {
       console.error('Auth error:', error);
       setErrors(["An unexpected error occurred. Please try again."]);
