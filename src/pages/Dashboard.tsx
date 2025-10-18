@@ -125,9 +125,17 @@ const Dashboard = () => {
             recipient_name: remittance.recipient_name
           }));
           
-          // Combine and sort by date, then take top 5
+          // Combine and sort by date, then by transaction type (credit before debit for same timestamp)
           const allTransactions = [...transactions, ...remittances]
-            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+            .sort((a, b) => {
+              const timeDiff = new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+              // If timestamps are the same, show credit (deposit) before debit (withdrawal)
+              if (timeDiff === 0) {
+                if (a.transaction_type === 'deposit' && b.transaction_type === 'withdrawal') return -1;
+                if (a.transaction_type === 'withdrawal' && b.transaction_type === 'deposit') return 1;
+              }
+              return timeDiff;
+            })
             .slice(0, 5);
             
           return { data: allTransactions, error: null };
