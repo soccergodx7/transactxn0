@@ -1393,6 +1393,10 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_clear_security_lock: {
+        Args: { p_user_id: string }
+        Returns: Json
+      }
       admin_create_transaction: {
         Args: {
           p_account_id: string

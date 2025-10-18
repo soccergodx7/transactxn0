@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { User, Contact, Users, Save, X, DollarSign, AlertCircle, Shield } from "lucide-react";
+import { User, Contact, Users, Save, X, DollarSign, AlertCircle, Shield, Clock, AlertTriangle } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 
 interface UserData {
@@ -74,6 +74,15 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     code3Value: "",
   });
 
+  // Security settings state
+  const [securitySettings, setSecuritySettings] = useState<{
+    security_code_enabled: boolean;
+    account_locked_until: string | null;
+    failed_verification_attempts: number;
+    last_failed_attempt: string | null;
+  } | null>(null);
+  const [loadingSecuritySettings, setLoadingSecuritySettings] = useState(false);
+
   useEffect(() => {
     if (user && open) {
       setFormData({
@@ -93,6 +102,9 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
       
       // Fetch next of kin data
       fetchNextOfKin(user.id);
+      
+      // Fetch security settings
+      fetchSecuritySettings(user.id);
     }
   }, [user, open]);
 
@@ -170,6 +182,32 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     }
   };
 
+  const fetchSecuritySettings = async (userId: string) => {
+    setLoadingSecuritySettings(true);
+    try {
+      const { data, error } = await supabase
+        .from('user_security')
+        .select('security_code_enabled, account_locked_until, failed_verification_attempts, last_failed_attempt')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (error && error.code !== 'PGRST116') {
+        throw error;
+      }
+
+      if (data) {
+        setSecuritySettings(data);
+      } else {
+        setSecuritySettings(null);
+      }
+    } catch (error) {
+      console.error('Error fetching security settings:', error);
+      setSecuritySettings(null);
+    } finally {
+      setLoadingSecuritySettings(false);
+    }
+  };
+
   const handlePersonalInfoUpdate = (field: keyof UserData, value: string | boolean) => {
     setFormData(prev => ({
       ...prev,
@@ -189,6 +227,36 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
       ...prev,
       [field]: value
     }));
+  };
+
+  const handleClearSecurityLock = async () => {
+    if (!user) return;
+
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('admin_clear_security_lock', {
+        p_user_id: user.id
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Security Lock Cleared",
+        description: "The temporary security lock has been removed for this user.",
+      });
+
+      // Refresh security settings
+      await fetchSecuritySettings(user.id);
+    } catch (error) {
+      console.error('Error clearing security lock:', error);
+      toast({
+        title: "Error",
+        description: "Failed to clear security lock. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSave = async () => {
@@ -293,12 +361,13 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
 
         <div className="flex-1 min-h-0">
           <Tabs defaultValue="personal" className="h-full flex flex-col">
-            <TabsList className="grid w-full grid-cols-5 flex-shrink-0">
+            <TabsList className="grid w-full grid-cols-6 flex-shrink-0">
               <TabsTrigger value="personal">Personal Information</TabsTrigger>
               <TabsTrigger value="contact">Contact Information</TabsTrigger>
               <TabsTrigger value="nextofkin">Next of Kin</TabsTrigger>
               <TabsTrigger value="loansettings">Loan Settings</TabsTrigger>
               <TabsTrigger value="transfercodes">Transfer Codes</TabsTrigger>
+              <TabsTrigger value="security">Security</TabsTrigger>
             </TabsList>
 
             <div className="flex-1 overflow-y-auto space-y-4 mt-4 pr-2">
@@ -675,6 +744,143 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                         </div>
                       )}
                     </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="security" className="space-y-4 mt-0">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Shield className="h-4 w-4" />
+                      Security Code Settings
+                    </CardTitle>
+                    <CardDescription>
+                      View and manage security code lock status
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {loadingSecuritySettings ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        Loading security settings...
+                      </div>
+                    ) : !securitySettings ? (
+                      <Card className="bg-muted/50 border-muted">
+                        <CardContent className="p-4">
+                          <div className="flex items-start gap-3">
+                            <AlertCircle className="h-5 w-5 text-muted-foreground mt-0.5" />
+                            <div className="space-y-1">
+                              <p className="text-sm font-medium">Security code not configured</p>
+                              <p className="text-sm text-muted-foreground">
+                                This user has not set up a security code yet.
+                              </p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <Label className="text-muted-foreground">Security Code Status</Label>
+                            <div className="flex items-center gap-2 mt-1">
+                              {securitySettings.security_code_enabled ? (
+                                <>
+                                  <Shield className="h-4 w-4 text-green-600" />
+                                  <span className="text-sm font-medium">Enabled</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Shield className="h-4 w-4 text-muted-foreground" />
+                                  <span className="text-sm font-medium text-muted-foreground">Disabled</span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                          
+                          <div>
+                            <Label className="text-muted-foreground">Account Lock Status</Label>
+                            <div className="flex items-center gap-2 mt-1">
+                              {securitySettings.account_locked_until && new Date(securitySettings.account_locked_until) > new Date() ? (
+                                <>
+                                  <AlertTriangle className="h-4 w-4 text-destructive" />
+                                  <span className="text-sm font-medium text-destructive">Locked</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Shield className="h-4 w-4 text-green-600" />
+                                  <span className="text-sm font-medium">Unlocked</span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {securitySettings.account_locked_until && (
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <Label className="text-muted-foreground">Lock Expires</Label>
+                              <div className="flex items-center gap-2 mt-1">
+                                <Clock className="h-4 w-4 text-muted-foreground" />
+                                <span className="text-sm">
+                                  {new Date(securitySettings.account_locked_until) > new Date() 
+                                    ? new Date(securitySettings.account_locked_until).toLocaleString()
+                                    : 'Expired'}
+                                </span>
+                              </div>
+                            </div>
+                            
+                            <div>
+                              <Label className="text-muted-foreground">Failed Attempts</Label>
+                              <div className="flex items-center gap-2 mt-1">
+                                <AlertCircle className="h-4 w-4 text-muted-foreground" />
+                                <span className="text-sm">
+                                  {securitySettings.failed_verification_attempts || 0}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {securitySettings.last_failed_attempt && (
+                          <div>
+                            <Label className="text-muted-foreground">Last Failed Attempt</Label>
+                            <p className="text-sm mt-1">
+                              {new Date(securitySettings.last_failed_attempt).toLocaleString()}
+                            </p>
+                          </div>
+                        )}
+
+                        {securitySettings.account_locked_until && (
+                          <Card className="bg-destructive/5 border-destructive/20">
+                            <CardContent className="p-4">
+                              <div className="space-y-3">
+                                <div className="flex items-start gap-3">
+                                  <AlertTriangle className="h-5 w-5 text-destructive mt-0.5" />
+                                  <div className="space-y-1">
+                                    <p className="text-sm font-medium">Temporary Security Lock Active</p>
+                                    <p className="text-sm text-muted-foreground">
+                                      This user has been temporarily locked due to multiple failed security code attempts. 
+                                      You can clear this lock to allow immediate access.
+                                    </p>
+                                  </div>
+                                </div>
+                                <Button 
+                                  onClick={handleClearSecurityLock} 
+                                  disabled={loading}
+                                  variant="destructive"
+                                  size="sm"
+                                  className="w-full"
+                                >
+                                  <Shield className="h-4 w-4 mr-2" />
+                                  {loading ? "Clearing..." : "Clear Security Lock"}
+                                </Button>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        )}
+                      </>
+                    )}
                   </CardContent>
                 </Card>
               </TabsContent>
