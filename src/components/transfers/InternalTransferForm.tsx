@@ -221,7 +221,7 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                   <SelectContent>
                     {accounts.filter(acc => acc.id !== formData.fromAccount).map((account) => (
                       <SelectItem key={account.id} value={account.id}>
-                        {account.account_type} - {account.account_number}
+                        {account.account_type} - {account.account_number} (${formatAmount(account.balance)})
                       </SelectItem>
                     ))}
                   </SelectContent>
