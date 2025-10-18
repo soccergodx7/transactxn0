@@ -77,7 +77,7 @@ serve(async (req) => {
     // Check if security code is required
     const { data: securitySettings } = await supabase
       .from('user_security')
-      .select('security_code_enabled, account_locked_until')
+      .select('*')
       .eq('user_id', profile.id)
       .maybeSingle();
 
