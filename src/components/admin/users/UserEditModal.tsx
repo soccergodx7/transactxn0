@@ -271,7 +271,6 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
           email: formData.email,
           full_name: formData.full_name,
           middle_name: formData.middle_name || null,
-          role: formData.role,
           phone: formData.phone || null,
           date_of_birth: formData.date_of_birth || null,
           address: formData.address || null,
@@ -290,6 +289,14 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
         .eq('id', user.id);
 
       if (profileError) throw profileError;
+
+      // Update user role in user_roles table
+      const { error: roleError } = await supabase
+        .from('user_roles')
+        .update({ role: formData.role as 'admin' | 'user' })
+        .eq('user_id', user.id);
+
+      if (roleError) throw roleError;
 
       // Handle next of kin update/insert
       if (nextOfKinData.full_name.trim()) {
