@@ -1488,6 +1488,15 @@ export type Database = {
         }
         Returns: Json
       }
+      process_internal_transfer: {
+        Args: {
+          p_amount: number
+          p_description?: string
+          p_from_account_id: string
+          p_to_account_id: string
+        }
+        Returns: Json
+      }
       process_international_transfer: {
         Args: {
           p_account_id: string
