@@ -117,7 +117,7 @@ const Dashboard = () => {
             id: remittance.id,
             account_id: remittance.from_account_id,
             transaction_type: 'withdrawal',
-            amount: remittance.amount,
+            amount: -remittance.amount,
             description: `International Transfer to ${remittance.recipient_name}`,
             reference_number: remittance.reference_number,
             status: remittance.status,
@@ -358,32 +358,32 @@ const Dashboard = () => {
                       transactions.map((transaction) => (
                         <div key={transaction.id} className="flex items-center justify-between">
                           <div className="flex-1">
-                            <div className="flex items-center gap-2">
-                              <p className="font-medium">{transaction.description || 'Transaction'}</p>
-                              <Badge 
-                                variant={
-                                  transaction.status === 'completed' ? 'default' : 
-                                  transaction.status === 'pending' ? 'secondary' : 
-                                  'destructive'
-                                }
-                                className={
-                                  transaction.status === 'completed' ? 'bg-green-100 text-green-800 hover:bg-green-100' : 
-                                  transaction.status === 'pending' ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-100' : 
-                                  ''
-                                }
-                              >
-                                {transaction.status === 'pending' ? 'Pending' : 
-                                 transaction.status === 'completed' ? 'Completed' : 
-                                 'Failed'}
-                              </Badge>
-                            </div>
+                            <p className="font-medium">{transaction.description || 'Transaction'}</p>
                             <p className="text-sm text-muted-foreground">
                               {new Date(transaction.created_at).toLocaleDateString()}
                             </p>
                           </div>
-                          <span className={`font-semibold ${transaction.amount > 0 ? 'text-green-600' : 'text-red-600'}`}>
-                            {transaction.amount > 0 ? '+' : '-'}${Math.abs(transaction.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </span>
+                          <div className="text-right">
+                            <div className="font-semibold mb-1 ${transaction.amount > 0 ? 'text-green-600' : 'text-red-600'}">
+                              {transaction.amount > 0 ? '+' : '-'}${Math.abs(transaction.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </div>
+                            <Badge 
+                              variant={
+                                transaction.status === 'completed' ? 'default' : 
+                                transaction.status === 'pending' ? 'secondary' : 
+                                'destructive'
+                              }
+                              className={
+                                transaction.status === 'completed' ? 'bg-green-100 text-green-800 hover:bg-green-100' : 
+                                transaction.status === 'pending' ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-100' : 
+                                ''
+                              }
+                            >
+                              {transaction.status === 'pending' ? 'Pending' : 
+                               transaction.status === 'completed' ? 'Completed' : 
+                               'Failed'}
+                            </Badge>
+                          </div>
                         </div>
                       ))
                     )}

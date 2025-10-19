@@ -127,7 +127,7 @@ export const Transactions = () => {
           id: remittance.id,
           account_id: (remittance as any).account_id,
           transaction_type: 'withdrawal' as const,
-          amount: remittance.amount,
+          amount: -remittance.amount,
           description: `International Transfer to ${remittance.recipient_name}`,
           reference_number: (remittance as any).reference_number || 'N/A',
           status: remittance.status,
