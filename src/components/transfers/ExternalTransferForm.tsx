@@ -120,11 +120,10 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
       const { data, error } = await (supabase as any)
         .rpc('process_external_transfer', {
           p_from_account_id: formData.fromAccount,
+          p_amount: amount,
           p_recipient_name: formData.recipientName,
           p_recipient_account: formData.recipientAccount,
-          p_bank_name: formData.bankName,
-          p_routing_code: formData.routingCode,
-          p_amount: amount,
+          p_recipient_bank: formData.bankName,
           p_description: formData.description || `External transfer to ${formData.recipientName}`
         });
 
