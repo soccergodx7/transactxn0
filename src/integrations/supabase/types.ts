@@ -1098,6 +1098,8 @@ export type Database = {
           recipient_account: string | null
           recipient_name: string | null
           reference_number: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
           status: Database["public"]["Enums"]["transaction_status"]
           transaction_type: Database["public"]["Enums"]["transaction_type"]
         }
@@ -1113,6 +1115,8 @@ export type Database = {
           recipient_account?: string | null
           recipient_name?: string | null
           reference_number?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           status?: Database["public"]["Enums"]["transaction_status"]
           transaction_type: Database["public"]["Enums"]["transaction_type"]
         }
@@ -1128,6 +1132,8 @@ export type Database = {
           recipient_account?: string | null
           recipient_name?: string | null
           reference_number?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           status?: Database["public"]["Enums"]["transaction_status"]
           transaction_type?: Database["public"]["Enums"]["transaction_type"]
         }
@@ -1433,6 +1439,14 @@ export type Database = {
       }
       approve_account_application: {
         Args: { p_admin_notes?: string; p_application_id: string }
+        Returns: Json
+      }
+      approve_external_transfer: {
+        Args: {
+          p_admin_notes?: string
+          p_approve: boolean
+          p_transaction_id: string
+        }
         Returns: Json
       }
       approve_foreign_remittance: {

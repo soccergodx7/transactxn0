@@ -14,22 +14,19 @@ import { formatAmount } from "@/lib/utils";
 interface ForeignRemittance {
   id: string;
   user_id: string;
-  from_account_id: string;
-  swift_code: string;
-  iban?: string;
-  correspondent_bank?: string;
-  bank_name: string;
-  bank_address: string;
+  account_id: string;
   recipient_name: string;
-  recipient_address: string;
+  recipient_account: string;
+  recipient_bank: string;
+  recipient_country: string;
   amount: number;
-  reference_number: string;
-  purpose_of_transfer: string;
-  priority: string;
+  currency: string;
+  purpose?: string;
   status: string;
   created_at: string;
-  approved_by?: string;
-  approved_at?: string;
+  reviewed_by?: string;
+  reviewed_at?: string;
+  completed_at?: string;
   admin_notes?: string;
   profiles?: {
     full_name: string;
@@ -139,26 +136,6 @@ export const AdminForeignRemittances = () => {
         return 'bg-gray-100 text-gray-800';
     }
   };
-  const getPriorityIcon = (priority: string) => {
-    switch (priority) {
-      case 'urgent':
-        return <AlertTriangle className="w-4 h-4 text-red-600" />;
-      case 'express':
-        return <Clock className="w-4 h-4 text-yellow-600" />;
-      default:
-        return <Clock className="w-4 h-4 text-green-600" />;
-    }
-  };
-  const getPriorityText = (priority: string) => {
-    switch (priority) {
-      case 'urgent':
-        return 'Urgent';
-      case 'express':
-        return 'Express';
-      default:
-        return 'Normal';
-    }
-  };
   const filterRemittances = (status: string) => {
     if (status === 'all') return remittances;
     return remittances.filter(r => r.status === status);
@@ -176,14 +153,11 @@ export const AdminForeignRemittances = () => {
           <div className="flex-1">
             <div className="flex items-center gap-2 mb-2">
               <Globe className="w-4 h-4 text-primary" />
-              <span className="font-semibold">{remittance.reference_number}</span>
+              <span className="font-semibold">Transfer ID: {remittance.id.substring(0, 8)}</span>
               <Badge className={getStatusColor(remittance.status)}>
                 {remittance.status}
               </Badge>
-              <div className="flex items-center gap-1">
-                {getPriorityIcon(remittance.priority)}
-                <span className="text-sm">{getPriorityText(remittance.priority)}</span>
-              </div>
+              <span className="text-sm text-muted-foreground">{remittance.currency}</span>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -196,7 +170,8 @@ export const AdminForeignRemittances = () => {
               <div>
                 <p className="text-sm text-muted-foreground">Recipient</p>
                 <p className="font-medium">{remittance.recipient_name}</p>
-                <p className="text-sm text-muted-foreground">{remittance.bank_name}</p>
+                <p className="text-sm text-muted-foreground">{remittance.recipient_bank}</p>
+                <p className="text-xs text-muted-foreground">{remittance.recipient_country}</p>
               </div>
               
               <div>
@@ -264,7 +239,7 @@ export const AdminForeignRemittances = () => {
             <DialogHeader>
               <DialogTitle>Foreign Remittance Details</DialogTitle>
               <DialogDescription>
-                Reference: {remittance.reference_number}
+                Transfer ID: {remittance.id}
               </DialogDescription>
             </DialogHeader>
             
@@ -278,9 +253,9 @@ export const AdminForeignRemittances = () => {
                 
                 <div>
                   <h4 className="font-semibold mb-2">Transfer Details</h4>
-                  <p><strong>Amount:</strong> ${formatAmount(remittance.amount)}</p>
-                  <p><strong>Priority:</strong> {getPriorityText(remittance.priority)}</p>
-                  <p><strong>Purpose:</strong> {remittance.purpose_of_transfer}</p>
+                  <p><strong>Amount:</strong> {remittance.currency} ${formatAmount(remittance.amount)}</p>
+                  <p><strong>Purpose:</strong> {remittance.purpose || 'Not specified'}</p>
+                  <p><strong>Country:</strong> {remittance.recipient_country}</p>
                 </div>
               </div>
               
@@ -288,16 +263,9 @@ export const AdminForeignRemittances = () => {
                 <div>
                   <h4 className="font-semibold mb-2">Recipient Information</h4>
                   <p><strong>Name:</strong> {remittance.recipient_name}</p>
-                  <p><strong>Address:</strong> {remittance.recipient_address}</p>
-                </div>
-                
-                <div>
-                  <h4 className="font-semibold mb-2">Banking Details</h4>
-                  <p><strong>Recipient Bank Name:</strong> {remittance.bank_name}</p>
-                  <p><strong>Recipient Bank Address:</strong> {remittance.bank_address}</p>
-                  <p><strong>SWIFT:</strong> {remittance.swift_code}</p>
-                  {remittance.iban && <p><strong>IBAN:</strong> {remittance.iban}</p>}
-                  {remittance.correspondent_bank && <p><strong>Correspondent Bank:</strong> {remittance.correspondent_bank}</p>}
+                  <p><strong>Account:</strong> {remittance.recipient_account}</p>
+                  <p><strong>Bank:</strong> {remittance.recipient_bank}</p>
+                  <p><strong>Country:</strong> {remittance.recipient_country}</p>
                 </div>
               </div>
             </div>

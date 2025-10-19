@@ -139,17 +139,18 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
         return;
       }
 
-      // Store transfer result for confirmation page
+      // Store transfer result for confirmation page (pending admin approval)
       const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
       
       setTransferResult({
-        referenceNumber: `EXT-${Date.now()}`,
+        referenceNumber: data.reference_number || `EXT-${Date.now()}`,
         amount: amount,
         fromAccount: `${fromAccount?.account_type} - ${fromAccount?.account_number}`,
         recipientName: formData.recipientName,
         bankName: formData.bankName,
         timestamp: new Date().toLocaleString(),
-        status: 'processing'
+        status: 'pending',
+        message: data.message || 'Transfer submitted for admin approval'
       });
 
     } catch (error) {
@@ -335,12 +336,12 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
             />
           </div>
 
-          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
             <div className="flex items-start gap-2">
-              <AlertCircle className="h-5 w-5 text-yellow-600 mt-0.5" />
-              <div className="text-sm text-yellow-800">
-                <p className="font-medium">External Transfer Notice</p>
-                <p>External transfers may take 1-3 business days to process. Transfer fees may apply.</p>
+              <AlertCircle className="h-5 w-5 text-blue-600 mt-0.5" />
+              <div className="text-sm text-blue-800">
+                <p className="font-medium">Admin Approval Required</p>
+                <p>External transfers require admin approval before processing. You will be notified once your transfer is reviewed.</p>
               </div>
             </div>
           </div>
