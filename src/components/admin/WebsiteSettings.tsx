@@ -98,12 +98,12 @@ export const WebsiteSettings = () => {
 
       // Upload new logo if selected
       if (logoFile) {
-        logoUrl = await uploadFile(logoFile, 'avatars');
+        logoUrl = await uploadFile(logoFile, 'website-assets');
       }
 
       // Upload new favicon if selected
       if (faviconFile) {
-        faviconUrl = await uploadFile(faviconFile, 'avatars');
+        faviconUrl = await uploadFile(faviconFile, 'website-assets');
       }
 
       await updateSettings({
