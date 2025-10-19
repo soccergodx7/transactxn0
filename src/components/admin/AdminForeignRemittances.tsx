@@ -45,6 +45,7 @@ export const AdminForeignRemittances = () => {
   const [loading, setLoading] = useState(false);
   const [selectedRemittance, setSelectedRemittance] = useState<ForeignRemittance | null>(null);
   const [adminNotes, setAdminNotes] = useState("");
+  const [detailsDialogRemittance, setDetailsDialogRemittance] = useState<ForeignRemittance | null>(null);
   useEffect(() => {
     fetchRemittances();
   }, []);
@@ -95,7 +96,7 @@ export const AdminForeignRemittances = () => {
       });
     }
   };
-  const handleApproval = async (remittanceId: string, action: 'approved' | 'rejected', closeDialog = false, dialogSetter?: (open: boolean) => void) => {
+  const handleApproval = async (remittanceId: string, action: 'approved' | 'rejected', closeDialog = false) => {
     if (!adminNotes.trim() && action === 'rejected') {
       toast({
         title: "Error",
@@ -125,9 +126,9 @@ export const AdminForeignRemittances = () => {
         setAdminNotes("");
         setSelectedRemittance(null);
         
-        // Only close dialog if requested (from dialog buttons, not quick action buttons)
-        if (closeDialog && dialogSetter) {
-          dialogSetter(false);
+        // Close dialog if requested (from dialog buttons, not quick action buttons)
+        if (closeDialog) {
+          setDetailsDialogRemittance(null);
         }
         
         fetchRemittances();
@@ -168,8 +169,6 @@ export const AdminForeignRemittances = () => {
   }: {
     remittance: ForeignRemittance;
   }) => {
-    const [detailsOpen, setDetailsOpen] = useState(false);
-    
     return (
       <div className="border rounded-lg p-4 space-y-4">
         <div className="flex items-start justify-between">
@@ -220,7 +219,10 @@ export const AdminForeignRemittances = () => {
             <Button 
               variant="outline" 
               size="sm" 
-              onClick={() => setDetailsOpen(true)}
+              onClick={() => {
+                setDetailsDialogRemittance(remittance);
+                setAdminNotes(remittance.admin_notes || "");
+              }}
             >
               <Eye className="w-4 h-4 mr-1" />
               View Details
@@ -255,83 +257,6 @@ export const AdminForeignRemittances = () => {
             )}
           </div>
         </div>
-
-        {/* Details Dialog */}
-        <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
-          <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Foreign Remittance Details</DialogTitle>
-              <DialogDescription>
-                Transfer ID: {remittance.id}
-              </DialogDescription>
-            </DialogHeader>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-4">
-                <div>
-                  <h4 className="font-semibold mb-2">Customer Information</h4>
-                  <p><strong>Name:</strong> {remittance.profiles?.full_name}</p>
-                  <p><strong>Email:</strong> {remittance.profiles?.email}</p>
-                </div>
-                
-                <div>
-                  <h4 className="font-semibold mb-2">Transfer Details</h4>
-                  <p><strong>Amount:</strong> {remittance.currency} ${formatAmount(remittance.amount)}</p>
-                  <p><strong>Purpose:</strong> {remittance.purpose || 'Not specified'}</p>
-                  <p><strong>Country:</strong> {remittance.recipient_country}</p>
-                </div>
-              </div>
-              
-              <div className="space-y-4">
-                <div>
-                  <h4 className="font-semibold mb-2">Recipient Information</h4>
-                  <p><strong>Name:</strong> {remittance.recipient_name}</p>
-                  <p><strong>Account:</strong> {remittance.recipient_account}</p>
-                  <p><strong>Bank:</strong> {remittance.bank_name}</p>
-                  <p><strong>Country:</strong> {remittance.recipient_country}</p>
-                </div>
-              </div>
-            </div>
-
-            {remittance.status === 'pending' && (
-              <div className="mt-6 space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="dialogAdminNotes">Admin Notes</Label>
-                  <Textarea 
-                    id="dialogAdminNotes" 
-                    placeholder="Add notes for approval/rejection..." 
-                    value={adminNotes} 
-                    onChange={(e) => setAdminNotes(e.target.value)} 
-                  />
-                </div>
-                
-                <div className="flex gap-2">
-                  <Button 
-                    onClick={() => {
-                      handleApproval(remittance.id, 'approved', true, setDetailsOpen);
-                    }} 
-                    disabled={loading} 
-                    className="flex-1"
-                  >
-                    <Check className="w-4 h-4 mr-1" />
-                    Approve Transfer
-                  </Button>
-                  <Button 
-                    variant="destructive" 
-                    onClick={() => {
-                      handleApproval(remittance.id, 'rejected', true, setDetailsOpen);
-                    }} 
-                    disabled={loading} 
-                    className="flex-1"
-                  >
-                    <X className="w-4 h-4 mr-1" />
-                    Reject Transfer
-                  </Button>
-                </div>
-              </div>
-            )}
-          </DialogContent>
-        </Dialog>
       </div>
     );
   };
@@ -400,5 +325,94 @@ export const AdminForeignRemittances = () => {
           <AdminPendingExternalTransfers />
         </TabsContent>
       </Tabs>
+
+      {/* Details Dialog - Managed at parent level */}
+      <Dialog 
+        open={!!detailsDialogRemittance} 
+        onOpenChange={(open) => {
+          if (!open) {
+            setDetailsDialogRemittance(null);
+            setAdminNotes("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          {detailsDialogRemittance && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Foreign Remittance Details</DialogTitle>
+                <DialogDescription>
+                  Transfer ID: {detailsDialogRemittance.id}
+                </DialogDescription>
+              </DialogHeader>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                  <div>
+                    <h4 className="font-semibold mb-2">Customer Information</h4>
+                    <p><strong>Name:</strong> {detailsDialogRemittance.profiles?.full_name}</p>
+                    <p><strong>Email:</strong> {detailsDialogRemittance.profiles?.email}</p>
+                  </div>
+                  
+                  <div>
+                    <h4 className="font-semibold mb-2">Transfer Details</h4>
+                    <p><strong>Amount:</strong> {detailsDialogRemittance.currency} ${formatAmount(detailsDialogRemittance.amount)}</p>
+                    <p><strong>Purpose:</strong> {detailsDialogRemittance.purpose || 'Not specified'}</p>
+                    <p><strong>Country:</strong> {detailsDialogRemittance.recipient_country}</p>
+                  </div>
+                </div>
+                
+                <div className="space-y-4">
+                  <div>
+                    <h4 className="font-semibold mb-2">Recipient Information</h4>
+                    <p><strong>Name:</strong> {detailsDialogRemittance.recipient_name}</p>
+                    <p><strong>Account:</strong> {detailsDialogRemittance.recipient_account}</p>
+                    <p><strong>Bank:</strong> {detailsDialogRemittance.bank_name}</p>
+                    <p><strong>Country:</strong> {detailsDialogRemittance.recipient_country}</p>
+                  </div>
+                </div>
+              </div>
+
+              {detailsDialogRemittance.status === 'pending' && (
+                <div className="mt-6 space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="dialogAdminNotes">Admin Notes</Label>
+                    <Textarea 
+                      id="dialogAdminNotes" 
+                      placeholder="Add notes for approval/rejection..." 
+                      value={adminNotes} 
+                      onChange={(e) => setAdminNotes(e.target.value)} 
+                    />
+                  </div>
+                  
+                  <div className="flex gap-2">
+                    <Button 
+                      onClick={() => {
+                        handleApproval(detailsDialogRemittance.id, 'approved', true);
+                      }} 
+                      disabled={loading} 
+                      className="flex-1"
+                    >
+                      <Check className="w-4 h-4 mr-1" />
+                      Approve Transfer
+                    </Button>
+                    <Button 
+                      variant="destructive" 
+                      onClick={() => {
+                        handleApproval(detailsDialogRemittance.id, 'rejected', true);
+                      }} 
+                      disabled={loading} 
+                      className="flex-1"
+                    >
+                      <X className="w-4 h-4 mr-1" />
+                      Reject Transfer
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>;
 };
