@@ -50,20 +50,42 @@ export const AdminForeignRemittances = () => {
   }, []);
   const fetchRemittances = async () => {
     try {
-      const {
-        data,
-        error
-      } = await supabase.from('foreign_remittances').select(`
-          *,
-          profiles (
-            full_name,
-            email
-          )
-        `).order('created_at', {
-        ascending: false
-      });
-      if (error) throw error;
-      setRemittances(data as any || []);
+      // First, get all remittances
+      const { data: remittancesData, error: remittancesError } = await supabase
+        .from('foreign_remittances')
+        .select('*')
+        .order('created_at', { ascending: false });
+      
+      if (remittancesError) throw remittancesError;
+      
+      if (!remittancesData || remittancesData.length === 0) {
+        setRemittances([]);
+        return;
+      }
+      
+      // Get unique user IDs
+      const userIds = [...new Set(remittancesData.map(r => r.user_id))];
+      
+      // Fetch profiles for these users
+      const { data: profilesData, error: profilesError } = await supabase
+        .from('profiles')
+        .select('id, full_name, email')
+        .in('id', userIds);
+      
+      if (profilesError) throw profilesError;
+      
+      // Create a map of profiles by user_id
+      const profilesMap = new Map(
+        (profilesData || []).map(p => [p.id, p])
+      );
+      
+      // Merge the data
+      const mergedData = remittancesData.map(remittance => ({
+        ...remittance,
+        profiles: profilesMap.get(remittance.user_id) || null
+      }));
+      
+      setRemittances(mergedData as any);
     } catch (error) {
       console.error('Error fetching foreign remittances:', error);
       toast({
