@@ -364,7 +364,7 @@ const Dashboard = () => {
                             </p>
                           </div>
                           <div className="text-right">
-                            <div className="font-semibold mb-1 ${transaction.amount > 0 ? 'text-green-600' : 'text-red-600'}">
+                            <div className={`font-semibold mb-1 ${transaction.amount > 0 ? 'text-green-600' : 'text-red-600'}`}>
                               {transaction.amount > 0 ? '+' : '-'}${Math.abs(transaction.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
                             <Badge 
