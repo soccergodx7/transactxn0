@@ -555,60 +555,88 @@ export type Database = {
           account_id: string
           admin_notes: string | null
           amount: number
+          bank_address: string | null
+          bank_name: string
           completed_at: string | null
+          correspondent_bank: string | null
           created_at: string
           currency: string
+          from_account_id: string | null
+          iban: string | null
           id: string
-          purpose: string | null
+          priority: string | null
+          purpose_of_transfer: string | null
           recipient_account: string
-          recipient_bank: string
+          recipient_address: string | null
           recipient_country: string
           recipient_name: string
           reference_number: string | null
           reviewed_at: string | null
           reviewed_by: string | null
           status: Database["public"]["Enums"]["remittance_status"]
+          swift_code: string | null
           user_id: string
         }
         Insert: {
           account_id: string
           admin_notes?: string | null
           amount: number
+          bank_address?: string | null
+          bank_name: string
           completed_at?: string | null
+          correspondent_bank?: string | null
           created_at?: string
           currency: string
+          from_account_id?: string | null
+          iban?: string | null
           id?: string
-          purpose?: string | null
+          priority?: string | null
+          purpose_of_transfer?: string | null
           recipient_account: string
-          recipient_bank: string
+          recipient_address?: string | null
           recipient_country: string
           recipient_name: string
           reference_number?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: Database["public"]["Enums"]["remittance_status"]
+          swift_code?: string | null
           user_id: string
         }
         Update: {
           account_id?: string
           admin_notes?: string | null
           amount?: number
+          bank_address?: string | null
+          bank_name?: string
           completed_at?: string | null
+          correspondent_bank?: string | null
           created_at?: string
           currency?: string
+          from_account_id?: string | null
+          iban?: string | null
           id?: string
-          purpose?: string | null
+          priority?: string | null
+          purpose_of_transfer?: string | null
           recipient_account?: string
-          recipient_bank?: string
+          recipient_address?: string | null
           recipient_country?: string
           recipient_name?: string
           reference_number?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: Database["public"]["Enums"]["remittance_status"]
+          swift_code?: string | null
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "fk_foreign_remittances_from_account"
+            columns: ["from_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "foreign_remittances_account_id_fkey"
             columns: ["account_id"]
@@ -1562,17 +1590,35 @@ export type Database = {
         Returns: Json
       }
       process_international_transfer: {
-        Args: {
-          p_account_id: string
-          p_amount: number
-          p_currency: string
-          p_purpose?: string
-          p_recipient_account: string
-          p_recipient_bank: string
-          p_recipient_country: string
-          p_recipient_name: string
-          p_user_id: string
-        }
+        Args:
+          | {
+              p_account_id: string
+              p_amount: number
+              p_bank_address?: string
+              p_bank_name: string
+              p_correspondent_bank?: string
+              p_currency: string
+              p_iban?: string
+              p_priority?: string
+              p_purpose?: string
+              p_recipient_account: string
+              p_recipient_address?: string
+              p_recipient_country: string
+              p_recipient_name: string
+              p_swift_code?: string
+              p_user_id: string
+            }
+          | {
+              p_account_id: string
+              p_amount: number
+              p_currency: string
+              p_purpose?: string
+              p_recipient_account: string
+              p_recipient_bank: string
+              p_recipient_country: string
+              p_recipient_name: string
+              p_user_id: string
+            }
         Returns: Json
       }
       reject_account_application: {

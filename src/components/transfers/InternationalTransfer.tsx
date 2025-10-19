@@ -212,10 +212,16 @@ export const InternationalTransfer = () => {
           p_amount: parseFloat(formData.amount),
           p_recipient_name: formData.recipientName,
           p_recipient_account: formData.recipientAccountNumber,
-          p_recipient_bank: formData.bankName,
+          p_bank_name: formData.bankName,
           p_recipient_country: 'International',
           p_currency: 'USD',
-          p_purpose: formData.purposeOfTransfer || null
+          p_purpose: formData.purposeOfTransfer || null,
+          p_swift_code: formData.swiftCode || null,
+          p_iban: formData.iban || null,
+          p_correspondent_bank: formData.correspondentBank || null,
+          p_bank_address: formData.bankAddress || null,
+          p_recipient_address: formData.recipientAddress || null,
+          p_priority: formData.priority || 'normal'
         });
 
       if (error) {
