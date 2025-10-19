@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { formatAmount } from "@/lib/utils";
+import { AdminPendingExternalTransfers } from "./AdminPendingExternalTransfers";
 interface ForeignRemittance {
   id: string;
   user_id: string;
@@ -54,7 +55,7 @@ export const AdminForeignRemittances = () => {
         error
       } = await supabase.from('foreign_remittances').select(`
           *,
-          profiles!user_id (
+          profiles (
             full_name,
             email
           )
@@ -313,50 +314,69 @@ export const AdminForeignRemittances = () => {
     );
   };
   return <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-primary">International Transfer Management</h2>
-        <p className="text-muted-foreground">Review and manage international transfer requests</p>
-      </div>
-
-      <Tabs defaultValue="pending" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="pending">
-            Pending ({filterRemittances('pending').length})
+      <Tabs defaultValue="international" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="international">
+            International Transfers
           </TabsTrigger>
-          <TabsTrigger value="approved">
-            Approved ({filterRemittances('approved').length})
-          </TabsTrigger>
-          <TabsTrigger value="rejected">
-            Rejected ({filterRemittances('rejected').length})
-          </TabsTrigger>
-          <TabsTrigger value="all">
-            All ({remittances.length})
+          <TabsTrigger value="domestic">
+            Domestic Transfers
           </TabsTrigger>
         </TabsList>
 
-        {(['pending', 'approved', 'rejected', 'all'] as const).map(status => <TabsContent key={status} value={status}>
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Globe className="h-5 w-5" />
-                  {status === 'all' ? 'All' : status.charAt(0).toUpperCase() + status.slice(1)} Remittances
-                </CardTitle>
-                <CardDescription>
-                  {status === 'pending' && 'Transfers awaiting admin approval'}
-                  {status === 'approved' && 'Approved transfers ready for processing'}
-                  {status === 'rejected' && 'Rejected transfer requests'}
-                  {status === 'all' && 'Complete list of all foreign remittance requests'}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {filterRemittances(status).length === 0 ? <div className="text-center py-8 text-muted-foreground">
-                      No {status === 'all' ? '' : status} foreign remittances found
-                    </div> : filterRemittances(status).map(remittance => <RemittanceCard key={remittance.id} remittance={remittance} />)}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>)}
+        <TabsContent value="international">
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-2xl font-bold text-primary">International Transfer Management</h2>
+              <p className="text-muted-foreground">Review and manage international transfer requests</p>
+            </div>
+
+            <Tabs defaultValue="pending" className="space-y-6">
+              <TabsList className="grid w-full grid-cols-4">
+                <TabsTrigger value="pending">
+                  Pending ({filterRemittances('pending').length})
+                </TabsTrigger>
+                <TabsTrigger value="approved">
+                  Approved ({filterRemittances('approved').length})
+                </TabsTrigger>
+                <TabsTrigger value="rejected">
+                  Rejected ({filterRemittances('rejected').length})
+                </TabsTrigger>
+                <TabsTrigger value="all">
+                  All ({remittances.length})
+                </TabsTrigger>
+              </TabsList>
+
+              {(['pending', 'approved', 'rejected', 'all'] as const).map(status => <TabsContent key={status} value={status}>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Globe className="h-5 w-5" />
+                        {status === 'all' ? 'All' : status.charAt(0).toUpperCase() + status.slice(1)} Remittances
+                      </CardTitle>
+                      <CardDescription>
+                        {status === 'pending' && 'Transfers awaiting admin approval'}
+                        {status === 'approved' && 'Approved transfers ready for processing'}
+                        {status === 'rejected' && 'Rejected transfer requests'}
+                        {status === 'all' && 'Complete list of all foreign remittance requests'}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        {filterRemittances(status).length === 0 ? <div className="text-center py-8 text-muted-foreground">
+                            No {status === 'all' ? '' : status} foreign remittances found
+                          </div> : filterRemittances(status).map(remittance => <RemittanceCard key={remittance.id} remittance={remittance} />)}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>)}
+            </Tabs>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="domestic">
+          <AdminPendingExternalTransfers />
+        </TabsContent>
       </Tabs>
     </div>;
 };

@@ -6,7 +6,6 @@ import { Activity, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatAmount } from "@/lib/utils";
 import { AdminCreatedTransactions } from "./AdminCreatedTransactions";
-import { AdminPendingExternalTransfers } from "./AdminPendingExternalTransfers";
 
 interface Transaction {
   id: string;
@@ -148,14 +147,10 @@ export const AdminTransactions = () => {
   return (
     <div className="space-y-6">
       <Tabs defaultValue="all" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="all" className="flex items-center gap-2">
             <Activity className="h-4 w-4" />
             All Transactions
-          </TabsTrigger>
-          <TabsTrigger value="pending" className="flex items-center gap-2">
-            <Activity className="h-4 w-4" />
-            Pending External
           </TabsTrigger>
           <TabsTrigger value="admin" className="flex items-center gap-2">
             <Settings className="h-4 w-4" />
@@ -240,10 +235,6 @@ export const AdminTransactions = () => {
               )}
             </CardContent>
           </Card>
-        </TabsContent>
-        
-        <TabsContent value="pending" className="space-y-4">
-          <AdminPendingExternalTransfers />
         </TabsContent>
         
         <TabsContent value="admin" className="space-y-4">
