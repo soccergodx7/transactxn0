@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { FileText, Download, Eye, CalendarIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { capitalizeAccountType } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -274,7 +275,7 @@ export const StatementViewer = () => {
             <SelectContent>
               {accounts.map((account) => (
                 <SelectItem key={account.id} value={account.id}>
-                  {account.account_type} - {account.account_number}
+                  {capitalizeAccountType(account.account_type)} - {account.account_number}
                 </SelectItem>
               ))}
             </SelectContent>

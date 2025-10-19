@@ -11,6 +11,7 @@ import { Globe, Send, History, AlertCircle, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { capitalizeAccountType } from "@/lib/utils";
 import { TransferReviewModal } from "./TransferReviewModal";
 import { TransferProgressModal } from "./TransferProgressModal";
 import { TransferConfirmation } from "./TransferConfirmation";
@@ -351,7 +352,7 @@ export const InternationalTransfer = () => {
                     <SelectContent>
                       {accounts.map((account) => (
                         <SelectItem key={account.id} value={account.id}>
-                          {account.account_type.toUpperCase()} - {account.account_number} 
+                          {capitalizeAccountType(account.account_type)} - {account.account_number} 
                           (Balance: ${account.balance.toFixed(2)})
                         </SelectItem>
                       ))}

@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { Upload, QrCode, FileText, DollarSign } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { formatAmount, capitalizeAccountType } from "@/lib/utils";
 
 // Component for displaying QR codes with signed URLs
 const QRCodeDisplay = ({ qrCodeUrl }: { qrCodeUrl: string | null }) => {
@@ -426,9 +427,9 @@ export const Deposits = () => {
                     </SelectTrigger>
                     <SelectContent>
                       {eligibleAccounts.map((account) => (
-                        <SelectItem key={account.id} value={account.id}>
-                          {account.account_type} - {account.account_number}
-                        </SelectItem>
+                    <SelectItem key={account.id} value={account.id}>
+                      {capitalizeAccountType(account.account_type)} - {account.account_number}
+                    </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -542,9 +543,9 @@ export const Deposits = () => {
                     </SelectTrigger>
                     <SelectContent>
                       {eligibleAccounts.map((account) => (
-                        <SelectItem key={account.id} value={account.id}>
-                          {account.account_type} - {account.account_number}
-                        </SelectItem>
+                    <SelectItem key={account.id} value={account.id}>
+                      {capitalizeAccountType(account.account_type)} - {account.account_number}
+                    </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>

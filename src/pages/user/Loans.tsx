@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DollarSign, Calendar, TrendingUp, FileText, Plus, CheckCircle, Clock, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { formatAmount } from "@/lib/utils";
+import { formatAmount, capitalizeAccountType } from "@/lib/utils";
 
 export const Loans = () => {
   const { user } = useAuth();
@@ -291,7 +291,7 @@ export const Loans = () => {
                   <SelectContent>
                     {accounts.map((account) => (
                       <SelectItem key={account.id} value={account.id}>
-                        {account.account_type.charAt(0).toUpperCase() + account.account_type.slice(1)} - {account.account_number} (${formatAmount(account.balance)})
+                        {capitalizeAccountType(account.account_type)} - {account.account_number} (${formatAmount(account.balance)})
                       </SelectItem>
                     ))}
                   </SelectContent>

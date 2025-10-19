@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ArrowRightLeft, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { parseDecimalAmount, formatAmount } from "@/lib/utils";
+import { parseDecimalAmount, formatAmount, capitalizeAccountType } from "@/lib/utils";
 import { TransferReviewModal } from "./TransferReviewModal";
 import { TransferProgressModal } from "./TransferProgressModal";
 import { TransferConfirmation } from "./TransferConfirmation";
@@ -200,7 +200,7 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                   <SelectContent>
                     {accounts.map((account) => (
                       <SelectItem key={account.id} value={account.id}>
-                        {account.account_type} - {account.account_number} (${formatAmount(account.balance)})
+                        {capitalizeAccountType(account.account_type)} - {account.account_number} (${formatAmount(account.balance)})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -221,7 +221,7 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                   <SelectContent>
                     {accounts.filter(acc => acc.id !== formData.fromAccount).map((account) => (
                       <SelectItem key={account.id} value={account.id}>
-                        {account.account_type} - {account.account_number}
+                        {capitalizeAccountType(account.account_type)} - {account.account_number}
                       </SelectItem>
                     ))}
                   </SelectContent>

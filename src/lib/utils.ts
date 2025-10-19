@@ -20,3 +20,8 @@ export function parseDecimalAmount(amount: string): number {
   // Convert to string with fixed decimals then back to number to maintain exact precision
   return parseFloat(parsed.toFixed(2));
 }
+
+export function capitalizeAccountType(accountType: string): string {
+  if (!accountType) return '';
+  return accountType.charAt(0).toUpperCase() + accountType.slice(1).toLowerCase();
+}

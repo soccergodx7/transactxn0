@@ -13,7 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, CreditCard, Trash2, Edit, DollarSign } from "lucide-react";
-import { parseDecimalAmount } from "@/lib/utils";
+import { parseDecimalAmount, capitalizeAccountType } from "@/lib/utils";
 
 interface Payee {
   id: string;
@@ -298,7 +298,7 @@ export const PayBills = () => {
                 <SelectContent>
                   {accounts.map((account) => (
                     <SelectItem key={account.id} value={account.id}>
-                      {account.account_type.toUpperCase()} - {account.account_number} (${account.balance.toFixed(2)})
+                      {capitalizeAccountType(account.account_type)} - {account.account_number} (${account.balance.toFixed(2)})
                     </SelectItem>
                   ))}
                 </SelectContent>
