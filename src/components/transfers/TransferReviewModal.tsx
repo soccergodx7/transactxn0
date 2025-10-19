@@ -210,11 +210,11 @@ export const TransferReviewModal = ({
               <Separator />
               <div className="space-y-4">
                 <h4 className="font-semibold">
-                  {reviewData.type === 'internal' ? 'Description' : 'Transfer Details'}
+                  Description
                 </h4>
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {reviewData.type === 'internal' && reviewData.description && (
+                  {(reviewData.type === 'internal' || reviewData.type === 'external') && reviewData.description && (
                     <div className="md:col-span-2">
                       <p className="font-medium">{reviewData.description}</p>
                     </div>
