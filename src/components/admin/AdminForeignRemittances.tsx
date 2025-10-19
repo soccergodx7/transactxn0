@@ -17,7 +17,7 @@ interface ForeignRemittance {
   account_id: string;
   recipient_name: string;
   recipient_account: string;
-  recipient_bank: string;
+  bank_name: string;
   recipient_country: string;
   amount: number;
   currency: string;
@@ -170,7 +170,7 @@ export const AdminForeignRemittances = () => {
               <div>
                 <p className="text-sm text-muted-foreground">Recipient</p>
                 <p className="font-medium">{remittance.recipient_name}</p>
-                <p className="text-sm text-muted-foreground">{remittance.recipient_bank}</p>
+                <p className="text-sm text-muted-foreground">{remittance.bank_name}</p>
                 <p className="text-xs text-muted-foreground">{remittance.recipient_country}</p>
               </div>
               
@@ -264,7 +264,7 @@ export const AdminForeignRemittances = () => {
                   <h4 className="font-semibold mb-2">Recipient Information</h4>
                   <p><strong>Name:</strong> {remittance.recipient_name}</p>
                   <p><strong>Account:</strong> {remittance.recipient_account}</p>
-                  <p><strong>Bank:</strong> {remittance.recipient_bank}</p>
+                  <p><strong>Bank:</strong> {remittance.bank_name}</p>
                   <p><strong>Country:</strong> {remittance.recipient_country}</p>
                 </div>
               </div>

@@ -357,8 +357,26 @@ const Dashboard = () => {
                     ) : (
                       transactions.map((transaction) => (
                         <div key={transaction.id} className="flex items-center justify-between">
-                          <div>
-                            <p className="font-medium">{transaction.description || 'Transaction'}</p>
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium">{transaction.description || 'Transaction'}</p>
+                              <Badge 
+                                variant={
+                                  transaction.status === 'completed' ? 'default' : 
+                                  transaction.status === 'pending' ? 'secondary' : 
+                                  'destructive'
+                                }
+                                className={
+                                  transaction.status === 'completed' ? 'bg-green-100 text-green-800 hover:bg-green-100' : 
+                                  transaction.status === 'pending' ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-100' : 
+                                  ''
+                                }
+                              >
+                                {transaction.status === 'pending' ? 'Pending' : 
+                                 transaction.status === 'completed' ? 'Completed' : 
+                                 'Failed'}
+                              </Badge>
+                            </div>
                             <p className="text-sm text-muted-foreground">
                               {new Date(transaction.created_at).toLocaleDateString()}
                             </p>
