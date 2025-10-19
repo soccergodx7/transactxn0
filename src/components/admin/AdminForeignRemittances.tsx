@@ -54,7 +54,7 @@ export const AdminForeignRemittances = () => {
         error
       } = await supabase.from('foreign_remittances').select(`
           *,
-          profiles!fk_foreign_remittances_user (
+          profiles!user_id (
             full_name,
             email
           )
