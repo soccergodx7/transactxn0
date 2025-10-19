@@ -21,13 +21,13 @@ const Footer = () => {
                 {!isLoading && settings && (
                   <>
                     <div className="flex items-center space-x-2 mb-3">
-                      {settings.logoUrl ? (
-                        <img 
-                          src={settings.logoUrl} 
-                          alt={`${settings.bankName} logo`}
-                          className="h-6 lg:h-8 w-auto object-contain max-w-[120px] lg:max-w-[150px]"
-                        />
-                      ) : (
+              {settings.footerLogoUrl ? (
+                <img 
+                  src={settings.footerLogoUrl} 
+                  alt={`${settings.bankName} logo`}
+                  className="h-6 lg:h-8 w-auto object-contain max-w-[120px] lg:max-w-[150px]"
+                />
+              ) : (
                         <>
                           <div className="w-6 h-6 bg-gold rounded-lg flex items-center justify-center">
                             <Vault className="h-4 w-4 text-primary" />
@@ -116,13 +116,13 @@ const Footer = () => {
               {!isLoading && settings && (
                 <>
                   <div className="flex items-center space-x-2 mb-4">
-                    {settings.logoUrl ? (
-                      <img 
-                        src={settings.logoUrl} 
-                        alt={`${settings.bankName} logo`}
-                        className="h-8 lg:h-12 w-auto object-contain max-w-[150px] lg:max-w-[200px]"
-                      />
-                    ) : (
+            {settings.footerLogoUrl ? (
+              <img 
+                src={settings.footerLogoUrl} 
+                alt={`${settings.bankName} logo`}
+                className="h-8 lg:h-12 w-auto object-contain max-w-[150px] lg:max-w-[200px]"
+              />
+            ) : (
                       <>
                         <div className="w-8 h-8 bg-gold rounded-lg flex items-center justify-center">
                           <Vault className="h-5 w-5 text-primary" />

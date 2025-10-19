@@ -8,6 +8,7 @@ interface WebsiteSettings {
   contactEmail: string;
   logoUrl: string | null;
   faviconUrl: string | null;
+  footerLogoUrl: string | null;
   emailAlertsEnabled: boolean;
 }
 
@@ -39,6 +40,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           contactEmail: settingsData.support_email || 'info@yourbank.com',
           logoUrl: settingsData.logo_url,
           faviconUrl: settingsData.favicon_url,
+          footerLogoUrl: settingsData.footer_logo_url,
           emailAlertsEnabled: true,
         });
       } else {
@@ -50,6 +52,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           contactEmail: 'info@yourbank.com',
           logoUrl: null,
           faviconUrl: null,
+          footerLogoUrl: null,
           emailAlertsEnabled: true,
         });
       }
@@ -63,6 +66,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
         contactEmail: 'info@yourbank.com',
         logoUrl: null,
         faviconUrl: null,
+        footerLogoUrl: null,
         emailAlertsEnabled: true,
       });
     } finally {
@@ -79,7 +83,8 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           bank_phone: newSettings.bankPhone,
           support_email: newSettings.contactEmail,
           logo_url: newSettings.logoUrl,
-          favicon_url: newSettings.faviconUrl
+          favicon_url: newSettings.faviconUrl,
+          footer_logo_url: newSettings.footerLogoUrl
         }
       });
 

@@ -23,11 +23,14 @@ export const WebsiteSettings = () => {
   });
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [faviconFile, setFaviconFile] = useState<File | null>(null);
+  const [footerLogoFile, setFooterLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [faviconPreview, setFaviconPreview] = useState<string | null>(null);
+  const [footerLogoPreview, setFooterLogoPreview] = useState<string | null>(null);
 
   const logoInputRef = useRef<HTMLInputElement>(null);
   const faviconInputRef = useRef<HTMLInputElement>(null);
+  const footerLogoInputRef = useRef<HTMLInputElement>(null);
 
   // Initialize form data when settings load
   useEffect(() => {
@@ -41,6 +44,7 @@ export const WebsiteSettings = () => {
       });
       setLogoPreview(settings.logoUrl);
       setFaviconPreview(settings.faviconUrl);
+      setFooterLogoPreview(settings.footerLogoUrl);
     }
   }, [settings]);
 
@@ -48,16 +52,21 @@ export const WebsiteSettings = () => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleFileSelect = (type: 'logo' | 'favicon', file: File) => {
+  const handleFileSelect = (type: 'logo' | 'favicon' | 'footerLogo', file: File) => {
     if (type === 'logo') {
       setLogoFile(file);
       const reader = new FileReader();
       reader.onload = (e) => setLogoPreview(e.target?.result as string);
       reader.readAsDataURL(file);
-    } else {
+    } else if (type === 'favicon') {
       setFaviconFile(file);
       const reader = new FileReader();
       reader.onload = (e) => setFaviconPreview(e.target?.result as string);
+      reader.readAsDataURL(file);
+    } else if (type === 'footerLogo') {
+      setFooterLogoFile(file);
+      const reader = new FileReader();
+      reader.onload = (e) => setFooterLogoPreview(e.target?.result as string);
       reader.readAsDataURL(file);
     }
   };
@@ -95,6 +104,7 @@ export const WebsiteSettings = () => {
     try {
       let logoUrl = settings?.logoUrl;
       let faviconUrl = settings?.faviconUrl;
+      let footerLogoUrl = settings?.footerLogoUrl;
 
       // Upload new logo if selected
       if (logoFile) {
@@ -106,6 +116,11 @@ export const WebsiteSettings = () => {
         faviconUrl = await uploadFile(faviconFile, 'website-assets');
       }
 
+      // Upload new footer logo if selected
+      if (footerLogoFile) {
+        footerLogoUrl = await uploadFile(footerLogoFile, 'website-assets');
+      }
+
       await updateSettings({
         bankName: formData.bankName,
         bankAddress: formData.bankAddress,
@@ -113,6 +128,7 @@ export const WebsiteSettings = () => {
         contactEmail: formData.contactEmail,
         logoUrl,
         faviconUrl,
+        footerLogoUrl,
         emailAlertsEnabled: formData.emailAlertsEnabled,
       });
 
@@ -127,8 +143,10 @@ export const WebsiteSettings = () => {
       // Clear file inputs
       setLogoFile(null);
       setFaviconFile(null);
+      setFooterLogoFile(null);
       if (logoInputRef.current) logoInputRef.current.value = '';
       if (faviconInputRef.current) faviconInputRef.current.value = '';
+      if (footerLogoInputRef.current) footerLogoInputRef.current.value = '';
 
     } catch (error) {
       console.error('Error saving settings:', error);
@@ -143,15 +161,19 @@ export const WebsiteSettings = () => {
     }
   };
 
-  const removeFile = (type: 'logo' | 'favicon') => {
+  const removeFile = (type: 'logo' | 'favicon' | 'footerLogo') => {
     if (type === 'logo') {
       setLogoFile(null);
       setLogoPreview(null);
       if (logoInputRef.current) logoInputRef.current.value = '';
-    } else {
+    } else if (type === 'favicon') {
       setFaviconFile(null);
       setFaviconPreview(null);
       if (faviconInputRef.current) faviconInputRef.current.value = '';
+    } else if (type === 'footerLogo') {
+      setFooterLogoFile(null);
+      setFooterLogoPreview(null);
+      if (footerLogoInputRef.current) footerLogoInputRef.current.value = '';
     }
   };
 
@@ -219,9 +241,12 @@ export const WebsiteSettings = () => {
             />
           </div>
 
-          {/* Logo Upload */}
+          {/* Logo Upload (Header) */}
           <div className="space-y-2">
-            <Label>Bank Logo</Label>
+            <Label>Bank Logo (Header)</Label>
+            <p className="text-sm text-muted-foreground">
+              This logo will be displayed in the header navigation bar.
+            </p>
             <div className="flex items-center space-x-4">
               <Input
                 ref={logoInputRef}
@@ -261,9 +286,54 @@ export const WebsiteSettings = () => {
             </div>
           </div>
 
-          {/* Favicon Upload */}
-          <div className="space-y-2">
-            <Label>Favicon</Label>
+            {/* Footer Logo Upload */}
+            <div className="space-y-2">
+              <Label>Footer Logo</Label>
+              <p className="text-sm text-muted-foreground">
+                This logo will be displayed in the footer section of the website (separate from the header logo).
+              </p>
+              <div className="flex items-center space-x-4">
+                <Input
+                  ref={footerLogoInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleFileSelect('footerLogo', file);
+                  }}
+                  className="hidden"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => footerLogoInputRef.current?.click()}
+                >
+                  <Upload className="h-4 w-4 mr-2" />
+                  Upload Footer Logo
+                </Button>
+                {footerLogoPreview && (
+                  <div className="flex items-center space-x-2">
+                    <img
+                      src={footerLogoPreview}
+                      alt="Footer logo preview"
+                      className="h-10 w-10 object-contain border rounded"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeFile('footerLogo')}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Favicon Upload */}
+            <div className="space-y-2">
+              <Label>Favicon</Label>
             <div className="flex items-center space-x-4">
               <Input
                 ref={faviconInputRef}
