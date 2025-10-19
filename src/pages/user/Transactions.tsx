@@ -324,7 +324,14 @@ export const Transactions = () => {
                       {getTypeIcon(transaction.transaction_type)}
                     </div>
                     <div>
-                      <p className="font-medium">{transaction.description || 'Transaction'}</p>
+                      <p className="font-medium">
+                        {transaction.transaction_type === 'transfer' && 
+                         transaction.recipient_name && 
+                         !transaction.description?.startsWith('International Transfer')
+                          ? `External Transfer - ${transaction.description || 'Transaction'}`
+                          : transaction.description || 'Transaction'
+                        }
+                      </p>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <span>{transaction.reference_number}</span>
                         <span>•</span>
