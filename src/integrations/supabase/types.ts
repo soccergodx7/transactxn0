@@ -564,6 +564,7 @@ export type Database = {
           recipient_bank: string
           recipient_country: string
           recipient_name: string
+          reference_number: string | null
           reviewed_at: string | null
           reviewed_by: string | null
           status: Database["public"]["Enums"]["remittance_status"]
@@ -582,6 +583,7 @@ export type Database = {
           recipient_bank: string
           recipient_country: string
           recipient_name: string
+          reference_number?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: Database["public"]["Enums"]["remittance_status"]
@@ -600,6 +602,7 @@ export type Database = {
           recipient_bank?: string
           recipient_country?: string
           recipient_name?: string
+          reference_number?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: Database["public"]["Enums"]["remittance_status"]
