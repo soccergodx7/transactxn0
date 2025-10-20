@@ -286,7 +286,19 @@ export const AdminUsersTab = () => {
   const validateCustomAccountNumber = (accountNumber: string): string | null => {
     if (!accountNumber) return "Account number is required";
     if (accountNumber.length !== 16) return "Account number must be exactly 16 characters";
-    if (!/^[A-Z0-9-]{16}$/.test(accountNumber)) return "Only uppercase letters, numbers, and hyphens allowed";
+    
+    // Validate format: XXX-000XXXXXXXXX
+    if (!/^[A-Z]{3}-\d{12}$/.test(accountNumber)) {
+      return "Format must be XXX-000XXXXXXXXX (3 letters, hyphen, 12 digits)";
+    }
+    
+    // Check if prefix is valid
+    const validPrefixes = ['CHK', 'SAV', 'PCK', 'PSV', 'HYS', 'TST', 'ESC', 'INV', 'BUS'];
+    const prefix = accountNumber.substring(0, 3);
+    if (!validPrefixes.includes(prefix)) {
+      return `Invalid prefix. Must be one of: ${validPrefixes.join(', ')}`;
+    }
+    
     return null;
   };
 
@@ -337,9 +349,9 @@ export const AdminUsersTab = () => {
       let accountNumber;
       
       if (newAccountForm.useAutoGenerate) {
-        // Generate account number using the database function (no parameters needed)
+        // Generate account number using the database function with account type
         const { data, error: numberError } = await supabase
-          .rpc('generate_account_number');
+          .rpc('generate_account_number', { account_type: newAccountForm.account_type });
 
         if (numberError) {
           console.error('Error generating account number:', numberError);
@@ -746,13 +758,13 @@ export const AdminUsersTab = () => {
                 <SelectContent>
                   <SelectItem value="checking">Checking</SelectItem>
                   <SelectItem value="savings">Savings</SelectItem>
-                  <SelectItem value="premium checking">Premium Checking</SelectItem>
-                  <SelectItem value="premium savings">Premium Savings</SelectItem>
-                  <SelectItem value="high yield savings">High Yield Savings</SelectItem>
-                  <SelectItem value="trust account">Trust Account</SelectItem>
-                  <SelectItem value="escrow account">Escrow Account</SelectItem>
-                  <SelectItem value="investment account">Investment Account</SelectItem>
-                  <SelectItem value="business account">Business Account</SelectItem>
+                  <SelectItem value="premium_checking">Premium Checking</SelectItem>
+                  <SelectItem value="premium_savings">Premium Savings</SelectItem>
+                  <SelectItem value="high_yield_savings">High Yield Savings</SelectItem>
+                  <SelectItem value="trust_account">Trust Account</SelectItem>
+                  <SelectItem value="escrow_account">Escrow Account</SelectItem>
+                  <SelectItem value="investment_account">Investment Account</SelectItem>
+                  <SelectItem value="business_account">Business Account</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -786,12 +798,12 @@ export const AdminUsersTab = () => {
                         setNewAccountForm(prev => ({ ...prev, customAccountNumber: value }));
                       }
                     }}
-                    placeholder="Enter 16 characters"
+                    placeholder="CHK-000123456789"
                     maxLength={16}
                     className="font-mono"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Only uppercase letters, numbers, and hyphens allowed. Must be exactly 16 characters.
+                    Format: XXX-000XXXXXXXXX (e.g., CHK-000123456789). Must be exactly 16 characters.
                   </p>
                   {newAccountForm.customAccountNumber && validateCustomAccountNumber(newAccountForm.customAccountNumber) && (
                     <p className="text-xs text-red-600">

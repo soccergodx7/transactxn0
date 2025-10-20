@@ -1704,7 +1704,17 @@ export type Database = {
         | "inactive"
         | "dormant"
         | "awaiting_deposit"
-      account_type: "checking" | "savings" | "business"
+      account_type:
+        | "checking"
+        | "savings"
+        | "business"
+        | "premium_checking"
+        | "premium_savings"
+        | "high_yield_savings"
+        | "trust_account"
+        | "escrow_account"
+        | "investment_account"
+        | "business_account"
       app_role: "user" | "admin"
       deposit_status: "pending" | "approved" | "rejected"
       kyc_status: "pending" | "approved" | "rejected"
@@ -1860,7 +1870,18 @@ export const Constants = {
         "dormant",
         "awaiting_deposit",
       ],
-      account_type: ["checking", "savings", "business"],
+      account_type: [
+        "checking",
+        "savings",
+        "business",
+        "premium_checking",
+        "premium_savings",
+        "high_yield_savings",
+        "trust_account",
+        "escrow_account",
+        "investment_account",
+        "business_account",
+      ],
       app_role: ["user", "admin"],
       deposit_status: ["pending", "approved", "rejected"],
       kyc_status: ["pending", "approved", "rejected"],
