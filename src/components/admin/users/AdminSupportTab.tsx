@@ -44,22 +44,33 @@ export const AdminSupportTab = () => {
     try {
       setSupportLoading(true);
       
-      // Provide fallback data while database schema is being set up
-      const fallbackTickets: SupportTicket[] = [
-        {
-          id: '1',
-          user_name: 'Demo User',
-          user_email: 'demo@example.com',
-          subject: 'Account access issue',
-          message: 'I cannot access my account. Please help.',
-          status: 'open',
-          priority: 'medium',
-          created_at: new Date().toISOString(),
-          admin_response: ''
-        }
-      ];
+      const { data, error } = await supabase
+        .from('support_tickets')
+        .select(`
+          *,
+          profiles!user_id (
+            full_name,
+            email
+          )
+        `)
+        .in('status', ['open', 'in_progress'])
+        .order('created_at', { ascending: false });
       
-      setSupportTickets(fallbackTickets);
+      if (error) throw error;
+      
+      const tickets = (data || []).map((ticket: any) => ({
+        id: ticket.id,
+        user_name: ticket.profiles?.full_name || 'Unknown User',
+        user_email: ticket.profiles?.email || 'No email',
+        subject: ticket.subject,
+        message: ticket.description,
+        status: ticket.status,
+        priority: ticket.priority,
+        created_at: ticket.created_at,
+        admin_response: ''
+      }));
+      
+      setSupportTickets(tickets);
     } catch (error) {
       console.error('Error fetching support tickets:', error);
       toast({
@@ -109,8 +120,7 @@ export const AdminSupportTab = () => {
       const { error: statusError } = await supabase
         .from('support_tickets')
         .update({
-          status: newStatus as 'open' | 'in_progress' | 'resolved' | 'closed',
-          updated_at: new Date().toISOString()
+          status: newStatus as 'open' | 'in_progress' | 'resolved' | 'closed'
         })
         .eq('id', ticketId);
 
@@ -127,14 +137,14 @@ export const AdminSupportTab = () => {
       }
       setSelectedTicket(null);
       setTicketResponse("");
-    } catch (error) {
-      console.error('Error updating support ticket:', error);
-      toast({
-        title: "Error",
-        description: "Failed to update support ticket",
-        variant: "destructive",
-      });
-    }
+  } catch (error) {
+    console.error('Error updating support ticket:', error);
+    toast({
+      title: "Error",
+      description: `Failed to update support ticket: ${error.message}`,
+      variant: "destructive",
+    });
+  }
   };
 
   const getStatusColor = (status: string) => {

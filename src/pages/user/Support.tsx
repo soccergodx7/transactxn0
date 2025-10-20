@@ -38,7 +38,7 @@ interface SupportTicket {
 interface TicketMessage {
   id: string;
   message: string;
-  is_admin_message: boolean;
+  is_admin: boolean;
   created_at: string;
   profiles?: { full_name: string };
 }
@@ -171,14 +171,14 @@ export const Support = () => {
     if (!selectedTicket || !newReply.trim()) return;
 
     try {
-      const { error } = await supabase
-        .from('support_ticket_messages')
-        .insert({
-          ticket_id: selectedTicket.id,
-          sender_id: user?.id,
-          message: newReply,
-          is_admin_message: false
-        });
+    const { error } = await supabase
+      .from('support_ticket_messages')
+      .insert({
+        ticket_id: selectedTicket.id,
+        sender_id: user?.id,
+        message: newReply,
+        is_admin: false
+      });
 
       if (error) throw error;
 
@@ -262,6 +262,18 @@ export const Support = () => {
         .single();
 
       if (error) throw error;
+
+      // Create initial message in support_ticket_messages
+      const { error: messageError } = await supabase
+        .from('support_ticket_messages')
+        .insert({
+          ticket_id: data.id,
+          sender_id: user?.id,
+          message: newTicket.message,
+          is_admin: false
+        });
+
+      if (messageError) throw messageError;
 
       setTickets(prev => [data as any, ...prev]);
       setNewTicket({ subject: "", message: "", priority: "medium" });
@@ -412,36 +424,36 @@ export const Support = () => {
                             </div>
                             
                             {/* Conversation messages */}
-                            {ticketMessages.map((message) => (
-                              <div key={message.id} className={`p-3 rounded-lg border ${
-                                message.is_admin_message 
-                                  ? 'bg-green-50 border-green-200 ml-4' 
-                                  : 'bg-blue-50 border-blue-200 mr-4'
-                              }`}>
-                                <div className="flex items-center gap-2 mb-2">
-                                  <div className={`w-6 h-6 rounded-full flex items-center justify-center ${
-                                    message.is_admin_message 
-                                      ? 'bg-green-100' 
-                                      : 'bg-blue-100'
-                                  }`}>
-                                    <span className={`text-xs font-medium ${
-                                      message.is_admin_message 
-                                        ? 'text-green-600' 
-                                        : 'text-blue-600'
-                                    }`}>
-                                      {message.is_admin_message ? 'S' : 'U'}
-                                    </span>
-                                  </div>
-                                  <span className="text-sm font-medium">
-                                    {message.is_admin_message ? 'Support Team' : 'You'}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {new Date(message.created_at).toLocaleString()}
-                                  </span>
-                                </div>
-                                <p className="text-sm">{message.message}</p>
-                              </div>
-                            ))}
+                {ticketMessages.map((message) => (
+                  <div key={message.id} className={`p-3 rounded-lg border ${
+                    message.is_admin 
+                      ? 'bg-green-50 border-green-200 ml-4' 
+                      : 'bg-blue-50 border-blue-200 mr-4'
+                  }`}>
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                        message.is_admin 
+                          ? 'bg-green-100' 
+                          : 'bg-blue-100'
+                      }`}>
+                        <span className={`text-xs font-medium ${
+                          message.is_admin 
+                            ? 'text-green-600' 
+                            : 'text-blue-600'
+                        }`}>
+                          {message.is_admin ? 'S' : 'U'}
+                        </span>
+                      </div>
+                      <span className="text-sm font-medium">
+                        {message.is_admin ? 'Support Team' : 'You'}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(message.created_at).toLocaleString()}
+                      </span>
+                    </div>
+                    <p className="text-sm">{message.message}</p>
+                  </div>
+                ))}
                           </div>
                           
                           {/* Reply form - only show if ticket is not closed or resolved */}
