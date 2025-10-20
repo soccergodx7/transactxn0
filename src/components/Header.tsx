@@ -33,7 +33,7 @@ const Header = () => {
                   <img 
                     src={settings.logoUrl} 
                     alt={`${settings.bankName} logo`}
-                    className="h-12 lg:h-18 w-auto object-contain max-w-[180px] lg:max-w-[300px]"
+                    className="h-14 lg:h-20 w-auto object-contain max-w-[200px] lg:max-w-[350px]"
                   />
                 ) : (
                   <>
