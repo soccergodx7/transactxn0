@@ -20,6 +20,7 @@ export const WebsiteSettings = () => {
     bankPhone: '',
     contactEmail: '',
     emailAlertsEnabled: true,
+    showNavigationMenu: true,
   });
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [faviconFile, setFaviconFile] = useState<File | null>(null);
@@ -41,6 +42,7 @@ export const WebsiteSettings = () => {
         bankPhone: settings.bankPhone,
         contactEmail: settings.contactEmail,
         emailAlertsEnabled: settings.emailAlertsEnabled,
+        showNavigationMenu: settings.showNavigationMenu,
       });
       setLogoPreview(settings.logoUrl);
       setFaviconPreview(settings.faviconUrl);
@@ -130,6 +132,7 @@ export const WebsiteSettings = () => {
         faviconUrl,
         footerLogoUrl,
         emailAlertsEnabled: formData.emailAlertsEnabled,
+        showNavigationMenu: formData.showNavigationMenu,
       });
 
       // Update document title
@@ -392,6 +395,27 @@ export const WebsiteSettings = () => {
                 <p className="text-xs text-muted-foreground">
                   When enabled, users will receive email notifications for account transactions 
                   including credits, debits, transfers, loan disbursements, and deposit approvals.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Navigation Menu Visibility Toggle */}
+          <div className="space-y-2">
+            <Label htmlFor="showNavigationMenu">Navigation Menu Visibility</Label>
+            <div className="flex items-center space-x-3">
+              <Switch
+                id="showNavigationMenu"
+                checked={formData.showNavigationMenu}
+                onCheckedChange={(checked) => handleInputChange('showNavigationMenu', checked)}
+              />
+              <div className="space-y-1">
+                <p className="text-sm font-medium">
+                  {formData.showNavigationMenu ? 'Visible' : 'Hidden'}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Control the visibility of main navigation menu items (Home, About, Services, Contact) 
+                  on all website pages. Login pages will always have navigation hidden.
                 </p>
               </div>
             </div>

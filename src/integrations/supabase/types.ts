@@ -1303,6 +1303,7 @@ export type Database = {
           logo_url: string | null
           primary_color: string | null
           secondary_color: string | null
+          show_navigation_menu: boolean | null
           support_email: string | null
           updated_at: string
         }
@@ -1319,6 +1320,7 @@ export type Database = {
           logo_url?: string | null
           primary_color?: string | null
           secondary_color?: string | null
+          show_navigation_menu?: boolean | null
           support_email?: string | null
           updated_at?: string
         }
@@ -1335,6 +1337,7 @@ export type Database = {
           logo_url?: string | null
           primary_color?: string | null
           secondary_color?: string | null
+          show_navigation_menu?: boolean | null
           support_email?: string | null
           updated_at?: string
         }
@@ -1557,6 +1560,7 @@ export type Database = {
           logo_url: string | null
           primary_color: string | null
           secondary_color: string | null
+          show_navigation_menu: boolean | null
           support_email: string | null
           updated_at: string
         }[]
@@ -1672,6 +1676,7 @@ export type Database = {
           logo_url: string | null
           primary_color: string | null
           secondary_color: string | null
+          show_navigation_menu: boolean | null
           support_email: string | null
           updated_at: string
         }[]
