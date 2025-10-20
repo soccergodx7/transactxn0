@@ -288,11 +288,6 @@ export const AdminSupportTab = () => {
                         </div>
                       </div>
                       
-                      <div className="p-4 bg-muted/50 rounded-lg">
-                        <p className="text-sm font-medium mb-2">Customer Message:</p>
-                        <p className="text-sm">{ticket.message}</p>
-                      </div>
-                      
                       {/* Ticket Messages Thread */}
                       {viewingTicket?.id === ticket.id && (
                         <div className="mt-4 border-t pt-4">

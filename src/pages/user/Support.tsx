@@ -107,7 +107,7 @@ export const Support = () => {
           }
           
           // Show notification for admin messages to current user's tickets only
-          if (payload.new.is_admin_message && payload.new.sender_id !== user.id) {
+          if (payload.new.is_admin && payload.new.sender_id !== user.id) {
             // Check if this message is for one of the current user's tickets
             const userTicket = tickets.find(ticket => ticket.id === payload.new.ticket_id);
             if (userTicket) {

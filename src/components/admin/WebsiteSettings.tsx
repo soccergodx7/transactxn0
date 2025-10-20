@@ -51,14 +51,19 @@ export const WebsiteSettings = () => {
         websiteVisibility: settings.websiteVisibility,
         showKycPage: settings.showKycPage,
       });
-      setLogoPreview(settings.logoUrl);
-      setFaviconPreview(settings.faviconUrl);
-      setFooterLogoPreview(settings.footerLogoUrl);
-      setLogoRemoved(false);
-      setFaviconRemoved(false);
-      setFooterLogoRemoved(false);
+      
+      // Only set preview URLs if not explicitly removed by user and no new file selected
+      if (settings.logoUrl && !logoRemoved && !logoFile) {
+        setLogoPreview(settings.logoUrl);
+      }
+      if (settings.faviconUrl && !faviconRemoved && !faviconFile) {
+        setFaviconPreview(settings.faviconUrl);
+      }
+      if (settings.footerLogoUrl && !footerLogoRemoved && !footerLogoFile) {
+        setFooterLogoPreview(settings.footerLogoUrl);
+      }
     }
-  }, [settings]);
+  }, [settings, logoRemoved, faviconRemoved, footerLogoRemoved, logoFile, faviconFile, footerLogoFile]);
 
   const handleInputChange = (field: string, value: string | boolean) => {
     setFormData(prev => ({ ...prev, [field]: value }));
