@@ -415,8 +415,8 @@ export const WebsiteSettings = () => {
                 </p>
               <p className="text-xs text-muted-foreground">
                 Control the visibility of main navigation menu items (Home, About, Services, Contact) 
-                in the header and Quick Links section in the footer on all website pages. 
-                Login pages will always have navigation and Quick Links hidden.
+                in the header and Quick Links section in the footer on all website pages, including 
+                login pages. The footer section itself will always remain visible on login pages.
               </p>
               </div>
             </div>

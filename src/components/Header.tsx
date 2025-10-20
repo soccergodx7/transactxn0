@@ -18,11 +18,9 @@ const Header = () => {
   const { settings, isLoading } = useWebsiteSettings();
   const [isOpen, setIsOpen] = useState(false);
   
-  // Hide navigation on auth pages OR if globally disabled in settings
-  const hideNavigation = 
-    location.pathname === '/auth' || 
-    location.pathname === '/admin-auth' ||
-    (!isLoading && settings?.showNavigationMenu === false);
+  // Hide navigation if globally disabled in settings
+  // Note: Login pages now respect the global setting too
+  const hideNavigation = !isLoading && settings?.showNavigationMenu === false;
   
   return (
     <header className="bg-white/95 backdrop-blur-md shadow-lg border-b border-white/20 sticky top-0 z-50 transition-all duration-300">
