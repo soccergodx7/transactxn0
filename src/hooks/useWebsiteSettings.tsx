@@ -41,7 +41,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           logoUrl: settingsData.logo_url,
           faviconUrl: settingsData.favicon_url,
           footerLogoUrl: settingsData.footer_logo_url,
-          emailAlertsEnabled: true,
+          emailAlertsEnabled: settingsData.email_alerts_enabled ?? true,
         });
       } else {
         // Default settings if no data found
@@ -84,7 +84,8 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           support_email: newSettings.contactEmail,
           logo_url: newSettings.logoUrl,
           favicon_url: newSettings.faviconUrl,
-          footer_logo_url: newSettings.footerLogoUrl
+          footer_logo_url: newSettings.footerLogoUrl,
+          email_alerts_enabled: newSettings.emailAlertsEnabled
         }
       });
 

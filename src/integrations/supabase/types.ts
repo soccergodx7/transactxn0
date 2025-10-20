@@ -1296,6 +1296,7 @@ export type Database = {
           bank_name: string | null
           bank_phone: string | null
           created_at: string
+          email_alerts_enabled: boolean | null
           favicon_url: string | null
           footer_logo_url: string | null
           id: string
@@ -1311,6 +1312,7 @@ export type Database = {
           bank_name?: string | null
           bank_phone?: string | null
           created_at?: string
+          email_alerts_enabled?: boolean | null
           favicon_url?: string | null
           footer_logo_url?: string | null
           id?: string
@@ -1326,6 +1328,7 @@ export type Database = {
           bank_name?: string | null
           bank_phone?: string | null
           created_at?: string
+          email_alerts_enabled?: boolean | null
           favicon_url?: string | null
           footer_logo_url?: string | null
           id?: string
@@ -1547,6 +1550,7 @@ export type Database = {
           bank_name: string | null
           bank_phone: string | null
           created_at: string
+          email_alerts_enabled: boolean | null
           favicon_url: string | null
           footer_logo_url: string | null
           id: string
@@ -1661,6 +1665,7 @@ export type Database = {
           bank_name: string | null
           bank_phone: string | null
           created_at: string
+          email_alerts_enabled: boolean | null
           favicon_url: string | null
           footer_logo_url: string | null
           id: string
