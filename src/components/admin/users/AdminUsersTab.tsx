@@ -32,6 +32,17 @@ interface User {
   country?: string;
 }
 
+type AccountType = 
+  | 'checking'
+  | 'savings'
+  | 'premium_checking'
+  | 'premium_savings'
+  | 'high_yield_savings'
+  | 'trust_account'
+  | 'escrow_account'
+  | 'investment_account'
+  | 'business_account';
+
 export const AdminUsersTab = () => {
   const { toast } = useToast();
   const [users, setUsers] = useState<User[]>([]);
@@ -59,7 +70,12 @@ export const AdminUsersTab = () => {
     nok_email: "",
   });
   const [showPassword, setShowPassword] = useState(false);
-  const [newAccountForm, setNewAccountForm] = useState({
+  const [newAccountForm, setNewAccountForm] = useState<{
+    account_type: AccountType;
+    balance: string;
+    useAutoGenerate: boolean;
+    customAccountNumber: string;
+  }>({
     account_type: "checking",
     balance: "0",
     useAutoGenerate: true,
@@ -365,11 +381,29 @@ export const AdminUsersTab = () => {
 
       console.log('Using account number:', accountNumber);
 
+      // Validate account type format (must use underscores, not spaces)
+      const validAccountTypes: AccountType[] = [
+        'checking', 'savings', 'premium_checking', 'premium_savings',
+        'high_yield_savings', 'trust_account', 'escrow_account',
+        'investment_account', 'business_account'
+      ];
+
+      if (!validAccountTypes.includes(newAccountForm.account_type as AccountType)) {
+        toast({
+          title: "Error",
+          description: `Invalid account type: ${newAccountForm.account_type}. Please refresh the page and try again.`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      console.log('Validated account type:', newAccountForm.account_type);
+
       const { data: accountData, error } = await (supabase as any)
         .from('accounts')
         .insert({
           user_id: selectedUserForAccount.id,
-          account_type: newAccountForm.account_type,
+          account_type: newAccountForm.account_type as AccountType,
           account_number: accountNumber,
           balance: parseFloat(newAccountForm.balance),
           status: 'active',
@@ -384,7 +418,7 @@ export const AdminUsersTab = () => {
 
       toast({
         title: "Success",
-        description: `${newAccountForm.account_type} account created successfully for ${selectedUserForAccount.full_name}`,
+        description: `${newAccountForm.account_type.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())} account created successfully for ${selectedUserForAccount.full_name}`,
       });
 
       setNewAccountForm({ 
@@ -751,7 +785,7 @@ export const AdminUsersTab = () => {
           <div className="space-y-4">
             <div>
               <Label htmlFor="account_type">Account Type</Label>
-              <Select value={newAccountForm.account_type} onValueChange={(value) => setNewAccountForm(prev => ({ ...prev, account_type: value }))}>
+              <Select value={newAccountForm.account_type} onValueChange={(value) => setNewAccountForm(prev => ({ ...prev, account_type: value as AccountType }))}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
