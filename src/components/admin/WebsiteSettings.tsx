@@ -413,10 +413,11 @@ export const WebsiteSettings = () => {
                 <p className="text-sm font-medium">
                   {formData.showNavigationMenu ? 'Visible' : 'Hidden'}
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  Control the visibility of main navigation menu items (Home, About, Services, Contact) 
-                  on all website pages. Login pages will always have navigation hidden.
-                </p>
+              <p className="text-xs text-muted-foreground">
+                Control the visibility of main navigation menu items (Home, About, Services, Contact) 
+                in the header and Quick Links section in the footer on all website pages. 
+                Login pages will always have navigation and Quick Links hidden.
+              </p>
               </div>
             </div>
           </div>

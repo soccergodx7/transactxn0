@@ -6,8 +6,11 @@ const Footer = () => {
   const { settings, isLoading } = useWebsiteSettings();
   const location = useLocation();
   
-  // Hide Quick Links on login pages
-  const hideQuickLinks = location.pathname === '/auth' || location.pathname === '/admin-auth';
+  // Hide Quick Links on login pages OR if globally disabled in settings
+  const hideQuickLinks = 
+    location.pathname === '/auth' || 
+    location.pathname === '/admin-auth' ||
+    (!isLoading && settings?.showNavigationMenu === false);
   
   return (
     <footer className="bg-primary text-primary-foreground">
