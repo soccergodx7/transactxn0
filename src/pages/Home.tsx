@@ -10,23 +10,20 @@ import heroImage from "@/assets/hero-banking.jpg";
 import creditCardImage from "@/assets/credit-card.jpg";
 import securityImage from "@/assets/security-lock.jpg";
 import bankBuildingImage from "@/assets/bank-building.jpg";
-
 const Home = () => {
-  const { settings, isLoading } = useWebsiteSettings();
-  
-  return (
-    <div className="min-h-screen bg-background">
+  const {
+    settings,
+    isLoading
+  } = useWebsiteSettings();
+  return <div className="min-h-screen bg-background">
       <Header />
       
       {/* Hero Section */}
-      <section 
-        className="relative min-h-[500px] lg:min-h-[600px] flex items-center justify-center text-white"
-        style={{
-          backgroundImage: `linear-gradient(rgba(0, 53, 102, 0.8), rgba(0, 53, 102, 0.8)), url(${heroImage})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center'
-        }}
-      >
+      <section className="relative min-h-[500px] lg:min-h-[600px] flex items-center justify-center text-white" style={{
+      backgroundImage: `linear-gradient(rgba(0, 53, 102, 0.8), rgba(0, 53, 102, 0.8)), url(${heroImage})`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center'
+    }}>
         <ScrollAnimation direction="fade">
           <div className="container mx-auto px-4 text-center">
             <h1 className="text-3xl sm:text-4xl lg:text-5xl xl:text-6xl font-bold mb-4 lg:mb-6">
@@ -45,10 +42,7 @@ const Home = () => {
                 </Link>
               </Button>
               <Button variant="outline" size="lg" asChild className="text-base lg:text-lg px-6 lg:px-8 py-3 lg:py-4 bg-white/10 border-white text-white hover:bg-white hover:text-primary">
-                <Link to="/admin-auth">
-                  <Vault className="h-4 w-4 lg:h-5 lg:w-5" />
-                  Admin Access
-                </Link>
+                
               </Button>
             </div>
           </div>
@@ -71,10 +65,9 @@ const Home = () => {
           <StaggerChildren className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
             <Card className="hover-lift">
               <CardHeader className="text-center">
-                <div 
-                  className="w-20 h-20 mx-auto mb-4 rounded-lg bg-cover bg-center"
-                  style={{ backgroundImage: `url(${securityImage})` }}
-                />
+                <div className="w-20 h-20 mx-auto mb-4 rounded-lg bg-cover bg-center" style={{
+                backgroundImage: `url(${securityImage})`
+              }} />
                 <CardTitle className="text-primary">Bank-Grade Security</CardTitle>
               </CardHeader>
               <CardContent>
@@ -87,10 +80,9 @@ const Home = () => {
 
             <Card className="hover-lift">
               <CardHeader className="text-center">
-                <div 
-                  className="w-20 h-20 mx-auto mb-4 rounded-lg bg-cover bg-center"
-                  style={{ backgroundImage: `url(${creditCardImage})` }}
-                />
+                <div className="w-20 h-20 mx-auto mb-4 rounded-lg bg-cover bg-center" style={{
+                backgroundImage: `url(${creditCardImage})`
+              }} />
                 <CardTitle className="text-primary">Premium Services</CardTitle>
               </CardHeader>
               <CardContent>
@@ -103,10 +95,9 @@ const Home = () => {
 
             <Card className="hover-lift">
               <CardHeader className="text-center">
-                <div 
-                  className="w-20 h-20 mx-auto mb-4 rounded-lg bg-cover bg-center"
-                  style={{ backgroundImage: `url(${bankBuildingImage})` }}
-                />
+                <div className="w-20 h-20 mx-auto mb-4 rounded-lg bg-cover bg-center" style={{
+                backgroundImage: `url(${bankBuildingImage})`
+              }} />
                 <CardTitle className="text-primary">Trusted Legacy</CardTitle>
               </CardHeader>
               <CardContent>
@@ -133,21 +124,26 @@ const Home = () => {
           </ScrollAnimation>
 
           <StaggerChildren className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              { title: "Checking Accounts", desc: "Everyday banking made simple" },
-              { title: "Savings Accounts", desc: "Grow your money with competitive rates" },
-              { title: "Investment Services", desc: "Build wealth for your future" },
-              { title: "Business Banking", desc: "Solutions for your enterprise" }
-            ].map((service, index) => (
-              <Card key={index} className="hover-lift">
+            {[{
+            title: "Checking Accounts",
+            desc: "Everyday banking made simple"
+          }, {
+            title: "Savings Accounts",
+            desc: "Grow your money with competitive rates"
+          }, {
+            title: "Investment Services",
+            desc: "Build wealth for your future"
+          }, {
+            title: "Business Banking",
+            desc: "Solutions for your enterprise"
+          }].map((service, index) => <Card key={index} className="hover-lift">
                 <CardHeader>
                   <CardTitle className="text-primary">{service.title}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <CardDescription>{service.desc}</CardDescription>
                 </CardContent>
-              </Card>
-            ))}
+              </Card>)}
           </StaggerChildren>
 
           <ScrollAnimation direction="up" delay={0.3}>
@@ -181,8 +177,6 @@ const Home = () => {
       </section>
 
       <Footer />
-    </div>
-  );
+    </div>;
 };
-
 export default Home;
