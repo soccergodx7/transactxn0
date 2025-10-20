@@ -293,20 +293,6 @@ export const AdminSupportTab = () => {
                         <div className="mt-4 border-t pt-4">
                           <h4 className="font-medium mb-3">Message Thread</h4>
                           <div className="space-y-3 max-h-96 overflow-y-auto">
-                            {/* Original ticket message */}
-                            <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                              <div className="flex items-center gap-2 mb-2">
-                                <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center">
-                                  <span className="text-xs font-medium text-blue-600">U</span>
-                                </div>
-                                <span className="text-sm font-medium">{ticket.user_name}</span>
-                                <span className="text-xs text-muted-foreground">
-                                  {new Date(ticket.created_at).toLocaleString()}
-                                </span>
-                              </div>
-                              <p className="text-sm">{ticket.message}</p>
-                            </div>
-                            
                             {/* Conversation messages */}
                             {ticketMessages.map((message) => (
                               <div key={message.id} className={`p-3 rounded-lg border ${
