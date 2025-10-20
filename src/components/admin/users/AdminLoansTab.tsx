@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -71,6 +72,14 @@ export const AdminLoansTab = () => {
   const [loansLoading, setLoansLoading] = useState(false);
   const [selectedLoanApplication, setSelectedLoanApplication] = useState<LoanApplication | null>(null);
   const [adminNotes, setAdminNotes] = useState('');
+  const [interestRates, setInterestRates] = useState<{
+    id: string;
+    loan_type: string;
+    interest_rate: number;
+    description: string;
+  }[]>([]);
+  const [editingRate, setEditingRate] = useState<string | null>(null);
+  const [rateFormData, setRateFormData] = useState<{ [key: string]: number }>({});
 
   const fetchLoans = async () => {
     try {
@@ -150,18 +159,99 @@ export const AdminLoansTab = () => {
     }
   };
 
+  const fetchInterestRates = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('loan_interest_rates')
+        .select('*')
+        .order('loan_type');
+      
+      if (error) throw error;
+      setInterestRates(data || []);
+      
+      const formData: { [key: string]: number } = {};
+      data?.forEach(rate => {
+        formData[rate.loan_type] = rate.interest_rate;
+      });
+      setRateFormData(formData);
+    } catch (error) {
+      console.error('Error fetching interest rates:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load interest rates",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleUpdateInterestRate = async (loanType: string) => {
+    try {
+      const { error } = await supabase
+        .from('loan_interest_rates')
+        .update({ 
+          interest_rate: rateFormData[loanType],
+          updated_at: new Date().toISOString()
+        })
+        .eq('loan_type', loanType);
+      
+      if (error) throw error;
+      
+      toast({
+        title: "Success",
+        description: `Interest rate for ${loanType} loans updated successfully`,
+      });
+      
+      setEditingRate(null);
+      fetchInterestRates();
+    } catch (error) {
+      console.error('Error updating interest rate:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update interest rate",
+        variant: "destructive",
+      });
+    }
+  };
+
   useEffect(() => {
     fetchLoans();
+    fetchInterestRates();
   }, []);
 
   const handleLoanApplicationDecision = async (applicationId: string, decision: 'approve' | 'deny', notes: string = '') => {
     try {
       if (decision === 'approve') {
-        // Use new approval function that handles disbursement
+        const application = loanApplications.find(app => app.id === applicationId);
+        if (!application) {
+          toast({
+            title: "Error",
+            description: "Loan application not found",
+            variant: "destructive",
+          });
+          return;
+        }
+        
+        const { data: rateData, error: rateError } = await supabase
+          .from('loan_interest_rates')
+          .select('interest_rate')
+          .eq('loan_type', application.loan_type)
+          .single();
+        
+        if (rateError) {
+          console.error('Error fetching interest rate:', rateError);
+          toast({
+            title: "Error",
+            description: "Failed to fetch interest rate for this loan type",
+            variant: "destructive",
+          });
+          return;
+        }
+
         const { data, error } = await supabase.rpc('admin_approve_loan_with_disbursement' as any, {
           p_application_id: applicationId,
           p_approve: true,
-          p_admin_notes: notes
+          p_admin_notes: notes,
+          p_interest_rate: rateData.interest_rate
         });
 
         if (error) {
@@ -189,7 +279,6 @@ export const AdminLoansTab = () => {
           description: "Loan approved and amount disbursed successfully",
         });
       } else {
-        // Handle denial
         const { error } = await supabase
           .from('loan_applications')
           .update({
@@ -310,6 +399,9 @@ export const AdminLoansTab = () => {
                   </TabsTrigger>
                   <TabsTrigger value="active">
                     Active Loans ({loans.length})
+                  </TabsTrigger>
+                  <TabsTrigger value="rates">
+                    Interest Rates
                   </TabsTrigger>
                 </TabsList>
                 
@@ -523,6 +615,95 @@ export const AdminLoansTab = () => {
                       ))
                     )}
                   </div>
+                </TabsContent>
+                
+                <TabsContent value="rates">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Loan Interest Rates Configuration</CardTitle>
+                      <CardDescription>
+                        Set interest rates for different loan types. These rates will be applied to new loan applications.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        {interestRates.map((rate) => (
+                          <div key={rate.loan_type} className="flex items-center justify-between p-4 border rounded-lg">
+                            <div className="space-y-1">
+                              <h3 className="font-semibold capitalize text-lg">
+                                {rate.loan_type === 'auto' ? 'Auto' : 
+                                 rate.loan_type === 'personal' ? 'Personal' :
+                                 rate.loan_type === 'mortgage' ? 'Mortgage' : 'Business'} Loans
+                              </h3>
+                              <p className="text-sm text-muted-foreground">
+                                {rate.description}
+                              </p>
+                            </div>
+                            
+                            <div className="flex items-center gap-4">
+                              {editingRate === rate.loan_type ? (
+                                <>
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    max="100"
+                                    value={rateFormData[rate.loan_type]}
+                                    onChange={(e) => setRateFormData(prev => ({
+                                      ...prev,
+                                      [rate.loan_type]: parseFloat(e.target.value)
+                                    }))}
+                                    className="w-24"
+                                  />
+                                  <span className="text-sm">%</span>
+                                  <Button 
+                                    size="sm" 
+                                    onClick={() => handleUpdateInterestRate(rate.loan_type)}
+                                  >
+                                    Save
+                                  </Button>
+                                  <Button 
+                                    size="sm" 
+                                    variant="outline"
+                                    onClick={() => {
+                                      setEditingRate(null);
+                                      setRateFormData(prev => ({
+                                        ...prev,
+                                        [rate.loan_type]: rate.interest_rate
+                                      }));
+                                    }}
+                                  >
+                                    Cancel
+                                  </Button>
+                                </>
+                              ) : (
+                                <>
+                                  <span className="text-2xl font-bold">{rate.interest_rate}%</span>
+                                  <Button 
+                                    size="sm" 
+                                    variant="outline"
+                                    onClick={() => setEditingRate(rate.loan_type)}
+                                  >
+                                    Edit
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      
+                      <div className="mt-6 p-4 bg-muted rounded-lg">
+                        <h4 className="font-semibold mb-2">How Interest Rates Work</h4>
+                        <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+                          <li>Interest rates are applied when a loan application is approved</li>
+                          <li>Monthly payment is calculated based on the interest rate and loan term</li>
+                          <li>Changing rates here will only affect new loan approvals</li>
+                          <li>Existing active loans maintain their original interest rates</li>
+                        </ul>
+                      </div>
+                    </CardContent>
+                  </Card>
                 </TabsContent>
               </Tabs>
             )}

@@ -35,6 +35,7 @@ export const Loans = () => {
     loan_term_months: '12'
   });
   const [profile, setProfile] = useState<any>(null);
+  const [repaymentAccountId, setRepaymentAccountId] = useState<string>('');
 
   useEffect(() => {
     if (user) {
@@ -47,14 +48,38 @@ export const Loans = () => {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('loan_applications_allowed')
+        .select('loan_applications_allowed, loan_repayment_account_id')
         .eq('id', user?.id)
         .single();
       
       if (error) throw error;
       setProfile(data);
+      setRepaymentAccountId(data?.loan_repayment_account_id || '');
     } catch (error) {
       console.error('Error fetching profile:', error);
+    }
+  };
+
+  const handleUpdateRepaymentAccount = async () => {
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ loan_repayment_account_id: repaymentAccountId })
+        .eq('id', user?.id);
+      
+      if (error) throw error;
+      
+      toast({
+        title: "Success",
+        description: "Repayment account updated successfully",
+      });
+    } catch (error) {
+      console.error('Error updating repayment account:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update repayment account",
+        variant: "destructive",
+      });
     }
   };
 
@@ -377,6 +402,7 @@ export const Loans = () => {
           <TabsTrigger value="applications">Applications</TabsTrigger>
           <TabsTrigger value="payments">Payment History</TabsTrigger>
           <TabsTrigger value="upcoming">Upcoming Payments</TabsTrigger>
+          <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
@@ -648,6 +674,53 @@ export const Loans = () => {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="settings" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Loan Repayment Settings</CardTitle>
+              <CardDescription>
+                Configure your default account for automatic loan payment deductions
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label>Default Repayment Account</Label>
+                <Select value={repaymentAccountId} onValueChange={setRepaymentAccountId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select an account" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {accounts.map((account) => (
+                      <SelectItem key={account.id} value={account.id}>
+                        {capitalizeAccountType(account.account_type)} - {account.account_number} (${formatAmount(account.balance)})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-sm text-muted-foreground">
+                  Monthly loan payments will be automatically deducted from this account
+                </p>
+              </div>
+              
+              <Button onClick={handleUpdateRepaymentAccount}>
+                Save Settings
+              </Button>
+              
+              {!repaymentAccountId && (
+                <div className="flex items-start gap-3 p-4 rounded-lg border border-destructive/20 bg-destructive/10">
+                  <AlertCircle className="h-5 w-5 text-destructive mt-0.5" />
+                  <div>
+                    <h4 className="font-semibold text-destructive mb-1">No Account Selected</h4>
+                    <p className="text-sm text-destructive/80">
+                      Please select a repayment account to ensure timely loan payments
+                    </p>
+                  </div>
                 </div>
               )}
             </CardContent>

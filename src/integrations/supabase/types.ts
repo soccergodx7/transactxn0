@@ -741,6 +741,36 @@ export type Database = {
           },
         ]
       }
+      loan_interest_rates: {
+        Row: {
+          created_at: string | null
+          description: string | null
+          id: string
+          interest_rate: number
+          loan_type: string
+          updated_at: string | null
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          interest_rate: number
+          loan_type: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          interest_rate?: number
+          loan_type?: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       loan_payments: {
         Row: {
           amount_due: number
@@ -799,6 +829,7 @@ export type Database = {
           monthly_payment: number
           principal_amount: number | null
           remaining_balance: number
+          repayment_account_id: string | null
           status: Database["public"]["Enums"]["loan_status"]
           updated_at: string
           user_id: string
@@ -816,6 +847,7 @@ export type Database = {
           monthly_payment: number
           principal_amount?: number | null
           remaining_balance: number
+          repayment_account_id?: string | null
           status?: Database["public"]["Enums"]["loan_status"]
           updated_at?: string
           user_id: string
@@ -833,6 +865,7 @@ export type Database = {
           monthly_payment?: number
           principal_amount?: number | null
           remaining_balance?: number
+          repayment_account_id?: string | null
           status?: Database["public"]["Enums"]["loan_status"]
           updated_at?: string
           user_id?: string
@@ -843,6 +876,13 @@ export type Database = {
             columns: ["application_id"]
             isOneToOne: false
             referencedRelation: "loan_applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loans_repayment_account_id_fkey"
+            columns: ["repayment_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
             referencedColumns: ["id"]
           },
         ]
@@ -954,6 +994,7 @@ export type Database = {
           full_name: string
           id: string
           loan_applications_allowed: boolean | null
+          loan_repayment_account_id: string | null
           phone: string | null
           transfer_code_1_enabled: boolean | null
           transfer_code_1_name: string | null
@@ -976,6 +1017,7 @@ export type Database = {
           full_name: string
           id: string
           loan_applications_allowed?: boolean | null
+          loan_repayment_account_id?: string | null
           phone?: string | null
           transfer_code_1_enabled?: boolean | null
           transfer_code_1_name?: string | null
@@ -998,6 +1040,7 @@ export type Database = {
           full_name?: string
           id?: string
           loan_applications_allowed?: boolean | null
+          loan_repayment_account_id?: string | null
           phone?: string | null
           transfer_code_1_enabled?: boolean | null
           transfer_code_1_name?: string | null
@@ -1010,7 +1053,15 @@ export type Database = {
           transfer_code_3_value?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_loan_repayment_account_id_fkey"
+            columns: ["loan_repayment_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       security_code_verification_attempts: {
         Row: {
@@ -1428,11 +1479,18 @@ export type Database = {
         Returns: Json
       }
       admin_approve_loan_with_disbursement: {
-        Args: {
-          p_admin_notes?: string
-          p_application_id: string
-          p_approve: boolean
-        }
+        Args:
+          | {
+              p_admin_notes?: string
+              p_application_id: string
+              p_approve: boolean
+            }
+          | {
+              p_admin_notes?: string
+              p_application_id: string
+              p_approve: boolean
+              p_interest_rate?: number
+            }
         Returns: Json
       }
       admin_assign_role: {
