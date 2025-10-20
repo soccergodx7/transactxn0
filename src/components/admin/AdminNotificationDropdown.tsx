@@ -74,8 +74,12 @@ export const AdminNotificationDropdown = () => {
     switch (type) {
       case 'support':
         return '💬';
+      case 'support_message':
+        return '📨';
       case 'transfer':
         return '💸';
+      case 'external_transfer':
+        return '🏦';
       case 'loan':
         return '💳';
       case 'kyc':

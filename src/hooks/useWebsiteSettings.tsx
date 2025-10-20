@@ -12,6 +12,7 @@ interface WebsiteSettings {
   emailAlertsEnabled: boolean;
   showNavigationMenu: boolean;
   websiteVisibility: boolean;
+  showKycPage: boolean;
 }
 
 interface WebsiteSettingsContextType {
@@ -46,6 +47,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           emailAlertsEnabled: settingsData.email_alerts_enabled ?? true,
           showNavigationMenu: settingsData.show_navigation_menu ?? true,
           websiteVisibility: settingsData.website_visibility ?? true,
+          showKycPage: settingsData.show_kyc_page ?? true,
         });
       } else {
         // Default settings if no data found
@@ -60,6 +62,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           emailAlertsEnabled: true,
           showNavigationMenu: true,
           websiteVisibility: true,
+          showKycPage: true,
         });
       }
     } catch (error) {
@@ -76,6 +79,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
         emailAlertsEnabled: true,
         showNavigationMenu: true,
         websiteVisibility: true,
+        showKycPage: true,
       });
     } finally {
       setIsLoading(false);
@@ -95,7 +99,8 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           footer_logo_url: newSettings.footerLogoUrl,
           email_alerts_enabled: newSettings.emailAlertsEnabled,
           show_navigation_menu: newSettings.showNavigationMenu,
-          website_visibility: newSettings.websiteVisibility
+          website_visibility: newSettings.websiteVisibility,
+          show_kyc_page: newSettings.showKycPage
         }
       });
 

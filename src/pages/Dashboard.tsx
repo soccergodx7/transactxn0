@@ -182,51 +182,63 @@ const Dashboard = () => {
     }
   };
 
-  const navigationItems = [{
-    id: "overview",
-    label: "Account Summary",
-    icon: BarChart3
-  }, {
-    id: "transactions",
-    label: "Transactions",
-    icon: FileText
-  }, {
-    id: "transfers",
-    label: "Transfers",
-    icon: ArrowLeftRight
-  }, {
-    id: "deposits",
-    label: "Deposits",
-    icon: Upload
-  }, {
-    id: "bills",
-    label: "Pay Bills",
-    icon: CreditCard
-  }, {
-    id: "loans",
-    label: "Loans",
-    icon: DollarSign
-  }, {
-    id: "statements",
-    label: "Statements",
-    icon: FileText
-  }, {
-    id: "bio",
-    label: "Bio Details",
-    icon: User
-  }, {
-    id: "security",
-    label: "Security",
-    icon: Shield
-  }, {
-    id: "kyc",
-    label: "KYC",
-    icon: CheckCircle
-  }, {
-    id: "support",
-    label: "Support",
-    icon: Bell
-  }];
+  const navigationItems = [
+    {
+      id: "overview",
+      label: "Account Summary",
+      icon: BarChart3
+    },
+    {
+      id: "transactions",
+      label: "Transactions",
+      icon: FileText
+    },
+    {
+      id: "transfers",
+      label: "Transfers",
+      icon: ArrowLeftRight
+    },
+    {
+      id: "deposits",
+      label: "Deposits",
+      icon: Upload
+    },
+    {
+      id: "bills",
+      label: "Pay Bills",
+      icon: CreditCard
+    },
+    {
+      id: "loans",
+      label: "Loans",
+      icon: DollarSign
+    },
+    {
+      id: "statements",
+      label: "Statements",
+      icon: FileText
+    },
+    {
+      id: "bio",
+      label: "Bio Details",
+      icon: User
+    },
+    {
+      id: "security",
+      label: "Security",
+      icon: Shield
+    },
+    ...(settings?.showKycPage ? [{
+      id: "kyc",
+      label: "KYC",
+      icon: CheckCircle
+    }] : []),
+    {
+      id: "support",
+      label: "Support",
+      icon: Bell
+    }
+  ];
   const renderSectionContent = () => {
     switch (activeSection) {
       case "transactions":

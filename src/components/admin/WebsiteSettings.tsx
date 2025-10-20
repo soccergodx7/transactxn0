@@ -22,6 +22,7 @@ export const WebsiteSettings = () => {
     emailAlertsEnabled: true,
     showNavigationMenu: true,
     websiteVisibility: true,
+    showKycPage: true,
   });
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [faviconFile, setFaviconFile] = useState<File | null>(null);
@@ -48,6 +49,7 @@ export const WebsiteSettings = () => {
         emailAlertsEnabled: settings.emailAlertsEnabled,
         showNavigationMenu: settings.showNavigationMenu,
         websiteVisibility: settings.websiteVisibility,
+        showKycPage: settings.showKycPage,
       });
       setLogoPreview(settings.logoUrl);
       setFaviconPreview(settings.faviconUrl);
@@ -151,6 +153,7 @@ export const WebsiteSettings = () => {
         emailAlertsEnabled: formData.emailAlertsEnabled,
         showNavigationMenu: formData.showNavigationMenu,
         websiteVisibility: formData.websiteVisibility,
+        showKycPage: formData.showKycPage,
       });
 
       // Update document title
@@ -463,6 +466,27 @@ export const WebsiteSettings = () => {
                   Control access to all public website pages (Home, About, Services, Contact). 
                   When disabled, users will be redirected to the login page. Login pages, account 
                   application page, and all authenticated pages remain accessible regardless of this setting.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* KYC Page Visibility Toggle */}
+          <div className="space-y-2">
+            <Label htmlFor="showKycPage">KYC Page Visibility</Label>
+            <div className="flex items-center space-x-3">
+              <Switch
+                id="showKycPage"
+                checked={formData.showKycPage}
+                onCheckedChange={(checked) => handleInputChange('showKycPage', checked)}
+              />
+              <div className="space-y-1">
+                <p className="text-sm font-medium">
+                  {formData.showKycPage ? 'Visible' : 'Hidden'}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Control the visibility of the KYC (Know Your Customer) page in the user console navigation menu. 
+                  When disabled, users will not see the KYC option in their dashboard.
                 </p>
               </div>
             </div>

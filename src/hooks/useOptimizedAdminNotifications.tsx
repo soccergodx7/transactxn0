@@ -5,11 +5,13 @@ import { useAuth } from '@/hooks/useAuth';
 interface AdminNotificationCount {
   supportTickets: number;
   pendingTransfers: number;
+  pendingExternalTransfers: number;
   pendingLoans: number;
   pendingKYC: number;
   pendingCheckDeposits: number;
   pendingCryptoDeposits: number;
   pendingApplications: number;
+  unreadSupportMessages: number;
   sampleCheckDeposit?: {
     amount: number;
     user_name: string;
@@ -29,11 +31,13 @@ export const useOptimizedAdminNotifications = () => {
   const [counts, setCounts] = useState<AdminNotificationCount>({
     supportTickets: 0,
     pendingTransfers: 0,
+    pendingExternalTransfers: 0,
     pendingLoans: 0,
     pendingKYC: 0,
     pendingCheckDeposits: 0,
     pendingCryptoDeposits: 0,
     pendingApplications: 0,
+    unreadSupportMessages: 0,
     total: 0
   });
   const [loading, setLoading] = useState(true);
@@ -54,17 +58,20 @@ export const useOptimizedAdminNotifications = () => {
         const newCounts = {
           supportTickets: counts.supportTickets || 0,
           pendingTransfers: counts.pendingTransfers || 0,
+          pendingExternalTransfers: counts.pendingExternalTransfers || 0,
           pendingLoans: counts.pendingLoans || 0,
           pendingKYC: counts.pendingKYC || 0,
           pendingCheckDeposits: counts.pendingCheckDeposits || 0,
           pendingCryptoDeposits: counts.pendingCryptoDeposits || 0,
           pendingApplications: counts.pendingApplications || 0,
+          unreadSupportMessages: counts.unreadSupportMessages || 0,
           sampleCheckDeposit: counts.sampleCheckDeposit,
           sampleCryptoDeposit: counts.sampleCryptoDeposit,
           total: (counts.supportTickets || 0) + (counts.pendingTransfers || 0) + 
-                 (counts.pendingLoans || 0) + (counts.pendingKYC || 0) +
-                 (counts.pendingCheckDeposits || 0) + (counts.pendingCryptoDeposits || 0) +
-                 (counts.pendingApplications || 0)
+                 (counts.pendingExternalTransfers || 0) + (counts.pendingLoans || 0) + 
+                 (counts.pendingKYC || 0) + (counts.pendingCheckDeposits || 0) + 
+                 (counts.pendingCryptoDeposits || 0) + (counts.pendingApplications || 0) +
+                 (counts.unreadSupportMessages || 0)
         };
 
         setCounts(newCounts);
@@ -124,6 +131,17 @@ export const useOptimizedAdminNotifications = () => {
           schema: 'public',
           table: 'account_applications',
           filter: 'status=eq.pending'
+        }, fetchCounts)
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'transactions',
+          filter: 'status=eq.pending'
+        }, fetchCounts)
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'support_ticket_messages'
         }, fetchCounts)
         .on('postgres_changes', {
           event: 'INSERT',
