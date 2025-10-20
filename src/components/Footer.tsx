@@ -120,7 +120,7 @@ const Footer = () => {
               <img 
                 src={settings.footerLogoUrl} 
                 alt={`${settings.bankName} logo`}
-                className="h-8 lg:h-12 w-auto object-contain max-w-[150px] lg:max-w-[200px]"
+                className="h-12 lg:h-16 w-auto object-contain max-w-[240px] lg:max-w-[300px]"
               />
             ) : (
                       <>
