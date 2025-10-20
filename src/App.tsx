@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
 import { WebsiteSettingsProvider } from "@/hooks/useWebsiteSettings";
 import { DynamicHeadManager } from "@/components/DynamicHeadManager";
+import { ProtectedPublicRoute } from "@/components/ProtectedPublicRoute";
 import Home from "./pages/Home";
 import About from "./pages/About";
 import Services from "./pages/Services";
@@ -30,18 +31,45 @@ const App = () => (
           <Sonner />
           <BrowserRouter>
             <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/about" element={<About />} />
-              <Route path="/services" element={<Services />} />
-              <Route path="/contact" element={<Contact />} />
+              {/* Protected public pages */}
+              <Route path="/" element={
+                <ProtectedPublicRoute>
+                  <Home />
+                </ProtectedPublicRoute>
+              } />
+              <Route path="/about" element={
+                <ProtectedPublicRoute>
+                  <About />
+                </ProtectedPublicRoute>
+              } />
+              <Route path="/services" element={
+                <ProtectedPublicRoute>
+                  <Services />
+                </ProtectedPublicRoute>
+              } />
+              <Route path="/contact" element={
+                <ProtectedPublicRoute>
+                  <Contact />
+                </ProtectedPublicRoute>
+              } />
+              
+              {/* Always accessible pages */}
               <Route path="/auth" element={<Auth />} />
               <Route path="/account-application" element={<AccountApplication />} />
               <Route path="/admin-auth" element={<AdminAuth />} />
               <Route path="/admin-signup" element={<AdminSignup />} />
+              
+              {/* Protected authenticated pages (already have their own auth guards) */}
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/admin-dashboard" element={<AdminDashboard />} />
+              
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-              <Route path="*" element={<NotFound />} />
+              {/* 404 - also protected */}
+              <Route path="*" element={
+                <ProtectedPublicRoute>
+                  <NotFound />
+                </ProtectedPublicRoute>
+              } />
             </Routes>
           </BrowserRouter>
         </TooltipProvider>

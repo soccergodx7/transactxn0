@@ -21,6 +21,7 @@ export const WebsiteSettings = () => {
     contactEmail: '',
     emailAlertsEnabled: true,
     showNavigationMenu: true,
+    websiteVisibility: true,
   });
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [faviconFile, setFaviconFile] = useState<File | null>(null);
@@ -43,6 +44,7 @@ export const WebsiteSettings = () => {
         contactEmail: settings.contactEmail,
         emailAlertsEnabled: settings.emailAlertsEnabled,
         showNavigationMenu: settings.showNavigationMenu,
+        websiteVisibility: settings.websiteVisibility,
       });
       setLogoPreview(settings.logoUrl);
       setFaviconPreview(settings.faviconUrl);
@@ -133,6 +135,7 @@ export const WebsiteSettings = () => {
         footerLogoUrl,
         emailAlertsEnabled: formData.emailAlertsEnabled,
         showNavigationMenu: formData.showNavigationMenu,
+        websiteVisibility: formData.websiteVisibility,
       });
 
       // Update document title
@@ -418,6 +421,28 @@ export const WebsiteSettings = () => {
                 in the header and Quick Links section in the footer on all website pages, including 
                 login pages. The footer section itself will always remain visible on login pages.
               </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Website Visibility Toggle */}
+          <div className="space-y-2">
+            <Label htmlFor="websiteVisibility">Website Visibility</Label>
+            <div className="flex items-center space-x-3">
+              <Switch
+                id="websiteVisibility"
+                checked={formData.websiteVisibility}
+                onCheckedChange={(checked) => handleInputChange('websiteVisibility', checked)}
+              />
+              <div className="space-y-1">
+                <p className="text-sm font-medium">
+                  {formData.websiteVisibility ? 'Public' : 'Restricted'}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Control access to all public website pages (Home, About, Services, Contact). 
+                  When disabled, users will be redirected to the login page. Login pages, account 
+                  application page, and all authenticated pages remain accessible regardless of this setting.
+                </p>
               </div>
             </div>
           </div>

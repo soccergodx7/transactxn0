@@ -1306,6 +1306,7 @@ export type Database = {
           show_navigation_menu: boolean | null
           support_email: string | null
           updated_at: string
+          website_visibility: boolean | null
         }
         Insert: {
           bank_address?: string | null
@@ -1323,6 +1324,7 @@ export type Database = {
           show_navigation_menu?: boolean | null
           support_email?: string | null
           updated_at?: string
+          website_visibility?: boolean | null
         }
         Update: {
           bank_address?: string | null
@@ -1340,6 +1342,7 @@ export type Database = {
           show_navigation_menu?: boolean | null
           support_email?: string | null
           updated_at?: string
+          website_visibility?: boolean | null
         }
         Relationships: []
       }
@@ -1563,6 +1566,7 @@ export type Database = {
           show_navigation_menu: boolean | null
           support_email: string | null
           updated_at: string
+          website_visibility: boolean | null
         }[]
       }
       has_role: {
@@ -1679,6 +1683,7 @@ export type Database = {
           show_navigation_menu: boolean | null
           support_email: string | null
           updated_at: string
+          website_visibility: boolean | null
         }[]
       }
       verify_security_code: {
