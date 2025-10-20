@@ -29,6 +29,9 @@ export const WebsiteSettings = () => {
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [faviconPreview, setFaviconPreview] = useState<string | null>(null);
   const [footerLogoPreview, setFooterLogoPreview] = useState<string | null>(null);
+  const [logoRemoved, setLogoRemoved] = useState(false);
+  const [faviconRemoved, setFaviconRemoved] = useState(false);
+  const [footerLogoRemoved, setFooterLogoRemoved] = useState(false);
 
   const logoInputRef = useRef<HTMLInputElement>(null);
   const faviconInputRef = useRef<HTMLInputElement>(null);
@@ -49,6 +52,9 @@ export const WebsiteSettings = () => {
       setLogoPreview(settings.logoUrl);
       setFaviconPreview(settings.faviconUrl);
       setFooterLogoPreview(settings.footerLogoUrl);
+      setLogoRemoved(false);
+      setFaviconRemoved(false);
+      setFooterLogoRemoved(false);
     }
   }, [settings]);
 
@@ -59,16 +65,19 @@ export const WebsiteSettings = () => {
   const handleFileSelect = (type: 'logo' | 'favicon' | 'footerLogo', file: File) => {
     if (type === 'logo') {
       setLogoFile(file);
+      setLogoRemoved(false);
       const reader = new FileReader();
       reader.onload = (e) => setLogoPreview(e.target?.result as string);
       reader.readAsDataURL(file);
     } else if (type === 'favicon') {
       setFaviconFile(file);
+      setFaviconRemoved(false);
       const reader = new FileReader();
       reader.onload = (e) => setFaviconPreview(e.target?.result as string);
       reader.readAsDataURL(file);
     } else if (type === 'footerLogo') {
       setFooterLogoFile(file);
+      setFooterLogoRemoved(false);
       const reader = new FileReader();
       reader.onload = (e) => setFooterLogoPreview(e.target?.result as string);
       reader.readAsDataURL(file);
@@ -110,19 +119,25 @@ export const WebsiteSettings = () => {
       let faviconUrl = settings?.faviconUrl;
       let footerLogoUrl = settings?.footerLogoUrl;
 
-      // Upload new logo if selected
+      // Handle logo: upload new file, remove if flagged, or keep existing
       if (logoFile) {
         logoUrl = await uploadFile(logoFile, 'website-assets');
+      } else if (logoRemoved) {
+        logoUrl = null;
       }
 
-      // Upload new favicon if selected
+      // Handle favicon: upload new file, remove if flagged, or keep existing
       if (faviconFile) {
         faviconUrl = await uploadFile(faviconFile, 'website-assets');
+      } else if (faviconRemoved) {
+        faviconUrl = null;
       }
 
-      // Upload new footer logo if selected
+      // Handle footer logo: upload new file, remove if flagged, or keep existing
       if (footerLogoFile) {
         footerLogoUrl = await uploadFile(footerLogoFile, 'website-assets');
+      } else if (footerLogoRemoved) {
+        footerLogoUrl = null;
       }
 
       await updateSettings({
@@ -146,10 +161,13 @@ export const WebsiteSettings = () => {
         description: 'Website settings have been updated successfully.',
       });
 
-      // Clear file inputs
+      // Clear file inputs and removal flags
       setLogoFile(null);
       setFaviconFile(null);
       setFooterLogoFile(null);
+      setLogoRemoved(false);
+      setFaviconRemoved(false);
+      setFooterLogoRemoved(false);
       if (logoInputRef.current) logoInputRef.current.value = '';
       if (faviconInputRef.current) faviconInputRef.current.value = '';
       if (footerLogoInputRef.current) footerLogoInputRef.current.value = '';
@@ -171,14 +189,17 @@ export const WebsiteSettings = () => {
     if (type === 'logo') {
       setLogoFile(null);
       setLogoPreview(null);
+      setLogoRemoved(true);
       if (logoInputRef.current) logoInputRef.current.value = '';
     } else if (type === 'favicon') {
       setFaviconFile(null);
       setFaviconPreview(null);
+      setFaviconRemoved(true);
       if (faviconInputRef.current) faviconInputRef.current.value = '';
     } else if (type === 'footerLogo') {
       setFooterLogoFile(null);
       setFooterLogoPreview(null);
+      setFooterLogoRemoved(true);
       if (footerLogoInputRef.current) footerLogoInputRef.current.value = '';
     }
   };
