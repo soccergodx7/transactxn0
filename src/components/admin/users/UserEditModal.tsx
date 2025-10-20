@@ -718,6 +718,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                           id="code3-toggle"
                           checked={transferCodesData.code3Enabled}
                           onCheckedChange={(checked) => handleTransferCodeUpdate('code3Enabled', checked)}
+                          disabled={true}
                         />
                       </div>
                       
