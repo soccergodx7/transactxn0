@@ -603,7 +603,7 @@ export const Support = () => {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  <p className="text-2xl font-bold text-primary">1-800-STARBANK</p>
+                  <p className="text-2xl font-bold text-primary">046 020 6520</p>
                   <p className="text-sm text-muted-foreground">
                     Available 24/7 for urgent matters
                   </p>
@@ -623,7 +623,7 @@ export const Support = () => {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  <p className="font-medium">support@starbank.com</p>
+                  <p className="font-medium">support@guybank.com</p>
                   <p className="text-sm text-muted-foreground">
                     Response within 24 hours
                   </p>

@@ -147,13 +147,13 @@ export const useSecurityCode = () => {
   };
 
   const downloadBackupCodes = (codes: string[]) => {
-    const content = `Security Backup Codes - StarBank\n\nGenerated: ${new Date().toLocaleString()}\n\nIMPORTANT: These codes can only be used once. Store them in a safe place.\n\n${codes.map((code, index) => `${index + 1}. ${code}`).join('\n')}\n\nIf you use all backup codes, you can generate new ones from your security settings.`;
+    const content = `Security Backup Codes - Capital Investment Bank\n\nGenerated: ${new Date().toLocaleString()}\n\nIMPORTANT: These codes can only be used once. Store them in a safe place.\n\n${codes.map((code, index) => `${index + 1}. ${code}`).join('\n')}\n\nIf you use all backup codes, you can generate new ones from your security settings.`;
     
     const blob = new Blob([content], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `starbank-backup-codes-${new Date().toISOString().split('T')[0]}.txt`;
+    a.download = `capital-investment-bank-backup-codes-${new Date().toISOString().split('T')[0]}.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

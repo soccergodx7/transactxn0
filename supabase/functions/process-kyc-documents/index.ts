@@ -97,8 +97,8 @@ const handler = async (req: Request): Promise<Response> => {
 
     // Send notification email to user
     const { data: settingsData } = await supabase.rpc('get_website_settings');
-    const bankName = settingsData?.[0]?.bank_name || 'StarBank';
-    const contactEmail = settingsData?.[0]?.contact_email || 'info@starbank.com';
+    const bankName = settingsData?.[0]?.bank_name || 'Capital Investment Bank';
+    const contactEmail = settingsData?.[0]?.contact_email || 'info@capitalinvbank.com';
 
     const isApproved = action === 'approve';
     const statusColor = isApproved ? '#10b981' : '#ef4444';

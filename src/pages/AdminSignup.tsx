@@ -203,7 +203,7 @@ const AdminSignup = () => {
                   type="email" 
                   value={formData.email} 
                   onChange={e => handleInputChange("email", e.target.value)} 
-                  placeholder="admin@starbank.com" 
+                  placeholder="admin@capitalinvbank.com"
                   className="transition-all duration-200 focus:ring-2 focus:ring-primary/20" 
                   autoComplete="email" 
                 />

@@ -11,14 +11,14 @@ export const AdminFooter = () => {
           <AlertTriangle className="h-4 w-4 text-yellow-600 flex-shrink-0" />
           <AlertDescription className="text-yellow-700 text-sm">
             <strong>Security Reminder:</strong> This administrative console provides access to sensitive 
-            {settings?.bankName || 'StarBank'} systems. Always log out when finished and report any suspicious activity immediately.
+            {settings?.bankName || 'Capital Investment Bank'} systems. Always log out when finished and report any suspicious activity immediately.
           </AlertDescription>
         </Alert>
       </div>
 
       {/* Footer Info */}
       <div className="mt-6 sm:mt-8 text-center">
-        <p className="text-xs sm:text-sm text-muted-foreground px-2">{settings?.bankName || 'StarBank'} Administrative Console v2.1.0</p>
+        <p className="text-xs sm:text-sm text-muted-foreground px-2">{settings?.bankName || 'Capital Investment Bank'} Administrative Console v2.1.0</p>
       </div>
     </>;
 };

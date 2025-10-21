@@ -1,4 +1,4 @@
-# StarBank Authentication System - School Project
+# Capital Investment Bank Authentication System - School Project
 
 ## 🎓 Educational Purpose Only
 This is a **demonstration banking website** created for educational purposes. It contains **NO REAL BANKING FUNCTIONALITY** and should never be used for actual financial transactions.
@@ -8,12 +8,12 @@ This is a **demonstration banking website** created for educational purposes. It
 ### Mock Credentials (For Testing Only)
 
 #### User Authentication (`/auth`)
-- **Email:** `john.doe@starbank.com`
+- **Email:** `john.doe@capitalinvbank.com`
 - **Password:** `Secure123!`
 - **OTP:** `123456`
 
 #### Admin Authentication (`/admin-auth`)
-- **Email:** `admin@starbank.com`
+- **Email:** `admin@capitalinvbank.com`
 - **Password:** `AdminSecure123!`
 - **OTP:** `654321`
 

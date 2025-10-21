@@ -144,7 +144,7 @@ export const Statements = () => {
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(24);
     doc.setFont('helvetica', 'bold');
-    doc.text('StarBank', 20, 20);
+    doc.text('Capital Investment Bank', 20, 20);
     
     doc.setFontSize(12);
     doc.setFont('helvetica', 'normal');
@@ -276,9 +276,9 @@ export const Statements = () => {
     
     doc.setFontSize(8);
     doc.setTextColor(100, 100, 100);
-    doc.text('StarBank - Secure. Reliable. Trusted.', 20, footerY + 8);
-    doc.text('Customer Service: 1-800-STARBANK (1-800-782-7226)', 20, footerY + 15);
-    doc.text('Available 24/7 | starbank.com', 20, footerY + 22);
+    doc.text('Capital Investment Bank - Secure. Reliable. Trusted.', 20, footerY + 8);
+    doc.text('Customer Service: 046 020 6520', 20, footerY + 15);
+    doc.text('Available 24/7', 20, footerY + 22);
     
     doc.text(`Page 1 of 1`, pageWidth - 40, footerY + 8);
     

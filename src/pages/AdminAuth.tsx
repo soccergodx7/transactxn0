@@ -112,7 +112,7 @@ const AdminAuth = () => {
               </div>
               <h1 className="text-4xl font-bold text-primary mb-4">Admin Console</h1>
               <p className="text-xl text-muted-foreground">
-                Secure administrative access to StarBank systems
+                Secure administrative access to Capital Investment Bank systems
               </p>
               
               <div className="flex items-center justify-center mt-4 space-x-2">
@@ -215,7 +215,7 @@ const AdminAuth = () => {
                           </div>}
                       </Button>
                       <p id="admin-login-desc" className="sr-only">
-                        Click to access the StarBank administrative console
+                        Click to access the Capital Investment Bank administrative console
                       </p>
                     </form>
                   </CardContent>

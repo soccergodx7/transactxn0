@@ -272,7 +272,7 @@ const Auth = () => {
                     <div className="h-px bg-gradient-to-r from-transparent via-primary to-transparent flex-1 max-w-16"></div>
                   </div>
                   <p className="text-xl lg:text-2xl text-muted-foreground font-medium animate-slide-in-up [animation-delay:400ms] opacity-0 [animation-fill-mode:forwards]">
-                    Secure access to your <span className="text-primary font-semibold">{settings?.bankName || 'StarBank'}</span> account
+                    Secure access to your <span className="text-primary font-semibold">{settings?.bankName || 'Capital Investment Bank'}</span> account
                   </p>
                   
                   {/* Trust indicators */}
@@ -326,7 +326,7 @@ const Auth = () => {
                       Welcome Back
                     </CardTitle>
                     <CardDescription>
-                      Sign in to your {settings?.bankName || 'StarBank'} account
+                      Sign in to your {settings?.bankName || 'Capital Investment Bank'} account
                     </CardDescription>
                   </CardHeader>
                   <CardContent>

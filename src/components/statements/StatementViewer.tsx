@@ -210,7 +210,7 @@ export const StatementViewer = () => {
     const startDate = new Date(statement.statement_period_start).toLocaleDateString();
     const endDate = new Date(statement.statement_period_end).toLocaleDateString();
     
-    let content = `STARBANK ACCOUNT STATEMENT\n`;
+    let content = `CAPITAL INVESTMENT BANK ACCOUNT STATEMENT\n`;
     content += `Account: ${selectedAcc?.account_type} - ${selectedAcc?.account_number}\n`;
     content += `Statement Period: ${startDate} - ${endDate}\n`;
     content += `\n`;

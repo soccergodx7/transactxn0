@@ -49,7 +49,7 @@ export const AccountLockedDialog = ({ open, onClose }: AccountLockedDialogProps)
               Your account has been temporarily locked for security reasons.
             </p>
             <p className="text-sm text-muted-foreground">
-              Please contact {settings?.bankName || 'StarBank'} customer service for immediate assistance and to unlock your account.
+              Please contact {settings?.bankName || 'Capital Investment Bank'} customer service for immediate assistance and to unlock your account.
             </p>
           </DialogDescription>
         </DialogHeader>
@@ -58,7 +58,7 @@ export const AccountLockedDialog = ({ open, onClose }: AccountLockedDialogProps)
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-center">
             <Phone className="h-6 w-6 text-blue-600 mx-auto mb-2" />
             <p className="font-semibold text-blue-800">Contact Customer Service</p>
-            <p className="text-2xl font-bold text-blue-600 mt-1">{settings?.bankPhone || '1-800-STARBANK'}</p>
+            <p className="text-2xl font-bold text-blue-600 mt-1">{settings?.bankPhone || '046 020 6520'}</p>
             <p className="text-sm text-blue-600">Available 24/7</p>
           </div>
           

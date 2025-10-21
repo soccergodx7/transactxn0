@@ -30,7 +30,7 @@ export const AdminOverview = ({ onSectionChange }: AdminOverviewProps) => {
       <Alert className="border-green-200 bg-green-50">
         <CheckCircle className="h-4 w-4 text-green-600" />
         <AlertDescription className="text-green-700">
-          All {settings?.bankName || 'StarBank'} systems are operational. Last security scan completed 2 minutes ago.
+          All {settings?.bankName || 'Capital Investment Bank'} systems are operational. Last security scan completed 2 minutes ago.
         </AlertDescription>
       </Alert>
 

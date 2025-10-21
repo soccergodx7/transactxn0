@@ -94,7 +94,7 @@ export const AdminReports = () => {
       
       // Add company header
       doc.setFontSize(20);
-      doc.text('StarBank Financial Report', 20, 20);
+      doc.text('Capital Investment Bank Financial Report', 20, 20);
       doc.setFontSize(12);
       doc.text(`Report Type: ${reportType}`, 20, 30);
       doc.text(`Generated: ${new Date().toLocaleDateString()}`, 20, 40);

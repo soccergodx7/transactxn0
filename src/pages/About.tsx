@@ -21,7 +21,7 @@ const About = () => {
         }}
       >
         <div className="container mx-auto px-4 text-center animate-fade-in">
-          <h1 className="text-5xl font-bold mb-6">About {settings?.bankName || 'StarBank'}</h1>
+          <h1 className="text-5xl font-bold mb-6">About {settings?.bankName || 'Capital Investment Bank'}</h1>
           <p className="text-xl max-w-3xl mx-auto text-primary-foreground/90">
             Building trust and financial security for over 50 years
           </p>
@@ -35,7 +35,7 @@ const About = () => {
             <div className="text-center mb-16">
               <h2 className="text-4xl font-bold text-primary mb-6">Our Story</h2>
               <p className="text-lg text-muted-foreground leading-relaxed">
-                Founded in 1973, {settings?.bankName || 'StarBank'} began as a small community bank with a simple mission: 
+                Founded in 1973, {settings?.bankName || 'Capital Investment Bank'} began as a small community bank with a simple mission:
                 to provide exceptional financial services while treating every customer like family. 
                 Today, we've grown into a trusted financial institution serving thousands of customers 
                 across the nation, but our core values remain unchanged.
@@ -109,7 +109,7 @@ const About = () => {
 
             {/* Statistics */}
             <div className="bg-secondary/30 rounded-lg p-8">
-              <h2 className="text-3xl font-bold text-primary text-center mb-8">{settings?.bankName || 'StarBank'} by the Numbers</h2>
+              <h2 className="text-3xl font-bold text-primary text-center mb-8">{settings?.bankName || 'Capital Investment Bank'} by the Numbers</h2>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
                 <div>
                   <div className="text-3xl font-bold text-primary mb-2">50+</div>

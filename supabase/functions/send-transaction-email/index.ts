@@ -92,9 +92,9 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     // Get bank settings for branding
-    const bankName = settingsData?.[0]?.bank_name || 'StarBank';
+    const bankName = settingsData?.[0]?.bank_name || 'Capital Investment Bank';
     const bankAddress = settingsData?.[0]?.bank_address || '123 Main Street, Cityville, ST 12345';
-    const contactEmail = settingsData?.[0]?.contact_email || 'info@starbank.com';
+    const contactEmail = settingsData?.[0]?.contact_email || 'info@capitalinvbank.com';
 
     // Process template variables
     const templateVariables = {
