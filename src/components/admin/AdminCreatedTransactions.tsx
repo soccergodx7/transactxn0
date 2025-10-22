@@ -36,37 +36,77 @@ export const AdminCreatedTransactions = () => {
     try {
       setIsLoading(true);
       
-      // Fetch only admin-created transactions (created_by is not null)
+      console.log('Fetching admin-created transactions...');
+      
+      // Step 1: Fetch transactions created by admin
       const { data: transactionData, error: transactionError } = await supabase
         .from('transactions')
-        .select(`
-          id, amount, transaction_type, description, status, created_at, reference_number, account_id,
-          accounts(
-            account_number,
-            user_id,
-            profiles(full_name, email)
-          )
-        `)
+        .select('id, amount, transaction_type, description, status, created_at, reference_number, account_id')
         .not('created_by', 'is', null)
         .order('created_at', { ascending: false })
         .limit(100);
 
-      if (transactionError) throw transactionError;
+      if (transactionError) {
+        console.error('Transaction query error:', transactionError);
+        throw transactionError;
+      }
 
-      const processedTransactions: AdminTransaction[] = (transactionData || []).map(t => ({
-        id: t.id,
-        amount: t.amount,
-        transaction_type: t.transaction_type,
-        description: t.description,
-        status: t.status,
-        created_at: t.created_at,
-        reference_number: t.reference_number,
-        account_id: t.account_id,
-        user_name: (t.accounts as any)?.profiles?.full_name || 'Unknown User',
-        account_number: (t.accounts as any)?.account_number || 'Unknown Account',
-        user_email: (t.accounts as any)?.profiles?.email || ''
-      }));
+      console.log('Fetched', transactionData?.length || 0, 'admin transactions');
 
+      if (!transactionData || transactionData.length === 0) {
+        setTransactions([]);
+        return;
+      }
+
+      // Step 2: Get unique account IDs
+      const accountIds = [...new Set(transactionData.map(t => t.account_id).filter(Boolean))];
+      
+      // Step 3: Fetch account details separately
+      const { data: accountData, error: accountError } = await supabase
+        .from('accounts')
+        .select('id, account_number, user_id')
+        .in('id', accountIds);
+
+      if (accountError) {
+        console.error('Account fetch error:', accountError);
+        throw accountError;
+      }
+
+      // Step 4: Get unique user IDs from accounts
+      const userIds = [...new Set(accountData?.map(a => a.user_id).filter(Boolean) || [])];
+      
+      // Step 5: Fetch profile details separately
+      const { data: profileData, error: profileError } = await supabase
+        .from('profiles')
+        .select('id, full_name, email')
+        .in('id', userIds);
+
+      if (profileError) {
+        console.error('Profile fetch error:', profileError);
+        throw profileError;
+      }
+
+      // Step 6: Combine the data
+      const processedTransactions: AdminTransaction[] = transactionData.map(t => {
+        const account = accountData?.find(a => a.id === t.account_id);
+        const userProfile = profileData?.find(p => p.id === account?.user_id);
+        
+        return {
+          id: t.id,
+          amount: t.amount,
+          transaction_type: t.transaction_type,
+          description: t.description,
+          status: t.status,
+          created_at: t.created_at,
+          reference_number: t.reference_number,
+          account_id: t.account_id,
+          user_name: userProfile?.full_name || 'Unknown User',
+          account_number: account?.account_number || 'Unknown Account',
+          user_email: userProfile?.email || ''
+        };
+      });
+
+      console.log('Processed', processedTransactions.length, 'admin transactions');
       setTransactions(processedTransactions);
     } catch (error) {
       console.error('Error fetching admin transactions:', error);
