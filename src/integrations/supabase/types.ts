@@ -1516,13 +1516,22 @@ export type Database = {
         Returns: Json
       }
       admin_create_transaction: {
-        Args: {
-          p_account_id: string
-          p_amount: number
-          p_description?: string
-          p_status?: Database["public"]["Enums"]["transaction_status"]
-          p_transaction_type: Database["public"]["Enums"]["transaction_type"]
-        }
+        Args:
+          | {
+              p_account_id: string
+              p_amount: number
+              p_description?: string
+              p_status?: Database["public"]["Enums"]["transaction_status"]
+              p_transaction_date?: string
+              p_transaction_type: Database["public"]["Enums"]["transaction_type"]
+            }
+          | {
+              p_account_id: string
+              p_amount: number
+              p_description?: string
+              p_status?: Database["public"]["Enums"]["transaction_status"]
+              p_transaction_type: Database["public"]["Enums"]["transaction_type"]
+            }
         Returns: Json
       }
       admin_delete_loan: {

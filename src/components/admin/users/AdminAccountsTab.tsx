@@ -256,7 +256,8 @@ export const AdminAccountsTab = () => {
         p_transaction_type: transactionType as 'deposit' | 'withdrawal' | 'transfer' | 'payment' | 'fee' | 'interest',
         p_amount: finalAmount,
         p_description: transactionDescription,
-        p_status: 'completed'
+        p_status: 'completed',
+        p_transaction_date: transactionDate.toISOString()
       });
 
       if (error) throw error;
