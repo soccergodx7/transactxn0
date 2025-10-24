@@ -146,6 +146,28 @@ export const Transactions = () => {
       console.log('Total transactions loaded:', allTransactions.length);
       setTransactions(allTransactions);
 
+      // Subscribe to transaction changes for real-time updates
+      const channel = supabase
+        .channel('user-transactions-page-changes')
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'transactions',
+            filter: `account_id=in.(${accountIds.join(',')})`
+          },
+          (payload) => {
+            console.log('Transaction change detected on Transactions page:', payload);
+            fetchTransactions();
+          }
+        )
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
+
     } catch (error) {
       console.error('Error in fetchTransactions:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';

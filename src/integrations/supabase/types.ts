@@ -1489,21 +1489,24 @@ export type Database = {
         }
         Returns: Json
       }
-      admin_approve_loan_with_disbursement: {
-        Args:
-          | {
-              p_admin_notes?: string
-              p_application_id: string
-              p_approve: boolean
-            }
-          | {
+      admin_approve_loan_with_disbursement:
+        | {
+            Args: {
               p_admin_notes?: string
               p_application_id: string
               p_approve: boolean
               p_interest_rate?: number
             }
-        Returns: Json
-      }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_admin_notes?: string
+              p_application_id: string
+              p_approve: boolean
+            }
+            Returns: Json
+          }
       admin_assign_role: {
         Args: {
           assigned_role: Database["public"]["Enums"]["app_role"]
@@ -1511,13 +1514,20 @@ export type Database = {
         }
         Returns: Json
       }
-      admin_clear_security_lock: {
-        Args: { p_user_id: string }
-        Returns: Json
-      }
-      admin_create_transaction: {
-        Args:
-          | {
+      admin_clear_security_lock: { Args: { p_user_id: string }; Returns: Json }
+      admin_create_transaction:
+        | {
+            Args: {
+              p_account_id: string
+              p_amount: number
+              p_description?: string
+              p_status?: Database["public"]["Enums"]["transaction_status"]
+              p_transaction_type: Database["public"]["Enums"]["transaction_type"]
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
               p_account_id: string
               p_amount: number
               p_description?: string
@@ -1525,19 +1535,9 @@ export type Database = {
               p_transaction_date?: string
               p_transaction_type: Database["public"]["Enums"]["transaction_type"]
             }
-          | {
-              p_account_id: string
-              p_amount: number
-              p_description?: string
-              p_status?: Database["public"]["Enums"]["transaction_status"]
-              p_transaction_type: Database["public"]["Enums"]["transaction_type"]
-            }
-        Returns: Json
-      }
-      admin_delete_loan: {
-        Args: { p_loan_id: string }
-        Returns: Json
-      }
+            Returns: Json
+          }
+      admin_delete_loan: { Args: { p_loan_id: string }; Returns: Json }
       admin_delete_transaction: {
         Args: { transaction_id: string }
         Returns: Json
@@ -1578,18 +1578,11 @@ export type Database = {
         Args: { p_account_id: string; p_amount: number }
         Returns: Json
       }
-      generate_account_number: {
-        Args: Record<PropertyKey, never> | { account_type: string }
-        Returns: string
-      }
-      generate_application_reference: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      generate_backup_codes: {
-        Args: { p_user_id: string }
-        Returns: Json
-      }
+      generate_account_number:
+        | { Args: { account_type: string }; Returns: string }
+        | { Args: never; Returns: string }
+      generate_application_reference: { Args: never; Returns: string }
+      generate_backup_codes: { Args: { p_user_id: string }; Returns: Json }
       generate_custom_statement: {
         Args: { p_account_id: string; p_end_date: string; p_start_date: string }
         Returns: Json
@@ -1598,36 +1591,24 @@ export type Database = {
         Args: { p_account_id: string }
         Returns: Json
       }
-      generate_reference_number: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
+      generate_reference_number: { Args: never; Returns: string }
       get_account_transfer_limit: {
         Args: { account_id: string }
         Returns: Json
       }
-      get_admin_notification_counts: {
-        Args: Record<PropertyKey, never>
-        Returns: Json
-      }
+      get_admin_notification_counts: { Args: never; Returns: Json }
       get_admin_users_paginated: {
         Args: { page_number?: number; page_size?: number; search_term?: string }
         Returns: Json
       }
-      get_current_user_role: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      get_email_templates: {
-        Args: Record<PropertyKey, never>
-        Returns: Json
-      }
+      get_current_user_role: { Args: never; Returns: string }
+      get_email_templates: { Args: never; Returns: Json }
       get_user_role: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
       }
       get_website_settings: {
-        Args: Record<PropertyKey, never>
+        Args: never
         Returns: {
           bank_address: string | null
           bank_email: string | null
@@ -1647,6 +1628,12 @@ export type Database = {
           updated_at: string
           website_visibility: boolean | null
         }[]
+        SetofOptions: {
+          from: "*"
+          to: "website_settings"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       has_role: {
         Args: {
@@ -1684,9 +1671,9 @@ export type Database = {
         }
         Returns: Json
       }
-      process_international_transfer: {
-        Args:
-          | {
+      process_international_transfer:
+        | {
+            Args: {
               p_account_id: string
               p_amount: number
               p_bank_address?: string
@@ -1703,7 +1690,10 @@ export type Database = {
               p_swift_code?: string
               p_user_id: string
             }
-          | {
+            Returns: Json
+          }
+        | {
+            Args: {
               p_account_id: string
               p_amount: number
               p_currency: string
@@ -1714,8 +1704,8 @@ export type Database = {
               p_recipient_name: string
               p_user_id: string
             }
-        Returns: Json
-      }
+            Returns: Json
+          }
       reject_account_application: {
         Args: {
           p_admin_notes?: string
@@ -1765,6 +1755,12 @@ export type Database = {
           updated_at: string
           website_visibility: boolean | null
         }[]
+        SetofOptions: {
+          from: "*"
+          to: "website_settings"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       verify_security_code: {
         Args: {

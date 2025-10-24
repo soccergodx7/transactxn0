@@ -31,40 +31,67 @@ export const AdminTransactions = () => {
       try {
         setIsLoading(true);
         
-        // Fetch all transactions (includes deposits, withdrawals, transfers, etc.)
+        console.log('Fetching all transactions...');
+        
+        // Step 1: Fetch all transactions
         const { data: transactionsData, error: transactionsError } = await supabase
           .from('transactions')
-          .select(`
-            *,
-            accounts(
-              account_number, 
-              account_type, 
-              user_id,
-              profiles(full_name, email)
-            )
-          `)
+          .select('id, account_id, transaction_type, amount, description, created_at, status, reference_number')
           .order('created_at', { ascending: false })
           .limit(50);
 
-        if (transactionsError) throw transactionsError;
+        if (transactionsError) {
+          console.error('Transaction query error:', transactionsError);
+          throw transactionsError;
+        }
 
-        // Fetch foreign remittances (these may not be in transactions table yet if pending)
+        console.log('Fetched', transactionsData?.length || 0, 'transactions');
+
+        // Step 2: Get unique account IDs
+        const accountIds = [...new Set(transactionsData?.map(t => t.account_id).filter(Boolean) || [])];
+        
+        // Step 3: Fetch account details separately
+        const { data: accountData, error: accountError } = await supabase
+          .from('accounts')
+          .select('id, account_number, account_type, user_id')
+          .in('id', accountIds);
+
+        if (accountError) {
+          console.error('Account fetch error:', accountError);
+          throw accountError;
+        }
+
+        // Step 4: Get unique user IDs from accounts
+        const userIds = [...new Set(accountData?.map(a => a.user_id).filter(Boolean) || [])];
+        
+        // Step 5: Fetch profile details separately
+        const { data: profileData, error: profileError } = await supabase
+          .from('profiles')
+          .select('id, full_name, email')
+          .in('id', userIds);
+
+        if (profileError) {
+          console.error('Profile fetch error:', profileError);
+          throw profileError;
+        }
+
+        // Fetch foreign remittances (only pending ones)
         const { data: remittancesData, error: remittancesError } = await supabase
           .from('foreign_remittances')
-          .select(`
-            *,
-            profiles(full_name, email),
-            accounts(account_number, account_type)
-          `)
+          .select('id, user_id, account_id, amount, recipient_name, created_at, status')
+          .eq('status', 'pending')
           .order('created_at', { ascending: false })
           .limit(25);
 
-        if (remittancesError) throw remittancesError;
+        if (remittancesError) {
+          console.error('Remittances fetch error:', remittancesError);
+          throw remittancesError;
+        }
 
-        // Format regular transactions
+        // Step 6: Combine the data for regular transactions
         const regularTransactions: Transaction[] = (transactionsData || []).map(t => {
-          const accounts = t.accounts as any;
-          const profiles = accounts?.profiles as any;
+          const account = accountData?.find(a => a.id === t.account_id);
+          const userProfile = profileData?.find(p => p.id === account?.user_id);
           
           return {
             id: t.id,
@@ -75,37 +102,35 @@ export const AdminTransactions = () => {
             created_at: t.created_at,
             status: t.status,
             type: t.transaction_type || 'transaction',
-            user_name: profiles?.full_name || 'Unknown',
-            user_email: profiles?.email || '',
-            account_number: accounts?.account_number,
-            account_type: accounts?.account_type
+            user_name: userProfile?.full_name || 'Unknown',
+            user_email: userProfile?.email || '',
+            account_number: account?.account_number,
+            account_type: account?.account_type
           };
         });
 
-        // Format remittance transactions (only pending ones not yet in transactions)
-        const remittanceTransactions: Transaction[] = (remittancesData || [])
-          .filter(r => r.status === 'pending') // Only show pending remittances separately
-          .map(r => {
-            const profiles = r.profiles as any;
-            const accounts = r.accounts as any;
-            
-            return {
-              id: r.id,
-              account_id: r.account_id,
-              transaction_type: 'international_transfer',
-              amount: r.amount,
-              description: `International Transfer to ${r.recipient_name}`,
-              created_at: r.created_at,
-              status: r.status,
-              type: 'international_transfer',
-              user_name: profiles?.full_name || 'Unknown',
-              user_email: profiles?.email || '',
-              account_number: accounts?.account_number || 'N/A',
-              account_type: accounts?.account_type || 'International'
-            };
-          });
+        // Format remittance transactions
+        const remittanceTransactions: Transaction[] = (remittancesData || []).map(r => {
+          const account = accountData?.find(a => a.id === r.account_id);
+          const userProfile = profileData?.find(p => p.id === r.user_id);
+          
+          return {
+            id: r.id,
+            account_id: r.account_id,
+            transaction_type: 'international_transfer',
+            amount: r.amount,
+            description: `International Transfer to ${r.recipient_name}`,
+            created_at: r.created_at,
+            status: r.status,
+            type: 'international_transfer',
+            user_name: userProfile?.full_name || 'Unknown',
+            user_email: userProfile?.email || '',
+            account_number: account?.account_number || 'N/A',
+            account_type: account?.account_type || 'International'
+          };
+        });
 
-        // Combine all transactions (regular transactions already include approved deposits)
+        // Combine all transactions
         const allTransactions = [
           ...regularTransactions, 
           ...remittanceTransactions
@@ -113,6 +138,7 @@ export const AdminTransactions = () => {
           .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
           .slice(0, 50);
 
+        console.log('Processed', allTransactions.length, 'total transactions');
         setTransactions(allTransactions);
       } catch (error) {
         console.error('Error fetching transactions:', error);
@@ -122,6 +148,27 @@ export const AdminTransactions = () => {
     };
 
     fetchTransactions();
+
+    // Subscribe to transaction changes for real-time updates
+    const channel = supabase
+      .channel('admin-transactions-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'transactions'
+        },
+        (payload) => {
+          console.log('Transaction change detected:', payload);
+          fetchTransactions();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   const getStatusColor = (status: string) => {

@@ -175,6 +175,31 @@ const Dashboard = () => {
       setPendingLoanPayments(loanPaymentsResult.data || []);
       
       console.log('Set pending loan payments:', loanPaymentsResult.data || []);
+
+      // Subscribe to transaction changes for real-time updates
+      if (accountsResult.data && accountsResult.data.length > 0) {
+        const accountIds = accountsResult.data.map(acc => acc.id);
+        const channel = supabase
+          .channel('user-transactions-changes')
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'transactions',
+              filter: `account_id=in.(${accountIds.join(',')})`
+            },
+            (payload) => {
+              console.log('User transaction change detected:', payload);
+              fetchDashboardData();
+            }
+          )
+          .subscribe();
+
+        return () => {
+          supabase.removeChannel(channel);
+        };
+      }
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
     } finally {

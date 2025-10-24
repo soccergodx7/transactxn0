@@ -122,6 +122,27 @@ export const AdminCreatedTransactions = () => {
 
   useEffect(() => {
     fetchAdminTransactions();
+
+    // Subscribe to transaction changes for real-time updates
+    const channel = supabase
+      .channel('admin-created-transactions-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'transactions'
+        },
+        (payload) => {
+          console.log('Admin transaction change detected:', payload);
+          fetchAdminTransactions();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   const handleEditTransaction = (transaction: AdminTransaction) => {
