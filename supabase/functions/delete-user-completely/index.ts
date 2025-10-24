@@ -39,14 +39,14 @@ serve(async (req) => {
       )
     }
 
-    // Check if user is admin
-    const { data: profile } = await supabaseAdmin
-      .from('profiles')
+    // Check if user is admin (using user_roles table for proper security)
+    const { data: userRole } = await supabaseAdmin
+      .from('user_roles')
       .select('role')
-      .eq('id', user.user.id)
+      .eq('user_id', user.user.id)
       .single()
 
-    if (profile?.role !== 'admin') {
+    if (userRole?.role !== 'admin') {
       return new Response(
         JSON.stringify({ error: 'Admin access required' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
