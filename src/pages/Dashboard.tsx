@@ -105,10 +105,12 @@ const Dashboard = () => {
             .order('created_at', { ascending: false })
             .limit(5),
           // International transfers (foreign remittances) as transactions
+          // Only fetch pending ones (completed/approved already appear as transactions)
           supabase
             .from('foreign_remittances')
             .select('*')
             .eq('user_id', user.id)
+            .eq('status', 'pending')
             .order('created_at', { ascending: false })
             .limit(5)
         ]).then(([transactionsResult, remittancesResult]) => {

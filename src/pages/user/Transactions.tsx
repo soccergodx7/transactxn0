@@ -93,11 +93,13 @@ export const Transactions = () => {
 
       console.log('Found regular transactions:', transactionsData?.length || 0);
 
-      // Step 3: Fetch international transfers (foreign remittances) - simplified query
+      // Step 3: Fetch international transfers (foreign remittances) - only pending ones
+      // (completed/approved remittances already appear as transactions)
       const { data: remittancesData, error: remittancesError } = await supabase
         .from('foreign_remittances')
         .select('*')
         .eq('user_id', user.id)
+        .eq('status', 'pending')
         .order('created_at', { ascending: false });
 
       if (remittancesError) {
