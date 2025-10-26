@@ -99,6 +99,23 @@ serve(async (req) => {
 
     console.log('User completely deleted:', userId)
 
+    // Log admin activity
+    try {
+      await supabaseAdmin
+        .from('admin_activities')
+        .insert({
+          admin_id: user.user.id,
+          action: 'user_deleted',
+          details: JSON.stringify({
+            deleted_user_id: userId,
+            deleted_at: new Date().toISOString()
+          })
+        });
+    } catch (logError) {
+      console.error('Failed to log admin activity:', logError);
+      // Don't fail the deletion if logging fails
+    }
+
     return new Response(
       JSON.stringify({ 
         success: true, 
