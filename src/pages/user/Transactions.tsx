@@ -195,10 +195,29 @@ export const Transactions = () => {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'completed': return 'bg-green-100 text-green-800';
-      case 'pending': return 'bg-yellow-100 text-yellow-800';
-      case 'failed': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'completed':
+      case 'approved': 
+        return 'bg-green-100 text-green-800';
+      case 'pending': 
+        return 'bg-yellow-100 text-yellow-800';
+      case 'rejected':
+      case 'cancelled':
+      case 'failed': 
+        return 'bg-red-100 text-red-800';
+      default: 
+        return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case 'approved': return 'Completed';
+      case 'completed': return 'Completed';
+      case 'pending': return 'Pending';
+      case 'rejected': return 'Rejected';
+      case 'cancelled': return 'Cancelled';
+      case 'failed': return 'Failed';
+      default: return status;
     }
   };
 
@@ -374,7 +393,7 @@ export const Transactions = () => {
                       {formatTransactionAmount(transaction.amount, transaction.transaction_type)}
                     </div>
                     <Badge className={getStatusColor(transaction.status)}>
-                      {transaction.status}
+                      {getStatusLabel(transaction.status)}
                     </Badge>
                   </div>
                 </div>

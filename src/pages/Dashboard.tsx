@@ -406,18 +406,21 @@ const Dashboard = () => {
                             </div>
                             <Badge 
                               variant={
-                                transaction.status === 'completed' ? 'default' : 
+                                transaction.status === 'completed' || transaction.status === 'approved' ? 'default' : 
                                 transaction.status === 'pending' ? 'secondary' : 
                                 'destructive'
                               }
                               className={
-                                transaction.status === 'completed' ? 'bg-green-100 text-green-800 hover:bg-green-100' : 
+                                transaction.status === 'completed' || transaction.status === 'approved' ? 'bg-green-100 text-green-800 hover:bg-green-100' : 
                                 transaction.status === 'pending' ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-100' : 
+                                transaction.status === 'rejected' ? 'bg-red-100 text-red-800 hover:bg-red-100' : 
                                 ''
                               }
                             >
                               {transaction.status === 'pending' ? 'Pending' : 
-                               transaction.status === 'completed' ? 'Completed' : 
+                               transaction.status === 'completed' || transaction.status === 'approved' ? 'Completed' : 
+                               transaction.status === 'rejected' ? 'Rejected' :
+                               transaction.status === 'cancelled' ? 'Cancelled' :
                                'Failed'}
                             </Badge>
                           </div>
