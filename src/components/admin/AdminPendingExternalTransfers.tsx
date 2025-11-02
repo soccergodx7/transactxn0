@@ -47,7 +47,7 @@ export const AdminPendingExternalTransfers = () => {
           accounts(
             account_number,
             account_type,
-            profiles(full_name, email)
+            profiles!fk_accounts_user_id(full_name, email)
           )
         `)
         .eq('status', 'pending')
