@@ -17,6 +17,7 @@ import AdminSignup from "./pages/AdminSignup";
 import Dashboard from "./pages/Dashboard";
 import AdminDashboard from "./pages/AdminDashboard";
 import AccountApplication from "./pages/AccountApplication";
+import { KYC } from "./pages/user/KYC";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -61,6 +62,7 @@ const App = () => (
               
               {/* Protected authenticated pages (already have their own auth guards) */}
               <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/kyc" element={<KYC />} />
               <Route path="/admin-dashboard" element={<AdminDashboard />} />
               
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

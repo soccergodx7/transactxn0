@@ -648,6 +648,7 @@ export type Database = {
       }
       kyc_documents: {
         Row: {
+          admin_notes: string | null
           document_type: string
           document_url: string
           id: string
@@ -659,6 +660,7 @@ export type Database = {
           verification_status: Database["public"]["Enums"]["kyc_status"]
         }
         Insert: {
+          admin_notes?: string | null
           document_type: string
           document_url: string
           id?: string
@@ -670,6 +672,7 @@ export type Database = {
           verification_status?: Database["public"]["Enums"]["kyc_status"]
         }
         Update: {
+          admin_notes?: string | null
           document_type?: string
           document_url?: string
           id?: string
@@ -1576,6 +1579,10 @@ export type Database = {
       }
       check_transfer_limit: {
         Args: { p_account_id: string; p_amount: number }
+        Returns: Json
+      }
+      create_kyc_from_application: {
+        Args: { p_application_id: string; p_user_id: string }
         Returns: Json
       }
       delete_user_completely: {

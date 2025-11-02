@@ -1,8 +1,10 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 import { 
   Upload, 
   FileText, 
@@ -11,48 +13,75 @@ import {
   XCircle, 
   AlertCircle,
   Download,
-  Trash2
+  Shield
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
 interface KYCDocument {
   id: string;
-  type: string;
-  name: string;
-  status: 'pending' | 'approved' | 'rejected';
-  uploadDate: string;
-  size: string;
+  document_type: string;
+  document_url: string;
+  verification_status: string;
+  uploaded_at: string;
+  rejection_reason?: string;
 }
 
 export const KYC = () => {
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const [documents, setDocuments] = useState<KYCDocument[]>([
-    {
-      id: "1",
-      type: "passport",
-      name: "passport_john_doe.pdf",
-      status: "approved",
-      uploadDate: "2024-01-15",
-      size: "2.1 MB"
-    },
-    {
-      id: "2",
-      type: "utility_bill",
-      name: "electric_bill_january.pdf",
-      status: "pending",
-      uploadDate: "2024-01-20",
-      size: "1.5 MB"
-    }
-  ]);
+  const [documents, setDocuments] = useState<KYCDocument[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedDocType, setSelectedDocType] = useState<string>("");
 
   const documentTypes = [
-    { value: "passport", label: "Passport", required: true },
-    { value: "drivers_license", label: "Driver's License", required: false },
-    { value: "national_id", label: "National ID", required: true },
-    { value: "utility_bill", label: "Utility Bill", required: true }
+    { value: "Passport", label: "Passport" },
+    { value: "Driver's License", label: "Driver's License" },
+    { value: "National ID Card", label: "National ID Card" },
+    { value: "Utility Bill", label: "Utility Bill" },
+    { value: "Bank Statement", label: "Bank Statement" },
+    { value: "Tax Notice", label: "Tax Notice" },
+    { value: "Lease Agreement", label: "Lease Agreement" },
+    { value: "Other", label: "Other Document" }
   ];
+
+  useEffect(() => {
+    fetchDocuments();
+  }, []);
+
+  const fetchDocuments = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast({
+          title: "Error",
+          description: "Please log in to view your documents",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('kyc_documents')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('uploaded_at', { ascending: false });
+
+      if (error) throw error;
+
+      setDocuments(data || []);
+    } catch (error) {
+      console.error('Error fetching documents:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load documents",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -76,6 +105,15 @@ export const KYC = () => {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    if (!selectedDocType) {
+      toast({
+        title: "Document type required",
+        description: "Please select a document type before uploading.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (file.size > 5 * 1024 * 1024) {
       toast({
         title: "File too large",
@@ -87,38 +125,84 @@ export const KYC = () => {
 
     setUploading(true);
 
-    // Simulate file upload
-    setTimeout(() => {
-      const newDocument: KYCDocument = {
-        id: Date.now().toString(),
-        type: "new_document",
-        name: file.name,
-        status: "pending",
-        uploadDate: new Date().toISOString().split('T')[0],
-        size: `${(file.size / 1024 / 1024).toFixed(1)} MB`
-      };
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("User not authenticated");
 
-      setDocuments(prev => [...prev, newDocument]);
-      setUploading(false);
+      // Upload to storage
+      const fileName = `${user.id}/${Date.now()}_${file.name}`;
+      const { error: uploadError } = await supabase.storage
+        .from('kyc-documents')
+        .upload(fileName, file);
+
+      if (uploadError) throw uploadError;
+
+      // Create database record
+      const { error: insertError } = await supabase
+        .from('kyc_documents')
+        .insert({
+          user_id: user.id,
+          document_type: selectedDocType,
+          document_url: fileName,
+          verification_status: 'pending'
+        });
+
+      if (insertError) throw insertError;
 
       toast({
         title: "Document uploaded",
         description: "Your document has been uploaded and is pending review.",
       });
-    }, 2000);
+
+      setSelectedDocType("");
+      fetchDocuments();
+    } catch (error) {
+      console.error('Error uploading document:', error);
+      toast({
+        title: "Upload failed",
+        description: "Failed to upload document. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
   };
 
-  const handleDelete = (id: string) => {
-    setDocuments(prev => prev.filter(doc => doc.id !== id));
-    toast({
-      title: "Document deleted",
-      description: "The document has been removed successfully.",
-    });
+  const handleDownload = async (doc: KYCDocument) => {
+    try {
+      const { data, error } = await supabase.storage
+        .from('kyc-documents')
+        .createSignedUrl(doc.document_url, 3600);
+
+      if (error) throw error;
+
+      if (data?.signedUrl) {
+        window.open(data.signedUrl, '_blank');
+      }
+    } catch (error) {
+      console.error('Error downloading document:', error);
+      toast({
+        title: "Error",
+        description: "Failed to download document",
+        variant: "destructive",
+      });
+    }
   };
 
-  const approvedDocs = documents.filter(doc => doc.status === 'approved').length;
-  const totalRequired = documentTypes.filter(type => type.required).length;
-  const verificationProgress = (approvedDocs / totalRequired) * 100;
+  const approvedDocs = documents.filter(doc => doc.verification_status === 'approved').length;
+  const totalDocs = documents.length;
+  const verificationProgress = totalDocs > 0 ? (approvedDocs / totalDocs) * 100 : 0;
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -132,7 +216,7 @@ export const KYC = () => {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <CheckCircle className="h-5 w-5" />
+            <Shield className="h-5 w-5" />
             Verification Status
           </CardTitle>
           <CardDescription>
@@ -144,16 +228,16 @@ export const KYC = () => {
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium">Progress</span>
               <span className="text-sm text-muted-foreground">
-                {approvedDocs} of {totalRequired} required documents approved
+                {approvedDocs} of {totalDocs} documents approved
               </span>
             </div>
             <Progress value={verificationProgress} className="h-2" />
             <div className="flex items-center gap-2">
-              {verificationProgress === 100 ? (
+              {approvedDocs > 0 && approvedDocs === totalDocs ? (
                 <>
                   <CheckCircle className="h-4 w-4 text-green-600" />
                   <span className="text-sm text-green-600 font-medium">
-                    Verification Complete
+                    All Documents Verified
                   </span>
                 </>
               ) : (
@@ -182,6 +266,22 @@ export const KYC = () => {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="doc-type">Document Type</Label>
+              <Select value={selectedDocType} onValueChange={setSelectedDocType}>
+                <SelectTrigger id="doc-type">
+                  <SelectValue placeholder="Select document type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {documentTypes.map((type) => (
+                    <SelectItem key={type.value} value={type.value}>
+                      {type.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-8 text-center">
               <input
                 ref={fileInputRef}
@@ -201,33 +301,11 @@ export const KYC = () => {
               </div>
               <Button
                 onClick={() => fileInputRef.current?.click()}
-                disabled={uploading}
+                disabled={uploading || !selectedDocType}
                 className="mt-4"
               >
-                {uploading ? "Uploading..." : "Select Files"}
+                {uploading ? "Uploading..." : "Select File"}
               </Button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {documentTypes.map((type) => (
-                <div
-                  key={type.value}
-                  className="flex items-center justify-between p-3 border rounded-lg"
-                >
-                  <div className="flex items-center gap-3">
-                    <FileText className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-sm font-medium">{type.label}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {type.required ? "Required" : "Optional"}
-                      </p>
-                    </div>
-                  </div>
-                  <Badge variant={type.required ? "default" : "secondary"}>
-                    {type.required ? "Required" : "Optional"}
-                  </Badge>
-                </div>
-              ))}
             </div>
           </div>
         </CardContent>
@@ -257,35 +335,35 @@ export const KYC = () => {
                   key={document.id}
                   className="flex items-center justify-between p-4 border rounded-lg"
                 >
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-4 flex-1">
                     <FileText className="h-8 w-8 text-muted-foreground" />
-                    <div>
-                      <p className="font-medium">{document.name}</p>
+                    <div className="flex-1">
+                      <p className="font-medium">{document.document_type}</p>
                       <p className="text-sm text-muted-foreground">
-                        Uploaded: {new Date(document.uploadDate).toLocaleDateString()} • {document.size}
+                        Uploaded: {new Date(document.uploaded_at).toLocaleDateString()}
                       </p>
+                      {document.rejection_reason && (
+                        <p className="text-sm text-destructive mt-1">
+                          Reason: {document.rejection_reason}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="flex items-center gap-2">
-                      {getStatusIcon(document.status)}
-                      <Badge className={getStatusColor(document.status)}>
-                        {document.status}
+                      {getStatusIcon(document.verification_status)}
+                      <Badge className={getStatusColor(document.verification_status)}>
+                        {document.verification_status}
                       </Badge>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <Button variant="outline" size="icon" className="h-8 w-8">
-                        <Download className="h-4 w-4" />
-                      </Button>
-                      <Button 
-                        variant="outline" 
-                        size="icon" 
-                        className="h-8 w-8"
-                        onClick={() => handleDelete(document.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+                    <Button 
+                      variant="outline" 
+                      size="icon" 
+                      className="h-8 w-8"
+                      onClick={() => handleDownload(document)}
+                    >
+                      <Download className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
               ))}
