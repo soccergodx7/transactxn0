@@ -365,8 +365,8 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
         <div className="flex-1 min-h-0">
           <Tabs defaultValue="personal" className="h-full flex flex-col">
             <TabsList className="grid w-full grid-cols-6 flex-shrink-0">
-              <TabsTrigger value="personal">Personal Information</TabsTrigger>
-              <TabsTrigger value="contact">Contact Information</TabsTrigger>
+              <TabsTrigger value="personal">Personal Info</TabsTrigger>
+              <TabsTrigger value="contact">Contact Info</TabsTrigger>
               <TabsTrigger value="nextofkin">Next of Kin</TabsTrigger>
               <TabsTrigger value="loansettings">Loan Settings</TabsTrigger>
               <TabsTrigger value="transfercodes">Transfer Codes</TabsTrigger>
