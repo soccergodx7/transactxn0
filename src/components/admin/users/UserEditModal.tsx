@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { User, Contact, Users, Save, X, DollarSign, AlertCircle, Shield, Clock, AlertTriangle } from "lucide-react";
+import { User, Contact, Users, Save, X, DollarSign, AlertCircle, Shield, Clock, AlertTriangle, Eye, EyeOff, Key } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 
 interface UserData {
@@ -80,6 +80,13 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     last_failed_attempt: string | null;
   } | null>(null);
   const [loadingSecuritySettings, setLoadingSecuritySettings] = useState(false);
+
+  // Password reset state
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [resetPasswordLoading, setResetPasswordLoading] = useState(false);
 
   useEffect(() => {
     if (user && open) {
@@ -253,6 +260,63 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    if (!user) return;
+
+    // Validate passwords match
+    if (newPassword !== confirmPassword) {
+      toast({
+        title: "Error",
+        description: "Passwords do not match",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate password length
+    if (newPassword.length < 8) {
+      toast({
+        title: "Error",
+        description: "Password must be at least 8 characters",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      setResetPasswordLoading(true);
+      
+      const { data, error } = await supabase.functions.invoke('admin-reset-password', {
+        body: {
+          user_id: formData.id,
+          new_password: newPassword
+        }
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Success",
+        description: "Password reset successfully",
+      });
+
+      // Clear password fields
+      setNewPassword("");
+      setConfirmPassword("");
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
+    } catch (error) {
+      console.error('Error resetting password:', error);
+      toast({
+        title: "Error",
+        description: "Failed to reset password",
+        variant: "destructive",
+      });
+    } finally {
+      setResetPasswordLoading(false);
     }
   };
 
@@ -885,6 +949,96 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                         )}
                       </>
                     )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Key className="h-4 w-4" />
+                      Reset Password
+                    </CardTitle>
+                    <CardDescription>
+                      Set a new password for this user
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label htmlFor="new_password">New Password</Label>
+                      <div className="relative">
+                        <Input
+                          id="new_password"
+                          type={showNewPassword ? "text" : "password"}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="Enter new password"
+                          className={newPassword && newPassword.length < 8 ? "border-destructive" : ""}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                          onClick={() => setShowNewPassword(!showNewPassword)}
+                        >
+                          {showNewPassword ? (
+                            <EyeOff className="h-4 w-4 text-muted-foreground" />
+                          ) : (
+                            <Eye className="h-4 w-4 text-muted-foreground" />
+                          )}
+                        </Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {newPassword.length > 0 ? `${newPassword.length} characters` : "Minimum 8 characters required"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="confirm_password">Confirm Password</Label>
+                      <div className="relative">
+                        <Input
+                          id="confirm_password"
+                          type={showConfirmPassword ? "text" : "password"}
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder="Confirm new password"
+                          className={confirmPassword && confirmPassword !== newPassword ? "border-destructive" : ""}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        >
+                          {showConfirmPassword ? (
+                            <EyeOff className="h-4 w-4 text-muted-foreground" />
+                          ) : (
+                            <Eye className="h-4 w-4 text-muted-foreground" />
+                          )}
+                        </Button>
+                      </div>
+                      {confirmPassword && confirmPassword !== newPassword && (
+                        <p className="text-xs text-destructive mt-1">
+                          Passwords do not match
+                        </p>
+                      )}
+                    </div>
+
+                    <Button
+                      onClick={handleResetPassword}
+                      disabled={
+                        resetPasswordLoading || 
+                        !newPassword || 
+                        !confirmPassword || 
+                        newPassword !== confirmPassword ||
+                        newPassword.length < 8
+                      }
+                      className="w-full"
+                    >
+                      <Key className="h-4 w-4 mr-2" />
+                      {resetPasswordLoading ? "Resetting..." : "Reset Password"}
+                    </Button>
                   </CardContent>
                 </Card>
               </TabsContent>
