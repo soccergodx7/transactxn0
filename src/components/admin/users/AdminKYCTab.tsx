@@ -47,7 +47,7 @@ export const AdminKYCTab = () => {
           admin_notes,
           document_url,
           rejection_reason,
-          profiles!kyc_documents_user_id_fkey(
+          profiles(
             full_name,
             email
           )
