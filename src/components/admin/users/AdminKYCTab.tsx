@@ -36,38 +36,50 @@ export const AdminKYCTab = () => {
     try {
       setKycLoading(true);
       
-      const { data: kycDocs, error } = await supabase
+      // Fetch KYC documents
+      const { data: kycDocs, error: kycError } = await supabase
         .from('kyc_documents')
-        .select(`
-          id,
-          user_id,
-          document_type,
-          verification_status,
-          uploaded_at,
-          admin_notes,
-          document_url,
-          rejection_reason,
-          profiles(
-            full_name,
-            email
-          )
-        `)
+        .select('*')
         .order('uploaded_at', { ascending: false });
 
-      if (error) throw error;
+      if (kycError) throw kycError;
+
+      if (!kycDocs || kycDocs.length === 0) {
+        setKycDocuments([]);
+        return;
+      }
+
+      // Get unique user IDs
+      const userIds = [...new Set(kycDocs.map(doc => doc.user_id))];
+
+      // Fetch profiles for these users
+      const { data: profiles, error: profilesError } = await supabase
+        .from('profiles')
+        .select('id, full_name, email')
+        .in('id', userIds);
+
+      if (profilesError) throw profilesError;
+
+      // Create a map of user profiles
+      const profileMap = new Map(
+        (profiles || []).map(p => [p.id, p])
+      );
 
       // Transform data to match interface
-      const transformedDocs: KYCDocument[] = (kycDocs || []).map((doc: any) => ({
-        id: doc.id,
-        user_name: doc.profiles?.full_name || 'Unknown User',
-        user_email: doc.profiles?.email || 'No email',
-        document_type: doc.document_type,
-        verification_status: doc.verification_status,
-        uploaded_at: doc.uploaded_at,
-        document_url: doc.document_url,
-        admin_notes: doc.admin_notes || '',
-        rejection_reason: doc.rejection_reason || ''
-      }));
+      const transformedDocs: KYCDocument[] = kycDocs.map((doc: any) => {
+        const profile = profileMap.get(doc.user_id);
+        return {
+          id: doc.id,
+          user_name: profile?.full_name || 'Unknown User',
+          user_email: profile?.email || 'No email',
+          document_type: doc.document_type,
+          verification_status: doc.verification_status,
+          uploaded_at: doc.uploaded_at,
+          document_url: doc.document_url,
+          admin_notes: doc.admin_notes || '',
+          rejection_reason: doc.rejection_reason || ''
+        };
+      });
 
       setKycDocuments(transformedDocs);
     } catch (error) {
