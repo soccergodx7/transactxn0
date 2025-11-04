@@ -618,30 +618,23 @@ export const AdminAccountsTab = () => {
             </div>
 
             <div className="space-y-2">
-              <Label>Transaction Date</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn(
-                      "w-full justify-start text-left font-normal",
-                      !transactionDate && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {transactionDate ? format(transactionDate, "PPP") : <span>Pick a date</span>}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={transactionDate}
-                    onSelect={(date) => date && setTransactionDate(date)}
-                    initialFocus
-                    className="pointer-events-auto"
-                  />
-                </PopoverContent>
-              </Popover>
+              <Label htmlFor="transaction-date">Transaction Date</Label>
+              <Input
+                id="transaction-date"
+                type="date"
+                value={transactionDate ? format(transactionDate, "yyyy-MM-dd") : ""}
+                onChange={(e) => {
+                  const date = new Date(e.target.value);
+                  if (!isNaN(date.getTime())) {
+                    setTransactionDate(date);
+                  }
+                }}
+                placeholder="YYYY-MM-DD"
+                max={format(new Date(), "yyyy-MM-dd")}
+              />
+              <p className="text-xs text-muted-foreground">
+                Format: YYYY-MM-DD (e.g., {format(new Date(), "yyyy-MM-dd")})
+              </p>
             </div>
           </div>
           

@@ -1545,15 +1545,25 @@ export type Database = {
         Args: { transaction_id: string }
         Returns: Json
       }
-      admin_update_transaction: {
-        Args: {
-          new_amount?: number
-          new_description?: string
-          new_status?: Database["public"]["Enums"]["transaction_status"]
-          transaction_id: string
-        }
-        Returns: Json
-      }
+      admin_update_transaction:
+        | {
+            Args: {
+              new_amount?: number
+              new_date?: string
+              new_description?: string
+              transaction_id: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              new_amount?: number
+              new_description?: string
+              new_status?: Database["public"]["Enums"]["transaction_status"]
+              transaction_id: string
+            }
+            Returns: Json
+          }
       admin_update_user_role: {
         Args: {
           new_role: Database["public"]["Enums"]["app_role"]

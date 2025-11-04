@@ -74,7 +74,8 @@ export const EditTransactionModal = ({
       const { data, error } = await supabase.rpc('admin_update_transaction', {
         transaction_id: transaction.id,
         new_amount: parseFloat(formData.amount),
-        new_description: formData.description.trim()
+        new_description: formData.description.trim(),
+        new_date: formData.date ? new Date(formData.date).toISOString() : null
       });
 
       if (error) throw error;
@@ -185,11 +186,19 @@ export const EditTransactionModal = ({
             <Label htmlFor="date">Transaction Date</Label>
             <Input
               id="date"
-              type="datetime-local"
-              value={formData.date}
-              onChange={(e) => handleInputChange('date', e.target.value)}
+              type="date"
+              value={formData.date ? formData.date.slice(0, 10) : ""}
+              onChange={(e) => {
+                const dateValue = e.target.value;
+                if (dateValue) {
+                  handleInputChange('date', `${dateValue}T00:00:00`);
+                }
+              }}
               className={errors.date ? 'border-red-500' : ''}
             />
+            <p className="text-xs text-muted-foreground mt-1">
+              Format: YYYY-MM-DD
+            </p>
             {errors.date && (
               <p className="text-sm text-red-500 mt-1">{errors.date}</p>
             )}
