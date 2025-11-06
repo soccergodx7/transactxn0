@@ -125,6 +125,11 @@ export const InternationalTransfer = () => {
   };
 
   const handleInputChange = (field: string, value: string) => {
+    // Auto-convert SWIFT code to uppercase and remove non-alphanumeric characters
+    if (field === 'swiftCode') {
+      value = value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    }
+    
     setFormData(prev => ({
       ...prev,
       [field]: value
@@ -154,9 +159,23 @@ export const InternationalTransfer = () => {
       errors.amount = 'Your account balance is insufficient for this transfer';
     }
 
-    // Validate SWIFT code format
-    if (formData.swiftCode && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(formData.swiftCode.toUpperCase())) {
-      errors.swiftCode = 'Please enter a valid SWIFT/BIC code';
+    // Validate SWIFT code format (8 or 11 alphanumeric characters)
+    if (formData.swiftCode) {
+      const swiftUpper = formData.swiftCode.toUpperCase();
+      const swiftLength = swiftUpper.length;
+      
+      // SWIFT must be 8 or 11 characters
+      if (swiftLength !== 8 && swiftLength !== 11) {
+        errors.swiftCode = 'SWIFT/BIC code must be 8 or 11 characters';
+      }
+      // First 6 characters must be letters (Bank code + Country code)
+      else if (!/^[A-Z]{6}/.test(swiftUpper)) {
+        errors.swiftCode = 'First 6 characters must be letters (Bank + Country code)';
+      }
+      // Remaining characters must be alphanumeric
+      else if (!/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(swiftUpper)) {
+        errors.swiftCode = 'Invalid SWIFT/BIC code format';
+      }
     }
 
     setValidationErrors(errors);
@@ -374,10 +393,13 @@ export const InternationalTransfer = () => {
                       id="swiftCode"
                       value={formData.swiftCode}
                       onChange={(e) => handleInputChange('swiftCode', e.target.value)}
-                      placeholder="e.g., CHASUS33"
-                      className={`uppercase ${validationErrors.swiftCode ? 'border-red-500' : ''}`}
+                      placeholder="e.g., CHASUS33 or CHASUS33XXX"
+                      className={validationErrors.swiftCode ? 'border-red-500' : ''}
                       maxLength={11}
                     />
+                    <p className="text-xs text-muted-foreground">
+                      8-11 alphanumeric characters (automatically converted to uppercase)
+                    </p>
                     {validationErrors.swiftCode && (
                       <p className="text-sm text-red-500">{validationErrors.swiftCode}</p>
                     )}

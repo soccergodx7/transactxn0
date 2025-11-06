@@ -193,37 +193,25 @@ export const IdentityVerificationStep = ({ form }: IdentityVerificationStepProps
             name="proofOfAddressDate"
             render={({ field }) => (
               <FormItem className="flex flex-col">
-                <FormLabel>Issue Date</FormLabel>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <FormControl>
-                      <Button
-                        variant="outline"
-                        className={cn(
-                          'w-full pl-3 text-left font-normal',
-                          !field.value && 'text-muted-foreground'
-                        )}
-                      >
-                        {field.value ? (
-                          format(field.value, 'PPP')
-                        ) : (
-                          <span>Pick a date</span>
-                        )}
-                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                      </Button>
-                    </FormControl>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={field.value || undefined}
-                      onSelect={field.onChange}
-                      disabled={(date) => date > new Date()}
-                      initialFocus
-                      className="pointer-events-auto"
-                    />
-                  </PopoverContent>
-                </Popover>
+                <FormLabel>Issue Date *</FormLabel>
+                <FormControl>
+                  <Input
+                    type="date"
+                    value={field.value ? format(field.value, "yyyy-MM-dd") : ""}
+                    onChange={(e) => {
+                      const date = new Date(e.target.value);
+                      if (!isNaN(date.getTime())) {
+                        field.onChange(date);
+                      }
+                    }}
+                    max={format(new Date(), "yyyy-MM-dd")}
+                    placeholder="YYYY-MM-DD"
+                    className="w-full"
+                  />
+                </FormControl>
+                <FormDescription className="text-xs text-muted-foreground">
+                  Format: YYYY-MM-DD (e.g., 2024-12-15). Document must be dated within the last 3 months.
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
