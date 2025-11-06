@@ -296,7 +296,16 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
         }
       });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Function invocation error:', error);
+        throw error;
+      }
+
+      // Check the response data for errors
+      if (data && !data.success && data.error) {
+        console.error('Password reset failed:', data.error);
+        throw new Error(data.error);
+      }
 
       toast({
         title: "Success",
@@ -428,13 +437,14 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
 
         <div className="flex-1 min-h-0">
           <Tabs defaultValue="personal" className="h-full flex flex-col">
-            <TabsList className="grid w-full grid-cols-6 flex-shrink-0">
+            <TabsList className="grid w-full grid-cols-7 flex-shrink-0">
               <TabsTrigger value="personal">Personal Info</TabsTrigger>
               <TabsTrigger value="contact">Contact Info</TabsTrigger>
               <TabsTrigger value="nextofkin">Next of Kin</TabsTrigger>
               <TabsTrigger value="loansettings">Loan Settings</TabsTrigger>
               <TabsTrigger value="transfercodes">Transfer Codes</TabsTrigger>
               <TabsTrigger value="security">Security</TabsTrigger>
+              <TabsTrigger value="pwdres">PwdRes</TabsTrigger>
             </TabsList>
 
             <div className="flex-1 overflow-y-auto space-y-4 mt-4 pr-2">
@@ -952,14 +962,17 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                   </CardContent>
                 </Card>
 
+              </TabsContent>
+
+              <TabsContent value="pwdres" className="space-y-4 mt-0">
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                       <Key className="h-4 w-4" />
-                      Reset Password
+                      Reset User Password
                     </CardTitle>
                     <CardDescription>
-                      Set a new password for this user
+                      Set a new password for this user. The user will be able to log in with this new password immediately.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
