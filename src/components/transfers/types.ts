@@ -4,6 +4,7 @@ export interface Account {
   account_number: string;
   balance: number;
   status: string;
+  currency: string;
 }
 
 export interface Transfer {

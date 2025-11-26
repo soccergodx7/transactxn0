@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatAmount, cn } from "@/lib/utils";
+import { formatAmount, cn, formatCurrencyAmount } from "@/lib/utils";
 import { CreditCard, EyeOff, Search, Users, ChevronDown, ChevronUp, Plus, CalendarIcon, DollarSign } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -27,6 +27,7 @@ interface Account {
   created_at: string;
   user_id: string;
   hidden: boolean;
+  currency: string;
   profiles: {
     full_name: string;
     email: string;
@@ -405,10 +406,17 @@ export const AdminAccountsTab = () => {
                                     )}
                                   </div>
                                 </TableCell>
-                                <TableCell className="capitalize">{account.account_type}</TableCell>
-                                <TableCell className="font-medium">
-                                  ${formatAmount(account.balance)}
-                                </TableCell>
+                                 <TableCell className="capitalize">
+                                   <div className="flex items-center gap-2">
+                                     <span>{account.account_type}</span>
+                                     <Badge variant="outline" className="text-xs">
+                                       {account.currency || 'USD'}
+                                     </Badge>
+                                   </div>
+                                 </TableCell>
+                                 <TableCell className="font-medium">
+                                   {formatCurrencyAmount(account.balance, account.currency || 'USD')}
+                                 </TableCell>
                                  <TableCell>
                                    <Badge className={getStatusColor(account.status)}>
                                      {account.status === 'awaiting_deposit' ? 'awaiting initial deposit' : account.status}

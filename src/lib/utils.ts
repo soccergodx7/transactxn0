@@ -25,3 +25,23 @@ export function capitalizeAccountType(accountType: string): string {
   if (!accountType) return '';
   return accountType.charAt(0).toUpperCase() + accountType.slice(1).toLowerCase();
 }
+
+export const SUPPORTED_CURRENCIES = {
+  USD: { symbol: '$', label: 'US Dollar', locale: 'en-US' },
+  EUR: { symbol: '€', label: 'Euro', locale: 'de-DE' },
+  GBP: { symbol: '£', label: 'British Pound', locale: 'en-GB' }
+} as const;
+
+export type CurrencyCode = keyof typeof SUPPORTED_CURRENCIES;
+
+export function getCurrencySymbol(currency: string): string {
+  return SUPPORTED_CURRENCIES[currency as CurrencyCode]?.symbol || '$';
+}
+
+export function formatCurrencyAmount(amount: number, currency: string = 'USD'): string {
+  const currencyInfo = SUPPORTED_CURRENCIES[currency as CurrencyCode] || SUPPORTED_CURRENCIES.USD;
+  return `${currencyInfo.symbol}${amount.toLocaleString(currencyInfo.locale, { 
+    minimumFractionDigits: 2, 
+    maximumFractionDigits: 2 
+  })}`;
+}

@@ -16,6 +16,7 @@ import { Vault, CreditCard, TrendingUp, Shield, LogOut, User, Bell, Settings, Do
 import { useInactivityTimer } from "@/hooks/useInactivityTimer";
 import { useSecureNavigation } from "@/hooks/useSecureNavigation";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
+import { formatCurrencyAmount } from "@/lib/utils";
 import { Transactions } from "@/pages/user/Transactions";
 import { Transfers } from "@/pages/user/Transfers";
 import { Profile } from "@/pages/user/Profile";
@@ -312,9 +313,21 @@ const Dashboard = () => {
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="text-sm font-medium text-muted-foreground">Total Balance</p>
-                            <p className="text-3xl font-bold text-primary">
-                              ${accounts.reduce((total, acc) => total + (acc.balance || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </p>
+                             <p className="text-3xl font-bold text-primary">
+                               {(() => {
+                                 const balancesByCurrency = accounts.reduce((acc, account) => {
+                                   const curr = (account.currency as string) || 'USD';
+                                   acc[curr] = (acc[curr] || 0) + (Number(account.balance) || 0);
+                                   return acc;
+                                 }, {} as Record<string, number>);
+                                 
+                                 return Object.entries(balancesByCurrency).map(([currency, total]) => (
+                                   <div key={currency}>
+                                     {formatCurrencyAmount(total as number, currency)}
+                                   </div>
+                                 ));
+                               })()}
+                             </p>
                             <p className="text-sm text-muted-foreground">
                               Across {accounts.length} account{accounts.length !== 1 ? 's' : ''}
                             </p>
@@ -348,9 +361,9 @@ const Dashboard = () => {
                                   </div>
                                 </td>
                                 <td className="p-3 text-sm">{account.account_number}</td>
-                                <td className="p-3 text-right font-semibold">
-                                  ${account.balance?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}
-                                </td>
+                                 <td className="p-3 text-right font-semibold">
+                                   {formatCurrencyAmount(account.balance || 0, account.currency || 'USD')}
+                                 </td>
                                 <td className="p-3 text-center">
                                    <Badge 
                                      variant={
@@ -402,10 +415,10 @@ const Dashboard = () => {
                               {new Date(transaction.created_at).toLocaleDateString()}
                             </p>
                           </div>
-                          <div className="text-right">
-                            <div className="font-semibold mb-1 text-foreground">
-                              {transaction.amount > 0 ? '+' : '-'}${Math.abs(transaction.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </div>
+                           <div className="text-right">
+                             <div className="font-semibold mb-1 text-foreground">
+                               {transaction.amount > 0 ? '+' : ''}{formatCurrencyAmount(transaction.amount, accounts.find(a => a.id === transaction.account_id)?.currency || 'USD')}
+                             </div>
                             <Badge 
                               variant={
                                 transaction.status === 'completed' || transaction.status === 'approved' ? 'default' : 
