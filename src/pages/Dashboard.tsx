@@ -307,34 +307,96 @@ const Dashboard = () => {
                     <CardDescription>Your banking accounts overview</CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <div className="space-y-4">
-                      {/* Total Balance Card */}
-                      <div className="bg-gradient-to-r from-primary/10 to-primary/5 rounded-lg p-4 border">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <p className="text-sm font-medium text-muted-foreground">Total Balance</p>
-                             <p className="text-3xl font-bold text-primary">
-                               {(() => {
-                                 const balancesByCurrency = accounts.reduce((acc, account) => {
-                                   const curr = (account.currency as string) || 'USD';
-                                   acc[curr] = (acc[curr] || 0) + (Number(account.balance) || 0);
-                                   return acc;
-                                 }, {} as Record<string, number>);
-                                 
-                                 return Object.entries(balancesByCurrency).map(([currency, total]) => (
-                                   <div key={currency}>
-                                     {formatCurrencyAmount(total as number, currency)}
-                                   </div>
-                                 ));
-                               })()}
-                             </p>
-                            <p className="text-sm text-muted-foreground">
-                              Across {accounts.length} account{accounts.length !== 1 ? 's' : ''}
-                            </p>
-                          </div>
-                          <DollarSign className="h-8 w-8 text-primary" />
-                        </div>
-                      </div>
+                    <div className="space-y-6">
+                      {/* Currency Cards */}
+                      {(() => {
+                        const getCurrencyConfig = (currency: string) => {
+                          const configs: Record<string, { color: string; bgClass: string; borderClass: string; icon: string; name: string }> = {
+                            USD: { 
+                              color: 'text-blue-700', 
+                              bgClass: 'bg-gradient-to-br from-blue-50 to-blue-100/50', 
+                              borderClass: 'border-blue-200',
+                              icon: '💵', 
+                              name: 'US Dollar' 
+                            },
+                            EUR: { 
+                              color: 'text-green-700', 
+                              bgClass: 'bg-gradient-to-br from-green-50 to-green-100/50', 
+                              borderClass: 'border-green-200',
+                              icon: '💶', 
+                              name: 'Euro' 
+                            },
+                            GBP: { 
+                              color: 'text-purple-700', 
+                              bgClass: 'bg-gradient-to-br from-purple-50 to-purple-100/50', 
+                              borderClass: 'border-purple-200',
+                              icon: '💷', 
+                              name: 'British Pound' 
+                            }
+                          };
+                          return configs[currency] || { 
+                            color: 'text-gray-700', 
+                            bgClass: 'bg-gradient-to-br from-gray-50 to-gray-100/50', 
+                            borderClass: 'border-gray-200',
+                            icon: '💰', 
+                            name: currency 
+                          };
+                        };
+
+                        const currencyData = accounts.reduce((acc, account) => {
+                          const curr = (account.currency as string) || 'USD';
+                          if (!acc[curr]) {
+                            acc[curr] = { total: 0, count: 0 };
+                          }
+                          acc[curr].total += Number(account.balance) || 0;
+                          acc[curr].count += 1;
+                          return acc;
+                        }, {} as Record<string, { total: number; count: number }>);
+
+                        return (
+                          <>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                              {(Object.entries(currencyData) as [string, { total: number; count: number }][]).map(([currency, data]) => {
+                                const config = getCurrencyConfig(currency);
+                                return (
+                                  <div 
+                                    key={currency} 
+                                    className={`${config.bgClass} ${config.borderClass} rounded-lg p-4 border-2 transition-all hover:shadow-md`}
+                                  >
+                                    <div className="flex items-start justify-between mb-3">
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-2xl">{config.icon}</span>
+                                        <div>
+                                          <p className="text-xs font-medium text-muted-foreground">{config.name}</p>
+                                          <p className={`text-xs font-semibold ${config.color}`}>{currency}</p>
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <p className={`text-2xl font-bold ${config.color} mb-1`}>
+                                      {formatCurrencyAmount(data.total, currency)}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                      {data.count} account{data.count !== 1 ? 's' : ''}
+                                    </p>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            
+                            {/* Summary Statistics */}
+                            <div className="flex items-center justify-center gap-4 py-3 px-4 bg-muted/30 rounded-lg border">
+                              <div className="flex items-center gap-2">
+                                <Badge variant="secondary" className="font-semibold">
+                                  {accounts.length} Total Account{accounts.length !== 1 ? 's' : ''}
+                                </Badge>
+                                <Badge variant="default" className="bg-green-100 text-green-800 hover:bg-green-100">
+                                  {accounts.filter(a => a.status === 'active').length} Active
+                                </Badge>
+                              </div>
+                            </div>
+                          </>
+                        );
+                      })()}
 
                       {/* Accounts Table */}
                       <div className="border rounded-lg overflow-hidden">
@@ -349,7 +411,7 @@ const Dashboard = () => {
                           </thead>
                           <tbody>
                             {accounts.map((account, index) => (
-                              <tr key={account.id} className={index % 2 === 0 ? "bg-background" : "bg-muted/20"}>
+                              <tr key={account.id} className={index % 2 === 0 ? "bg-background hover:bg-muted/10" : "bg-muted/20 hover:bg-muted/30"}>
                                 <td className="p-3">
                                   <div className="flex items-center gap-2">
                                     {account.account_type === 'savings' ? (
@@ -357,7 +419,12 @@ const Dashboard = () => {
                                     ) : (
                                       <CreditCard className="h-4 w-4 text-muted-foreground" />
                                     )}
-                                    <span className="font-medium capitalize">{account.account_type}</span>
+                                    <div className="flex flex-col">
+                                      <span className="font-medium capitalize">{account.account_type}</span>
+                                      <Badge variant="outline" className="w-fit text-xs mt-1">
+                                        {account.currency || 'USD'}
+                                      </Badge>
+                                    </div>
                                   </div>
                                 </td>
                                 <td className="p-3 text-sm">{account.account_number}</td>
