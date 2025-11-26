@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ArrowRightLeft, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { parseDecimalAmount, formatAmount, capitalizeAccountType } from "@/lib/utils";
+import { parseDecimalAmount, formatAmount, capitalizeAccountType, formatCurrencyAmount } from "@/lib/utils";
 import { TransferReviewModal } from "./TransferReviewModal";
 import { TransferProgressModal } from "./TransferProgressModal";
 import { TransferConfirmation } from "./TransferConfirmation";
@@ -20,6 +20,7 @@ interface Account {
   account_number: string;
   balance: number;
   status: string;
+  currency: string;
 }
 
 interface InternalTransferFormProps {
@@ -59,6 +60,13 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
     // Check if same account
     if (formData.fromAccount === formData.toAccount && formData.fromAccount) {
       errors.toAccount = 'Cannot transfer to the same account';
+    }
+
+    // Check if currencies match
+    const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
+    const toAccount = accounts.find(acc => acc.id === formData.toAccount);
+    if (fromAccount && toAccount && fromAccount.currency !== toAccount.currency) {
+      errors.toAccount = `Cannot transfer between different currencies (${fromAccount.currency} → ${toAccount.currency})`;
     }
 
     // Check sufficient balance
@@ -200,7 +208,7 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                   <SelectContent>
                     {accounts.map((account) => (
                       <SelectItem key={account.id} value={account.id}>
-                        {capitalizeAccountType(account.account_type)} - {account.account_number} (${formatAmount(account.balance)})
+                        {capitalizeAccountType(account.account_type)} - {account.account_number} ({formatCurrencyAmount(account.balance, account.currency || 'USD')})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -219,11 +227,17 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                     <SelectValue placeholder="Select destination account" />
                   </SelectTrigger>
                   <SelectContent>
-                    {accounts.filter(acc => acc.id !== formData.fromAccount).map((account) => (
-                      <SelectItem key={account.id} value={account.id}>
-                        {capitalizeAccountType(account.account_type)} - {account.account_number}
-                      </SelectItem>
-                    ))}
+                    {accounts
+                      .filter(acc => {
+                        const fromAcc = accounts.find(a => a.id === formData.fromAccount);
+                        return acc.id !== formData.fromAccount && 
+                               (!fromAcc || acc.currency === fromAcc.currency);
+                      })
+                      .map((account) => (
+                        <SelectItem key={account.id} value={account.id}>
+                          {capitalizeAccountType(account.account_type)} - {account.account_number}
+                        </SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
                 {validationErrors.toAccount && (

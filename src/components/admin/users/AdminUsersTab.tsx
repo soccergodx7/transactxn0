@@ -73,11 +73,13 @@ export const AdminUsersTab = () => {
   const [newAccountForm, setNewAccountForm] = useState<{
     account_type: AccountType;
     balance: string;
+    currency: string;
     useAutoGenerate: boolean;
     customAccountNumber: string;
   }>({
     account_type: "checking",
     balance: "0",
+    currency: "USD",
     useAutoGenerate: true,
     customAccountNumber: "",
   });
@@ -406,6 +408,7 @@ export const AdminUsersTab = () => {
           account_type: newAccountForm.account_type as AccountType,
           account_number: accountNumber,
           balance: parseFloat(newAccountForm.balance),
+          currency: newAccountForm.currency,
           status: 'active',
         });
 
@@ -423,7 +426,8 @@ export const AdminUsersTab = () => {
 
       setNewAccountForm({ 
         account_type: "checking", 
-        balance: "0", 
+        balance: "0",
+        currency: "USD",
         useAutoGenerate: true, 
         customAccountNumber: "" 
       });
@@ -859,6 +863,20 @@ export const AdminUsersTab = () => {
                 placeholder="0.00"
               />
             </div>
+
+            <div>
+              <Label htmlFor="currency">Currency</Label>
+              <Select value={newAccountForm.currency} onValueChange={(value) => setNewAccountForm(prev => ({ ...prev, currency: value }))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="USD">🇺🇸 USD - US Dollar</SelectItem>
+                  <SelectItem value="EUR">🇪🇺 EUR - Euro</SelectItem>
+                  <SelectItem value="GBP">🇬🇧 GBP - British Pound</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <div className="flex gap-2 justify-end">
             <Button 
@@ -867,7 +885,8 @@ export const AdminUsersTab = () => {
                 setAddAccountDialogOpen(false);
                 setNewAccountForm({ 
                   account_type: "checking", 
-                  balance: "0", 
+                  balance: "0",
+                  currency: "USD",
                   useAutoGenerate: true, 
                   customAccountNumber: "" 
                 });
