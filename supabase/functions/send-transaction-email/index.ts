@@ -1,8 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.50.3';
 import { Resend } from "npm:resend@2.0.0";
-
-const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
+import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -122,20 +121,75 @@ const handler = async (req: Request): Promise<Response> => {
       processedHtml = processedHtml.replace(regex, value);
     });
 
-    // Send email
-    const emailResponse = await resend.emails.send({
-      from: `${bankName} <onboarding@resend.dev>`,
-      to: [userData.email],
-      subject: processedSubject,
-      html: processedHtml,
-    });
+    // Check if SMTP is enabled
+    const smtpEnabled = settingsData?.[0]?.smtp_enabled;
+    const smtpHost = settingsData?.[0]?.smtp_host;
+    const smtpUsername = settingsData?.[0]?.smtp_username;
+    const smtpPassword = settingsData?.[0]?.smtp_password;
+    const smtpPort = settingsData?.[0]?.smtp_port || 587;
+    const smtpUseSsl = settingsData?.[0]?.smtp_use_ssl ?? true;
+    const smtpFromEmail = settingsData?.[0]?.smtp_from_email || smtpUsername;
+    const smtpFromName = settingsData?.[0]?.smtp_from_name || bankName;
 
-    console.log("Transaction email sent successfully:", emailResponse);
+    let emailResult;
+
+    if (smtpEnabled && smtpHost && smtpUsername && smtpPassword) {
+      console.log('Sending email via SMTP:', smtpHost);
+      try {
+        const client = new SMTPClient({
+          connection: {
+            hostname: smtpHost,
+            port: smtpPort,
+            tls: smtpUseSsl,
+            auth: {
+              username: smtpUsername,
+              password: smtpPassword,
+            },
+          },
+        });
+
+        await client.send({
+          from: `${smtpFromName} <${smtpFromEmail}>`,
+          to: [userData.email],
+          subject: processedSubject,
+          content: "Please view this email in an HTML-capable client.",
+          html: processedHtml,
+        });
+
+        await client.close();
+        emailResult = { success: true, method: 'smtp' };
+        console.log("Transaction email sent successfully via SMTP");
+      } catch (smtpError: any) {
+        console.error('SMTP failed, falling back to Resend:', smtpError);
+        // Fall through to Resend
+        emailResult = null;
+      }
+    }
+
+    // Fallback to Resend
+    if (!emailResult) {
+      const resendApiKey = Deno.env.get("RESEND_API_KEY");
+      if (!resendApiKey) {
+        throw new Error('No email sending method available');
+      }
+      
+      const resend = new Resend(resendApiKey);
+      const emailResponse = await resend.emails.send({
+        from: `${bankName} <onboarding@resend.dev>`,
+        to: [userData.email],
+        subject: processedSubject,
+        html: processedHtml,
+      });
+      
+      emailResult = { success: true, method: 'resend', email_id: emailResponse.data?.id };
+      console.log("Transaction email sent successfully via Resend:", emailResponse);
+    }
 
     return new Response(JSON.stringify({ 
       success: true, 
       message: 'Transaction email sent successfully',
-      email_id: emailResponse.data?.id 
+      method: emailResult?.method,
+      email_id: emailResult?.email_id 
     }), {
       status: 200,
       headers: { "Content-Type": "application/json", ...corsHeaders }

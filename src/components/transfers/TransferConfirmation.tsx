@@ -12,10 +12,14 @@ import {
   Globe,
   Building,
   ArrowRight,
-  Copy
+  Copy,
+  Loader2
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatAmount } from "@/lib/utils";
+import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
+import { generateTransferReceipt } from "@/lib/transferReceiptGenerator";
+import { useState } from "react";
 
 interface TransferConfirmationProps {
   transferType: 'internal' | 'external' | 'international';
@@ -29,6 +33,13 @@ interface TransferConfirmationProps {
     timestamp: string;
     status: string;
     priority?: string;
+    recipientAccount?: string;
+    swiftCode?: string;
+    iban?: string;
+    recipientCountry?: string;
+    recipientAddress?: string;
+    description?: string;
+    currency?: string;
   };
   onReturnToTransfers: () => void;
   onReturnToDashboard: () => void;
@@ -41,6 +52,8 @@ export const TransferConfirmation = ({
   onReturnToDashboard
 }: TransferConfirmationProps) => {
   const { toast } = useToast();
+  const { settings } = useWebsiteSettings();
+  const [isDownloading, setIsDownloading] = useState(false);
 
   const copyReferenceNumber = () => {
     navigator.clipboard.writeText(transferData.referenceNumber);
@@ -48,6 +61,62 @@ export const TransferConfirmation = ({
       title: "Copied",
       description: "Reference number copied to clipboard",
     });
+  };
+
+  const handleDownloadReceipt = async () => {
+    if (!settings) {
+      toast({
+        title: "Error",
+        description: "Unable to load bank settings",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsDownloading(true);
+    try {
+      await generateTransferReceipt(
+        {
+          referenceNumber: transferData.referenceNumber,
+          amount: transferData.amount,
+          fromAccount: transferData.fromAccount,
+          toAccount: transferData.toAccount,
+          recipientName: transferData.recipientName,
+          recipientAccount: transferData.recipientAccount,
+          bankName: transferData.bankName,
+          swiftCode: transferData.swiftCode,
+          iban: transferData.iban,
+          recipientCountry: transferData.recipientCountry,
+          recipientAddress: transferData.recipientAddress,
+          timestamp: transferData.timestamp,
+          status: transferData.status,
+          priority: transferData.priority,
+          description: transferData.description,
+          transactionType: transferType,
+          currency: transferData.currency,
+        },
+        {
+          bankName: settings.bankName,
+          bankAddress: settings.bankAddress,
+          bankPhone: settings.bankPhone,
+          contactEmail: settings.contactEmail,
+          logoUrl: settings.logoUrl,
+        }
+      );
+      toast({
+        title: "Receipt Downloaded",
+        description: "Transfer receipt has been downloaded successfully",
+      });
+    } catch (error) {
+      console.error('Error generating receipt:', error);
+      toast({
+        title: "Download Failed",
+        description: "Failed to generate the transfer receipt",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDownloading(false);
+    }
   };
 
   const getTransferIcon = () => {
@@ -260,21 +329,39 @@ export const TransferConfirmation = ({
         </Button>
       </div>
 
-      {/* Download Receipt Option */}
-      <Card className="bg-muted/30">
-        <CardContent className="pt-6">
-          <div className="text-center space-y-3">
-            <Download className="h-8 w-8 text-muted-foreground mx-auto" />
-            <div>
-              <p className="font-medium">Need a receipt?</p>
-              <p className="text-sm text-muted-foreground">
-                A detailed transaction receipt has been sent to your email. 
-                You can also download it from your transaction history.
-              </p>
+      {/* Download Receipt Option - Only for external and international transfers */}
+      {(transferType === 'external' || transferType === 'international') && (
+        <Card className="bg-muted/30">
+          <CardContent className="pt-6">
+            <div className="text-center space-y-3">
+              <Download className="h-8 w-8 text-muted-foreground mx-auto" />
+              <div>
+                <p className="font-medium">Download Transfer Receipt</p>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Get a PDF copy of this transfer confirmation for your records.
+                </p>
+                <Button 
+                  onClick={handleDownloadReceipt} 
+                  disabled={isDownloading}
+                  variant="outline"
+                >
+                  {isDownloading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Generating...
+                    </>
+                  ) : (
+                    <>
+                      <Download className="h-4 w-4 mr-2" />
+                      Download PDF Receipt
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 };
