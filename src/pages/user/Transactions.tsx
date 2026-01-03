@@ -4,11 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar, Search, Download, ArrowUpDown, DollarSign } from "lucide-react";
+import { Calendar, Search, Download, ArrowUpDown, DollarSign, FileText, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { formatAmount } from "@/lib/utils";
+import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
+import { generateTransferReceipt } from "@/lib/transferReceiptGenerator";
 
 interface Transaction {
   id: string;
@@ -29,11 +31,13 @@ interface Transaction {
 export const Transactions = () => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { settings } = useWebsiteSettings();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -240,6 +244,63 @@ export const Transactions = () => {
     return <span className={color}>{prefix}${formatAmount(Math.abs(amount))}</span>;
   };
 
+  const isDownloadableTransaction = (transaction: Transaction) => {
+    // External transfers and international transfers (shown as withdrawals with recipient info)
+    const hasRecipient = transaction.recipient_name && transaction.recipient_account;
+    const isExternalOrInternational = (transaction.transaction_type === 'withdrawal' || transaction.transaction_type === 'transfer') && hasRecipient;
+    return isExternalOrInternational;
+  };
+
+  const handleDownloadReceipt = async (transaction: Transaction) => {
+    if (!settings) {
+      toast({
+        title: "Error",
+        description: "Unable to load bank settings",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setDownloadingId(transaction.id);
+    try {
+      const isInternational = transaction.description?.includes('International Transfer');
+      await generateTransferReceipt(
+        {
+          referenceNumber: transaction.reference_number,
+          amount: Math.abs(transaction.amount),
+          fromAccount: `${transaction.account.account_type} - ****${transaction.account.account_number.slice(-4)}`,
+          recipientName: transaction.recipient_name,
+          recipientAccount: transaction.recipient_account,
+          bankName: isInternational ? 'International Bank' : 'External Bank',
+          timestamp: new Date(transaction.created_at).toLocaleString(),
+          status: transaction.status,
+          description: transaction.description || undefined,
+          transactionType: isInternational ? 'international' : 'external',
+        },
+        {
+          bankName: settings.bankName,
+          bankAddress: settings.bankAddress,
+          bankPhone: settings.bankPhone,
+          contactEmail: settings.contactEmail,
+          logoUrl: settings.logoUrl,
+        }
+      );
+      toast({
+        title: "Receipt Downloaded",
+        description: "Transfer receipt has been downloaded successfully",
+      });
+    } catch (error) {
+      console.error('Error generating receipt:', error);
+      toast({
+        title: "Download Failed",
+        description: "Failed to generate the transfer receipt",
+        variant: "destructive",
+      });
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
   const exportTransactions = () => {
     const csvContent = [
       ['Date', 'Type', 'Amount', 'Description', 'Reference', 'Status', 'Recipient'],
@@ -390,13 +451,31 @@ export const Transactions = () => {
                       </div>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="font-semibold">
-                      {formatTransactionAmount(transaction.amount, transaction.transaction_type)}
+                  <div className="flex items-center gap-2">
+                    <div className="text-right">
+                      <div className="font-semibold">
+                        {formatTransactionAmount(transaction.amount, transaction.transaction_type)}
+                      </div>
+                      <Badge className={getStatusColor(transaction.status)}>
+                        {getStatusLabel(transaction.status)}
+                      </Badge>
                     </div>
-                    <Badge className={getStatusColor(transaction.status)}>
-                      {getStatusLabel(transaction.status)}
-                    </Badge>
+                    {isDownloadableTransaction(transaction) && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleDownloadReceipt(transaction)}
+                        disabled={downloadingId === transaction.id}
+                        title="Download Receipt"
+                        className="h-8 w-8"
+                      >
+                        {downloadingId === transaction.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <FileText className="h-4 w-4" />
+                        )}
+                      </Button>
+                    )}
                   </div>
                 </div>
               ))}

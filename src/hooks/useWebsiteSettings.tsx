@@ -13,6 +13,15 @@ interface WebsiteSettings {
   showNavigationMenu: boolean;
   websiteVisibility: boolean;
   showKycPage: boolean;
+  // SMTP Settings
+  smtpEnabled: boolean;
+  smtpHost: string | null;
+  smtpPort: number;
+  smtpUsername: string | null;
+  smtpPassword: string | null;
+  smtpFromEmail: string | null;
+  smtpFromName: string | null;
+  smtpUseSsl: boolean;
 }
 
 interface WebsiteSettingsContextType {
@@ -48,6 +57,15 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           showNavigationMenu: settingsData.show_navigation_menu ?? true,
           websiteVisibility: settingsData.website_visibility ?? true,
           showKycPage: settingsData.show_kyc_page ?? true,
+          // SMTP Settings
+          smtpEnabled: settingsData.smtp_enabled ?? false,
+          smtpHost: settingsData.smtp_host,
+          smtpPort: settingsData.smtp_port ?? 587,
+          smtpUsername: settingsData.smtp_username,
+          smtpPassword: settingsData.smtp_password,
+          smtpFromEmail: settingsData.smtp_from_email,
+          smtpFromName: settingsData.smtp_from_name,
+          smtpUseSsl: settingsData.smtp_use_ssl ?? true,
         });
       } else {
         // Default settings if no data found
@@ -63,6 +81,14 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           showNavigationMenu: true,
           websiteVisibility: true,
           showKycPage: true,
+          smtpEnabled: false,
+          smtpHost: null,
+          smtpPort: 587,
+          smtpUsername: null,
+          smtpPassword: null,
+          smtpFromEmail: null,
+          smtpFromName: null,
+          smtpUseSsl: true,
         });
       }
     } catch (error) {
@@ -80,6 +106,14 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
         showNavigationMenu: true,
         websiteVisibility: true,
         showKycPage: true,
+        smtpEnabled: false,
+        smtpHost: null,
+        smtpPort: 587,
+        smtpUsername: null,
+        smtpPassword: null,
+        smtpFromEmail: null,
+        smtpFromName: null,
+        smtpUseSsl: true,
       });
     } finally {
       setIsLoading(false);
@@ -100,7 +134,15 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           email_alerts_enabled: newSettings.emailAlertsEnabled,
           show_navigation_menu: newSettings.showNavigationMenu,
           website_visibility: newSettings.websiteVisibility,
-          show_kyc_page: newSettings.showKycPage
+          show_kyc_page: newSettings.showKycPage,
+          smtp_enabled: newSettings.smtpEnabled,
+          smtp_host: newSettings.smtpHost,
+          smtp_port: newSettings.smtpPort,
+          smtp_username: newSettings.smtpUsername,
+          smtp_password: newSettings.smtpPassword,
+          smtp_from_email: newSettings.smtpFromEmail,
+          smtp_from_name: newSettings.smtpFromName,
+          smtp_use_ssl: newSettings.smtpUseSsl
         }
       });
 

@@ -1367,6 +1367,14 @@ export type Database = {
           secondary_color: string | null
           show_kyc_page: boolean | null
           show_navigation_menu: boolean | null
+          smtp_enabled: boolean | null
+          smtp_from_email: string | null
+          smtp_from_name: string | null
+          smtp_host: string | null
+          smtp_password: string | null
+          smtp_port: number | null
+          smtp_use_ssl: boolean | null
+          smtp_username: string | null
           support_email: string | null
           updated_at: string
           website_visibility: boolean | null
@@ -1386,6 +1394,14 @@ export type Database = {
           secondary_color?: string | null
           show_kyc_page?: boolean | null
           show_navigation_menu?: boolean | null
+          smtp_enabled?: boolean | null
+          smtp_from_email?: string | null
+          smtp_from_name?: string | null
+          smtp_host?: string | null
+          smtp_password?: string | null
+          smtp_port?: number | null
+          smtp_use_ssl?: boolean | null
+          smtp_username?: string | null
           support_email?: string | null
           updated_at?: string
           website_visibility?: boolean | null
@@ -1405,6 +1421,14 @@ export type Database = {
           secondary_color?: string | null
           show_kyc_page?: boolean | null
           show_navigation_menu?: boolean | null
+          smtp_enabled?: boolean | null
+          smtp_from_email?: string | null
+          smtp_from_name?: string | null
+          smtp_host?: string | null
+          smtp_password?: string | null
+          smtp_port?: number | null
+          smtp_use_ssl?: boolean | null
+          smtp_username?: string | null
           support_email?: string | null
           updated_at?: string
           website_visibility?: boolean | null
@@ -1498,7 +1522,6 @@ export type Database = {
               p_admin_notes?: string
               p_application_id: string
               p_approve: boolean
-              p_interest_rate?: number
             }
             Returns: Json
           }
@@ -1507,6 +1530,7 @@ export type Database = {
               p_admin_notes?: string
               p_application_id: string
               p_approve: boolean
+              p_interest_rate?: number
             }
             Returns: Json
           }
@@ -1600,8 +1624,8 @@ export type Database = {
         Returns: Json
       }
       generate_account_number:
-        | { Args: { account_type: string }; Returns: string }
         | { Args: never; Returns: string }
+        | { Args: { account_type: string }; Returns: string }
       generate_application_reference: { Args: never; Returns: string }
       generate_backup_codes: { Args: { p_user_id: string }; Returns: Json }
       generate_custom_statement: {
@@ -1645,6 +1669,14 @@ export type Database = {
           secondary_color: string | null
           show_kyc_page: boolean | null
           show_navigation_menu: boolean | null
+          smtp_enabled: boolean | null
+          smtp_from_email: string | null
+          smtp_from_name: string | null
+          smtp_host: string | null
+          smtp_password: string | null
+          smtp_port: number | null
+          smtp_use_ssl: boolean | null
+          smtp_username: string | null
           support_email: string | null
           updated_at: string
           website_visibility: boolean | null
@@ -1772,6 +1804,14 @@ export type Database = {
           secondary_color: string | null
           show_kyc_page: boolean | null
           show_navigation_menu: boolean | null
+          smtp_enabled: boolean | null
+          smtp_from_email: string | null
+          smtp_from_name: string | null
+          smtp_host: string | null
+          smtp_password: string | null
+          smtp_port: number | null
+          smtp_use_ssl: boolean | null
+          smtp_username: string | null
           support_email: string | null
           updated_at: string
           website_visibility: boolean | null

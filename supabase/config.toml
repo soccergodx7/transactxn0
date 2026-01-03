@@ -1,1 +1,7 @@
 project_id = "odrcmvvkpxhevulxcrcj"
+
+[functions.send-email-smtp]
+verify_jwt = false
+
+[functions.test-smtp]
+verify_jwt = true
