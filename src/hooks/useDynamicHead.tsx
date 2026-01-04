@@ -1,10 +1,26 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { useWebsiteSettings } from './useWebsiteSettings';
 
-export const useDynamicHead = () => {
-  const { settings } = useWebsiteSettings();
+// Remove default favicon immediately to prevent flash
+const removeDefaultFavicon = () => {
+  const existingLinks = document.querySelectorAll("link[rel~='icon']");
+  existingLinks.forEach(link => link.remove());
+};
 
-  useEffect(() => {
+// Run immediately on module load to prevent favicon flash
+removeDefaultFavicon();
+
+export const useDynamicHead = () => {
+  const { settings, isLoading } = useWebsiteSettings();
+
+  // Use layout effect for synchronous DOM updates before paint
+  useLayoutEffect(() => {
+    // Keep favicon removed while loading
+    if (isLoading) {
+      removeDefaultFavicon();
+      return;
+    }
+
     if (settings) {
       // Update document title
       document.title = `${settings.bankName} - Secure Digital Banking`;
@@ -21,16 +37,14 @@ export const useDynamicHead = () => {
         metaAuthor.setAttribute('content', settings.bankName);
       }
       
-      // Update favicon
+      // Update favicon only when we have settings
       if (settings.faviconUrl) {
-        let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement;
-        if (!link) {
-          link = document.createElement('link');
-          link.rel = 'icon';
-          document.head.appendChild(link);
-        }
+        removeDefaultFavicon();
+        const link = document.createElement('link');
+        link.rel = 'icon';
         link.href = settings.faviconUrl;
+        document.head.appendChild(link);
       }
     }
-  }, [settings]);
+  }, [settings, isLoading]);
 };
