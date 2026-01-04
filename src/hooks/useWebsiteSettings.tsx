@@ -161,16 +161,28 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
     }
   };
 
+  const DEFAULT_FAVICON_DATA_URL =
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20fill='transparent'/%3E%3C/svg%3E";
+
   const updateFaviconInDOM = (faviconUrl: string | null) => {
-    const link = document.querySelector("link[rel~='icon']") as HTMLLinkElement;
+    const href = faviconUrl || DEFAULT_FAVICON_DATA_URL;
+
+    const link =
+      (document.querySelector('#app-favicon') as HTMLLinkElement | null) ??
+      (document.querySelector("link[rel~='icon']") as HTMLLinkElement | null);
+
     if (link) {
-      link.href = faviconUrl || '/favicon.ico';
-    } else {
-      const newLink = document.createElement('link');
-      newLink.rel = 'icon';
-      newLink.href = faviconUrl || '/favicon.ico';
-      document.head.appendChild(newLink);
+      link.id = 'app-favicon';
+      link.rel = 'icon';
+      link.href = href;
+      return;
     }
+
+    const newLink = document.createElement('link');
+    newLink.id = 'app-favicon';
+    newLink.rel = 'icon';
+    newLink.href = href;
+    document.head.appendChild(newLink);
   };
 
   useEffect(() => {
