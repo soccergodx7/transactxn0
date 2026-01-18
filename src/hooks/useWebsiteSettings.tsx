@@ -22,6 +22,16 @@ interface WebsiteSettings {
   smtpFromEmail: string | null;
   smtpFromName: string | null;
   smtpUseSsl: boolean;
+  // Receipt Customization Settings
+  receiptHeaderColor: string;
+  receiptAccentColor: string;
+  receiptTitle: string;
+  receiptShowLogo: boolean;
+  receiptShowWatermark: boolean;
+  receiptWatermarkText: string;
+  receiptFooterDisclaimer: string;
+  receiptCustomMessage: string | null;
+  receiptReferencePrefix: string;
 }
 
 interface WebsiteSettingsContextType {
@@ -66,6 +76,16 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           smtpFromEmail: settingsData.smtp_from_email,
           smtpFromName: settingsData.smtp_from_name,
           smtpUseSsl: settingsData.smtp_use_ssl ?? true,
+          // Receipt Customization Settings
+          receiptHeaderColor: settingsData.receipt_header_color || '#003366',
+          receiptAccentColor: settingsData.receipt_accent_color || '#22c55e',
+          receiptTitle: settingsData.receipt_title || 'Transfer Confirmation Receipt',
+          receiptShowLogo: settingsData.receipt_show_logo ?? true,
+          receiptShowWatermark: settingsData.receipt_show_watermark ?? false,
+          receiptWatermarkText: settingsData.receipt_watermark_text || 'COPY',
+          receiptFooterDisclaimer: settingsData.receipt_footer_disclaimer || 'This is a computer-generated receipt and is valid without signature.',
+          receiptCustomMessage: settingsData.receipt_custom_message || null,
+          receiptReferencePrefix: settingsData.receipt_reference_prefix || 'TXN',
         });
       } else {
         // Default settings if no data found
@@ -89,6 +109,15 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           smtpFromEmail: null,
           smtpFromName: null,
           smtpUseSsl: true,
+          receiptHeaderColor: '#003366',
+          receiptAccentColor: '#22c55e',
+          receiptTitle: 'Transfer Confirmation Receipt',
+          receiptShowLogo: true,
+          receiptShowWatermark: false,
+          receiptWatermarkText: 'COPY',
+          receiptFooterDisclaimer: 'This is a computer-generated receipt and is valid without signature.',
+          receiptCustomMessage: null,
+          receiptReferencePrefix: 'TXN',
         });
       }
     } catch (error) {
@@ -114,6 +143,15 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
         smtpFromEmail: null,
         smtpFromName: null,
         smtpUseSsl: true,
+        receiptHeaderColor: '#003366',
+        receiptAccentColor: '#22c55e',
+        receiptTitle: 'Transfer Confirmation Receipt',
+        receiptShowLogo: true,
+        receiptShowWatermark: false,
+        receiptWatermarkText: 'COPY',
+        receiptFooterDisclaimer: 'This is a computer-generated receipt and is valid without signature.',
+        receiptCustomMessage: null,
+        receiptReferencePrefix: 'TXN',
       });
     } finally {
       setIsLoading(false);
@@ -142,7 +180,17 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           smtp_password: newSettings.smtpPassword,
           smtp_from_email: newSettings.smtpFromEmail,
           smtp_from_name: newSettings.smtpFromName,
-          smtp_use_ssl: newSettings.smtpUseSsl
+          smtp_use_ssl: newSettings.smtpUseSsl,
+          // Receipt Customization Settings
+          receipt_header_color: newSettings.receiptHeaderColor,
+          receipt_accent_color: newSettings.receiptAccentColor,
+          receipt_title: newSettings.receiptTitle,
+          receipt_show_logo: newSettings.receiptShowLogo,
+          receipt_show_watermark: newSettings.receiptShowWatermark,
+          receipt_watermark_text: newSettings.receiptWatermarkText,
+          receipt_footer_disclaimer: newSettings.receiptFooterDisclaimer,
+          receipt_custom_message: newSettings.receiptCustomMessage,
+          receipt_reference_prefix: newSettings.receiptReferencePrefix
         }
       });
 
