@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatAmount, cn, formatCurrencyAmount } from "@/lib/utils";
-import { CreditCard, EyeOff, Search, Users, ChevronDown, ChevronUp, Plus, CalendarIcon, DollarSign } from "lucide-react";
+import { CreditCard, EyeOff, Search, Users, ChevronDown, ChevronUp, Plus, CalendarIcon, DollarSign, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
@@ -65,6 +65,11 @@ export const AdminAccountsTab = () => {
   // Transfer Limit state
   const [transferLimitDialogOpen, setTransferLimitDialogOpen] = useState(false);
   const [transferLimitAccount, setTransferLimitAccount] = useState<Account | null>(null);
+
+  // Delete Account state
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   const fetchAccounts = async () => {
     try {
@@ -296,6 +301,43 @@ export const AdminAccountsTab = () => {
     }
   };
 
+  const handleDeleteAccount = async () => {
+    if (!accountToDelete) return;
+
+    setDeleteLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('admin_delete_account' as any, {
+        p_account_id: accountToDelete.id
+      });
+
+      if (error) throw error;
+
+      const result = data as { success: boolean; error?: string; message?: string; deleted?: any };
+
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to delete account');
+      }
+
+      toast({
+        title: "Account Deleted",
+        description: result.message || "Account and all related data deleted successfully",
+      });
+
+      setDeleteDialogOpen(false);
+      setAccountToDelete(null);
+      fetchAccounts();
+    } catch (error) {
+      console.error('Error deleting account:', error);
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to delete account",
+        variant: "destructive",
+      });
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'active':
@@ -481,6 +523,17 @@ export const AdminAccountsTab = () => {
                                           Hide
                                         </Button>
                                       )}
+                                      <Button
+                                        variant="destructive"
+                                        size="sm"
+                                        onClick={() => {
+                                          setAccountToDelete(account);
+                                          setDeleteDialogOpen(true);
+                                        }}
+                                      >
+                                        <Trash2 className="h-4 w-4 mr-1" />
+                                        Delete
+                                      </Button>
                                    </div>
                                  </TableCell>
                               </TableRow>
@@ -683,6 +736,50 @@ export const AdminAccountsTab = () => {
           // Optionally refresh accounts or show success message
         }}
       />
+
+      {/* Delete Account Confirmation Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-destructive">Delete Account</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to permanently delete account <strong>{accountToDelete?.account_number}</strong>?
+              <br /><br />
+              <span className="text-destructive font-medium">
+                This action is irreversible and will delete:
+              </span>
+              <ul className="list-disc list-inside mt-2 text-sm text-muted-foreground">
+                <li>All transactions for this account</li>
+                <li>All transfers involving this account</li>
+                <li>All check deposits for this account</li>
+                <li>All crypto deposits for this account</li>
+                <li>All account statements</li>
+                <li>All foreign remittances</li>
+                <li>All bill payments</li>
+              </ul>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-2 justify-end pt-4">
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setDeleteDialogOpen(false);
+                setAccountToDelete(null);
+              }}
+              disabled={deleteLoading}
+            >
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={handleDeleteAccount}
+              disabled={deleteLoading}
+            >
+              {deleteLoading ? "Deleting..." : "Delete Account"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 };

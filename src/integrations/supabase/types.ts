@@ -1591,6 +1591,7 @@ export type Database = {
             }
             Returns: Json
           }
+      admin_delete_account: { Args: { p_account_id: string }; Returns: Json }
       admin_delete_loan: { Args: { p_loan_id: string }; Returns: Json }
       admin_delete_transaction: {
         Args: { transaction_id: string }
