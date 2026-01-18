@@ -8,8 +8,9 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useWebsiteSettings } from '@/hooks/useWebsiteSettings';
 import { supabase } from '@/integrations/supabase/client';
-import { Loader2, Upload, X, Eye, EyeOff, Mail, Server, TestTube } from 'lucide-react';
+import { Loader2, Upload, X, Eye, EyeOff, Mail, Server, TestTube, FileText, ChevronDown } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { generateTransferReceipt } from '@/lib/transferReceiptGenerator';
 
 export const WebsiteSettings = () => {
   const { settings, updateSettings, isLoading } = useWebsiteSettings();
@@ -18,6 +19,8 @@ export const WebsiteSettings = () => {
   const [isTestingSmtp, setIsTestingSmtp] = useState(false);
   const [showSmtpPassword, setShowSmtpPassword] = useState(false);
   const [testEmail, setTestEmail] = useState('');
+  const [isReceiptSettingsOpen, setIsReceiptSettingsOpen] = useState(false);
+  const [isGeneratingPreview, setIsGeneratingPreview] = useState(false);
   const [formData, setFormData] = useState({
     bankName: '',
     bankAddress: '',
@@ -36,6 +39,16 @@ export const WebsiteSettings = () => {
     smtpFromEmail: '',
     smtpFromName: '',
     smtpUseSsl: true,
+    // Receipt Customization Settings
+    receiptHeaderColor: '#003366',
+    receiptAccentColor: '#22c55e',
+    receiptTitle: 'Transfer Confirmation Receipt',
+    receiptShowLogo: true,
+    receiptShowWatermark: false,
+    receiptWatermarkText: 'COPY',
+    receiptFooterDisclaimer: 'This is a computer-generated receipt and is valid without signature.',
+    receiptCustomMessage: '',
+    receiptReferencePrefix: 'TXN',
   });
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [faviconFile, setFaviconFile] = useState<File | null>(null);
@@ -72,6 +85,16 @@ export const WebsiteSettings = () => {
         smtpFromEmail: settings.smtpFromEmail || '',
         smtpFromName: settings.smtpFromName || '',
         smtpUseSsl: settings.smtpUseSsl,
+        // Receipt Customization Settings
+        receiptHeaderColor: settings.receiptHeaderColor || '#003366',
+        receiptAccentColor: settings.receiptAccentColor || '#22c55e',
+        receiptTitle: settings.receiptTitle || 'Transfer Confirmation Receipt',
+        receiptShowLogo: settings.receiptShowLogo ?? true,
+        receiptShowWatermark: settings.receiptShowWatermark ?? false,
+        receiptWatermarkText: settings.receiptWatermarkText || 'COPY',
+        receiptFooterDisclaimer: settings.receiptFooterDisclaimer || 'This is a computer-generated receipt and is valid without signature.',
+        receiptCustomMessage: settings.receiptCustomMessage || '',
+        receiptReferencePrefix: settings.receiptReferencePrefix || 'TXN',
       });
       
       // Set test email to contact email by default
@@ -238,6 +261,16 @@ export const WebsiteSettings = () => {
         smtpFromEmail: formData.smtpFromEmail || null,
         smtpFromName: formData.smtpFromName || null,
         smtpUseSsl: formData.smtpUseSsl,
+        // Receipt Customization Settings
+        receiptHeaderColor: formData.receiptHeaderColor,
+        receiptAccentColor: formData.receiptAccentColor,
+        receiptTitle: formData.receiptTitle,
+        receiptShowLogo: formData.receiptShowLogo,
+        receiptShowWatermark: formData.receiptShowWatermark,
+        receiptWatermarkText: formData.receiptWatermarkText,
+        receiptFooterDisclaimer: formData.receiptFooterDisclaimer,
+        receiptCustomMessage: formData.receiptCustomMessage || null,
+        receiptReferencePrefix: formData.receiptReferencePrefix,
       });
 
       // Update document title
@@ -763,6 +796,255 @@ export const WebsiteSettings = () => {
             </Button>
           </div>
         </CardContent>
+      </Card>
+
+      {/* Receipt Customization Card */}
+      <Card>
+        <CardHeader>
+          <Collapsible open={isReceiptSettingsOpen} onOpenChange={setIsReceiptSettingsOpen}>
+            <CollapsibleTrigger asChild>
+              <div className="flex items-center justify-between cursor-pointer">
+                <div className="flex items-center gap-2">
+                  <FileText className="h-5 w-5" />
+                  <div>
+                    <CardTitle>Receipt Customization</CardTitle>
+                    <CardDescription>
+                      Customize the appearance and content of transfer receipts.
+                    </CardDescription>
+                  </div>
+                </div>
+                <ChevronDown className={`h-5 w-5 transition-transform ${isReceiptSettingsOpen ? 'rotate-180' : ''}`} />
+              </div>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pt-6">
+              <CardContent className="space-y-6 px-0">
+                {/* Appearance Settings */}
+                <div className="space-y-4">
+                  <h4 className="font-medium text-sm text-muted-foreground">Appearance</h4>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="receiptHeaderColor">Header Color</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="receiptHeaderColor"
+                          type="color"
+                          value={formData.receiptHeaderColor}
+                          onChange={(e) => handleInputChange('receiptHeaderColor', e.target.value)}
+                          className="w-12 h-10 p-1 cursor-pointer"
+                        />
+                        <Input
+                          type="text"
+                          value={formData.receiptHeaderColor}
+                          onChange={(e) => handleInputChange('receiptHeaderColor', e.target.value)}
+                          placeholder="#003366"
+                          className="flex-1"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="receiptAccentColor">Accent Color (Success Box)</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="receiptAccentColor"
+                          type="color"
+                          value={formData.receiptAccentColor}
+                          onChange={(e) => handleInputChange('receiptAccentColor', e.target.value)}
+                          className="w-12 h-10 p-1 cursor-pointer"
+                        />
+                        <Input
+                          type="text"
+                          value={formData.receiptAccentColor}
+                          onChange={(e) => handleInputChange('receiptAccentColor', e.target.value)}
+                          placeholder="#22c55e"
+                          className="flex-1"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="receiptShowLogo">Show Logo on Receipt</Label>
+                    <div className="flex items-center space-x-3">
+                      <Switch
+                        id="receiptShowLogo"
+                        checked={formData.receiptShowLogo}
+                        onCheckedChange={(checked) => handleInputChange('receiptShowLogo', checked)}
+                      />
+                      <p className="text-sm text-muted-foreground">
+                        {formData.receiptShowLogo ? 'Logo will appear on receipts' : 'Logo hidden on receipts'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Watermark Settings */}
+                <div className="space-y-4">
+                  <h4 className="font-medium text-sm text-muted-foreground">Watermark</h4>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="receiptShowWatermark">Show Watermark</Label>
+                    <div className="flex items-center space-x-3">
+                      <Switch
+                        id="receiptShowWatermark"
+                        checked={formData.receiptShowWatermark}
+                        onCheckedChange={(checked) => handleInputChange('receiptShowWatermark', checked)}
+                      />
+                      <p className="text-sm text-muted-foreground">
+                        {formData.receiptShowWatermark ? 'Watermark enabled' : 'No watermark'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {formData.receiptShowWatermark && (
+                    <div className="space-y-2">
+                      <Label htmlFor="receiptWatermarkText">Watermark Text</Label>
+                      <Input
+                        id="receiptWatermarkText"
+                        value={formData.receiptWatermarkText}
+                        onChange={(e) => handleInputChange('receiptWatermarkText', e.target.value)}
+                        placeholder="COPY"
+                        maxLength={20}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Text displayed diagonally across the receipt (max 20 characters)
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Text Customization */}
+                <div className="space-y-4">
+                  <h4 className="font-medium text-sm text-muted-foreground">Text Customization</h4>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="receiptTitle">Receipt Title</Label>
+                      <Input
+                        id="receiptTitle"
+                        value={formData.receiptTitle}
+                        onChange={(e) => handleInputChange('receiptTitle', e.target.value)}
+                        placeholder="Transfer Confirmation Receipt"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="receiptReferencePrefix">Reference Number Prefix</Label>
+                      <Input
+                        id="receiptReferencePrefix"
+                        value={formData.receiptReferencePrefix}
+                        onChange={(e) => handleInputChange('receiptReferencePrefix', e.target.value)}
+                        placeholder="TXN"
+                        maxLength={10}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Prefix added to reference numbers (e.g., TXN, REF, TR)
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="receiptFooterDisclaimer">Footer Disclaimer</Label>
+                    <Textarea
+                      id="receiptFooterDisclaimer"
+                      value={formData.receiptFooterDisclaimer}
+                      onChange={(e) => handleInputChange('receiptFooterDisclaimer', e.target.value)}
+                      placeholder="This is a computer-generated receipt and is valid without signature."
+                      rows={2}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="receiptCustomMessage">Custom Message (Optional)</Label>
+                    <Textarea
+                      id="receiptCustomMessage"
+                      value={formData.receiptCustomMessage}
+                      onChange={(e) => handleInputChange('receiptCustomMessage', e.target.value)}
+                      placeholder="Thank you for banking with us. For inquiries, please contact support."
+                      rows={3}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      This message will appear before the footer section on receipts
+                    </p>
+                  </div>
+                </div>
+
+                {/* Preview Button */}
+                <div className="space-y-2 p-4 bg-muted/50 rounded-lg">
+                  <Label>Preview Receipt</Label>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Generate a sample receipt with current settings. Settings will be saved before generating.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={async () => {
+                      setIsGeneratingPreview(true);
+                      try {
+                        await handleSave();
+                        await generateTransferReceipt(
+                          {
+                            referenceNumber: 'SAMPLE-123456',
+                            amount: 1500.00,
+                            fromAccount: 'Checking - ****1234',
+                            recipientName: 'John Doe',
+                            recipientAccount: '****5678',
+                            bankName: 'Sample Bank',
+                            timestamp: new Date().toLocaleString(),
+                            status: 'completed',
+                            description: 'Sample transfer for preview',
+                            transactionType: 'external',
+                          },
+                          {
+                            bankName: formData.bankName,
+                            bankAddress: formData.bankAddress,
+                            bankPhone: formData.bankPhone,
+                            contactEmail: formData.contactEmail,
+                            logoUrl: settings?.logoUrl || null,
+                            receiptHeaderColor: formData.receiptHeaderColor,
+                            receiptAccentColor: formData.receiptAccentColor,
+                            receiptTitle: formData.receiptTitle,
+                            receiptShowLogo: formData.receiptShowLogo,
+                            receiptShowWatermark: formData.receiptShowWatermark,
+                            receiptWatermarkText: formData.receiptWatermarkText,
+                            receiptFooterDisclaimer: formData.receiptFooterDisclaimer,
+                            receiptCustomMessage: formData.receiptCustomMessage || null,
+                            receiptReferencePrefix: formData.receiptReferencePrefix,
+                          }
+                        );
+                        toast({
+                          title: 'Preview Generated',
+                          description: 'Sample receipt has been downloaded.',
+                        });
+                      } catch (error) {
+                        console.error('Error generating preview:', error);
+                        toast({
+                          title: 'Error',
+                          description: 'Failed to generate preview receipt.',
+                          variant: 'destructive',
+                        });
+                      } finally {
+                        setIsGeneratingPreview(false);
+                      }
+                    }}
+                    disabled={isGeneratingPreview}
+                  >
+                    {isGeneratingPreview ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <FileText className="h-4 w-4 mr-2" />
+                        Preview Receipt
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </CardContent>
+            </CollapsibleContent>
+          </Collapsible>
+        </CardHeader>
       </Card>
     </div>
   );

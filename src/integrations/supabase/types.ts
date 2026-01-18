@@ -1364,6 +1364,15 @@ export type Database = {
           id: string
           logo_url: string | null
           primary_color: string | null
+          receipt_accent_color: string | null
+          receipt_custom_message: string | null
+          receipt_footer_disclaimer: string | null
+          receipt_header_color: string | null
+          receipt_reference_prefix: string | null
+          receipt_show_logo: boolean | null
+          receipt_show_watermark: boolean | null
+          receipt_title: string | null
+          receipt_watermark_text: string | null
           secondary_color: string | null
           show_kyc_page: boolean | null
           show_navigation_menu: boolean | null
@@ -1391,6 +1400,15 @@ export type Database = {
           id?: string
           logo_url?: string | null
           primary_color?: string | null
+          receipt_accent_color?: string | null
+          receipt_custom_message?: string | null
+          receipt_footer_disclaimer?: string | null
+          receipt_header_color?: string | null
+          receipt_reference_prefix?: string | null
+          receipt_show_logo?: boolean | null
+          receipt_show_watermark?: boolean | null
+          receipt_title?: string | null
+          receipt_watermark_text?: string | null
           secondary_color?: string | null
           show_kyc_page?: boolean | null
           show_navigation_menu?: boolean | null
@@ -1418,6 +1436,15 @@ export type Database = {
           id?: string
           logo_url?: string | null
           primary_color?: string | null
+          receipt_accent_color?: string | null
+          receipt_custom_message?: string | null
+          receipt_footer_disclaimer?: string | null
+          receipt_header_color?: string | null
+          receipt_reference_prefix?: string | null
+          receipt_show_logo?: boolean | null
+          receipt_show_watermark?: boolean | null
+          receipt_title?: string | null
+          receipt_watermark_text?: string | null
           secondary_color?: string | null
           show_kyc_page?: boolean | null
           show_navigation_menu?: boolean | null
@@ -1666,6 +1693,15 @@ export type Database = {
           id: string
           logo_url: string | null
           primary_color: string | null
+          receipt_accent_color: string | null
+          receipt_custom_message: string | null
+          receipt_footer_disclaimer: string | null
+          receipt_header_color: string | null
+          receipt_reference_prefix: string | null
+          receipt_show_logo: boolean | null
+          receipt_show_watermark: boolean | null
+          receipt_title: string | null
+          receipt_watermark_text: string | null
           secondary_color: string | null
           show_kyc_page: boolean | null
           show_navigation_menu: boolean | null
@@ -1801,6 +1837,15 @@ export type Database = {
           id: string
           logo_url: string | null
           primary_color: string | null
+          receipt_accent_color: string | null
+          receipt_custom_message: string | null
+          receipt_footer_disclaimer: string | null
+          receipt_header_color: string | null
+          receipt_reference_prefix: string | null
+          receipt_show_logo: boolean | null
+          receipt_show_watermark: boolean | null
+          receipt_title: string | null
+          receipt_watermark_text: string | null
           secondary_color: string | null
           show_kyc_page: boolean | null
           show_navigation_menu: boolean | null

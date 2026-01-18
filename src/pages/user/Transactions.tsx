@@ -283,6 +283,15 @@ export const Transactions = () => {
           bankPhone: settings.bankPhone,
           contactEmail: settings.contactEmail,
           logoUrl: settings.logoUrl,
+          receiptHeaderColor: settings.receiptHeaderColor,
+          receiptAccentColor: settings.receiptAccentColor,
+          receiptTitle: settings.receiptTitle,
+          receiptShowLogo: settings.receiptShowLogo,
+          receiptShowWatermark: settings.receiptShowWatermark,
+          receiptWatermarkText: settings.receiptWatermarkText,
+          receiptFooterDisclaimer: settings.receiptFooterDisclaimer,
+          receiptCustomMessage: settings.receiptCustomMessage,
+          receiptReferencePrefix: settings.receiptReferencePrefix,
         }
       );
       toast({
