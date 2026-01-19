@@ -12,7 +12,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatAmount, cn, formatCurrencyAmount } from "@/lib/utils";
-import { CreditCard, EyeOff, Search, Users, ChevronDown, ChevronUp, Plus, CalendarIcon, DollarSign, Trash2 } from "lucide-react";
+import { CreditCard, EyeOff, Search, Users, ChevronDown, ChevronUp, Plus, CalendarIcon, DollarSign, Trash2, Ban } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
@@ -28,6 +29,8 @@ interface Account {
   user_id: string;
   hidden: boolean;
   currency: string;
+  transfers_blocked?: boolean;
+  transfers_blocked_message?: string | null;
   profiles: {
     full_name: string;
     email: string;
@@ -70,6 +73,12 @@ export const AdminAccountsTab = () => {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+
+  // Block Transfers state
+  const [blockTransfersDialogOpen, setBlockTransfersDialogOpen] = useState(false);
+  const [accountToBlock, setAccountToBlock] = useState<Account | null>(null);
+  const [blockTransfersMessage, setBlockTransfersMessage] = useState("");
+  const [blockTransfersLoading, setBlockTransfersLoading] = useState(false);
 
   const fetchAccounts = async () => {
     try {
@@ -338,6 +347,58 @@ export const AdminAccountsTab = () => {
     }
   };
 
+  const handleToggleTransferBlock = async (block: boolean) => {
+    if (!accountToBlock) return;
+
+    // If blocking, validate message
+    if (block && !blockTransfersMessage.trim()) {
+      toast({
+        title: "Error",
+        description: "Please enter a block message",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setBlockTransfersLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('admin_toggle_account_transfer_block' as any, {
+        p_account_id: accountToBlock.id,
+        p_blocked: block,
+        p_message: block ? blockTransfersMessage : null
+      });
+
+      if (error) throw error;
+
+      const result = data as { success: boolean; error?: string };
+
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to update transfer block status');
+      }
+
+      toast({
+        title: block ? "Transfers Blocked" : "Transfers Unblocked",
+        description: block 
+          ? "Transfers from this account have been blocked" 
+          : "Transfers from this account are now allowed",
+      });
+
+      setBlockTransfersDialogOpen(false);
+      setAccountToBlock(null);
+      setBlockTransfersMessage("");
+      fetchAccounts();
+    } catch (error) {
+      console.error('Error toggling transfer block:', error);
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to update transfer block status",
+        variant: "destructive",
+      });
+    } finally {
+      setBlockTransfersLoading(false);
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'active':
@@ -446,6 +507,11 @@ export const AdminAccountsTab = () => {
                                         Hidden
                                       </Badge>
                                     )}
+                                    {account.transfers_blocked && (
+                                      <Badge variant="destructive" className="text-xs">
+                                        Transfers Blocked
+                                      </Badge>
+                                    )}
                                   </div>
                                 </TableCell>
                                  <TableCell className="capitalize">
@@ -523,6 +589,18 @@ export const AdminAccountsTab = () => {
                                           Hide
                                         </Button>
                                       )}
+                                      <Button
+                                        variant={account.transfers_blocked ? "outline" : "secondary"}
+                                        size="sm"
+                                        onClick={() => {
+                                          setAccountToBlock(account);
+                                          setBlockTransfersMessage(account.transfers_blocked_message || "");
+                                          setBlockTransfersDialogOpen(true);
+                                        }}
+                                      >
+                                        <Ban className="h-4 w-4 mr-1" />
+                                        {account.transfers_blocked ? "Unblock Transfers" : "Block Transfers"}
+                                      </Button>
                                       <Button
                                         variant="destructive"
                                         size="sm"
@@ -778,6 +856,102 @@ export const AdminAccountsTab = () => {
               {deleteLoading ? "Deleting..." : "Delete Account"}
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Block Transfers Dialog */}
+      <Dialog open={blockTransfersDialogOpen} onOpenChange={(open) => {
+        if (!open) {
+          setBlockTransfersDialogOpen(false);
+          setAccountToBlock(null);
+          setBlockTransfersMessage("");
+        }
+      }}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Ban className="h-5 w-5" />
+              {accountToBlock?.transfers_blocked ? "Unblock Transfers" : "Block Transfers"}
+            </DialogTitle>
+            <DialogDescription>
+              {accountToBlock?.transfers_blocked 
+                ? `Allow transfers from account ${accountToBlock?.account_number}`
+                : `Block all transfers from account ${accountToBlock?.account_number}`
+              }
+            </DialogDescription>
+          </DialogHeader>
+          
+          {accountToBlock?.transfers_blocked ? (
+            <div className="space-y-4">
+              <div className="bg-green-50 border border-green-200 rounded-lg p-4 dark:bg-green-950/20 dark:border-green-900/50">
+                <p className="text-sm text-green-800 dark:text-green-400">
+                  Unblocking this account will allow the user to make transfers again.
+                </p>
+              </div>
+              <div className="flex gap-2 justify-end">
+                <Button 
+                  variant="outline" 
+                  onClick={() => {
+                    setBlockTransfersDialogOpen(false);
+                    setAccountToBlock(null);
+                    setBlockTransfersMessage("");
+                  }}
+                  disabled={blockTransfersLoading}
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  onClick={() => handleToggleTransferBlock(false)}
+                  disabled={blockTransfersLoading}
+                >
+                  {blockTransfersLoading ? "Processing..." : "Unblock Transfers"}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4">
+                <p className="text-sm text-destructive font-medium">
+                  ⚠️ Warning: This will prevent all transfers from this account.
+                </p>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="block-message">Block Message *</Label>
+                <textarea
+                  id="block-message"
+                  className="flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  placeholder="Enter the message to display when a transfer is attempted from this account..."
+                  value={blockTransfersMessage}
+                  onChange={(e) => setBlockTransfersMessage(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  This message will be shown to the user when they attempt a transfer.
+                </p>
+              </div>
+              
+              <div className="flex gap-2 justify-end">
+                <Button 
+                  variant="outline" 
+                  onClick={() => {
+                    setBlockTransfersDialogOpen(false);
+                    setAccountToBlock(null);
+                    setBlockTransfersMessage("");
+                  }}
+                  disabled={blockTransfersLoading}
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  variant="destructive"
+                  onClick={() => handleToggleTransferBlock(true)}
+                  disabled={blockTransfersLoading || !blockTransfersMessage.trim()}
+                >
+                  {blockTransfersLoading ? "Processing..." : "Block Transfers"}
+                </Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </Card>

@@ -80,6 +80,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     last_failed_attempt: string | null;
   } | null>(null);
   const [loadingSecuritySettings, setLoadingSecuritySettings] = useState(false);
+  const [disableSecurityCodeLoading, setDisableSecurityCodeLoading] = useState(false);
 
   // Password reset state
   const [newPassword, setNewPassword] = useState("");
@@ -260,6 +261,36 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDisableSecurityCode = async () => {
+    if (!user) return;
+
+    setDisableSecurityCodeLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('admin_disable_security_code' as any, {
+        p_user_id: user.id
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Security Code Disabled",
+        description: "Security code verification has been disabled for this user. They can re-enable it in their security settings.",
+      });
+
+      // Refresh security settings
+      await fetchSecuritySettings(user.id);
+    } catch (error) {
+      console.error('Error disabling security code:', error);
+      toast({
+        title: "Error",
+        description: "Failed to disable security code. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setDisableSecurityCodeLoading(false);
     }
   };
 
@@ -952,6 +983,36 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                                 >
                                   <Shield className="h-4 w-4 mr-2" />
                                   {loading ? "Clearing..." : "Clear Security Lock"}
+                                </Button>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        )}
+
+                        {/* Admin Override - Disable Security Code */}
+                        {securitySettings.security_code_enabled && (
+                          <Card className="bg-amber-50 border-amber-200 dark:bg-amber-950/20 dark:border-amber-900/50">
+                            <CardContent className="p-4">
+                              <div className="space-y-3">
+                                <div className="flex items-start gap-3">
+                                  <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5" />
+                                  <div className="space-y-1">
+                                    <p className="text-sm font-medium">Admin Override</p>
+                                    <p className="text-sm text-muted-foreground">
+                                      Security code verification is currently enabled for this user. 
+                                      You can disable it if necessary. The user will be able to re-enable it later in their security settings.
+                                    </p>
+                                  </div>
+                                </div>
+                                <Button 
+                                  onClick={handleDisableSecurityCode} 
+                                  disabled={disableSecurityCodeLoading}
+                                  variant="outline"
+                                  size="sm"
+                                  className="w-full border-amber-300 text-amber-700 hover:bg-amber-100 dark:border-amber-800 dark:text-amber-400 dark:hover:bg-amber-900/30"
+                                >
+                                  <Shield className="h-4 w-4 mr-2" />
+                                  {disableSecurityCodeLoading ? "Disabling..." : "Disable Security Code Verification"}
                                 </Button>
                               </div>
                             </CardContent>

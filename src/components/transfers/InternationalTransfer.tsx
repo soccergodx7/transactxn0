@@ -16,6 +16,7 @@ import { TransferReviewModal } from "./TransferReviewModal";
 import { TransferProgressModal } from "./TransferProgressModal";
 import { TransferConfirmation } from "./TransferConfirmation";
 import { TransferLimitExceededModal } from "./TransferLimitExceededModal";
+import { AccountBlockedModal } from "./AccountBlockedModal";
 
 interface Account {
   id: string;
@@ -24,6 +25,8 @@ interface Account {
   balance: number;
   status: string;
   currency: string;
+  transfers_blocked?: boolean;
+  transfers_blocked_message?: string | null;
 }
 
 interface InternationalTransfer {
@@ -77,6 +80,10 @@ export const InternationalTransfer = () => {
     message: string;
     limit: number;
   } | null>(null);
+
+  // Account blocked state
+  const [accountBlockedModalOpen, setAccountBlockedModalOpen] = useState(false);
+  const [blockedAccountMessage, setBlockedAccountMessage] = useState("");
 
   useEffect(() => {
     if (user) {
@@ -187,6 +194,15 @@ export const InternationalTransfer = () => {
     e.preventDefault();
     
     if (!validateForm()) return;
+    
+    // Check if account is blocked for transfers
+    const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
+    if (fromAccount?.transfers_blocked) {
+      setBlockedAccountMessage(fromAccount.transfers_blocked_message || "This account has been blocked for transfers. Please contact support.");
+      setAccountBlockedModalOpen(true);
+      return;
+    }
+    
     setTransferStep('review');
   };
 
@@ -716,6 +732,13 @@ export const InternationalTransfer = () => {
           limit={limitExceededData.limit}
         />
       )}
+
+      {/* Account Blocked Modal */}
+      <AccountBlockedModal
+        isOpen={accountBlockedModalOpen}
+        onClose={() => setAccountBlockedModalOpen(false)}
+        message={blockedAccountMessage}
+      />
     </div>
   );
 };
