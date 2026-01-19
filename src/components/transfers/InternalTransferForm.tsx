@@ -12,6 +12,7 @@ import { parseDecimalAmount, formatAmount, capitalizeAccountType, formatCurrency
 import { TransferReviewModal } from "./TransferReviewModal";
 import { TransferProgressModal } from "./TransferProgressModal";
 import { TransferConfirmation } from "./TransferConfirmation";
+import { AccountBlockedModal } from "./AccountBlockedModal";
 
 
 interface Account {
@@ -21,6 +22,8 @@ interface Account {
   balance: number;
   status: string;
   currency: string;
+  transfers_blocked?: boolean;
+  transfers_blocked_message?: string | null;
 }
 
 interface InternalTransferFormProps {
@@ -41,6 +44,10 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
   });
   
   const [validationErrors, setValidationErrors] = useState<{[key: string]: string}>({});
+  
+  // Account blocked state
+  const [accountBlockedModalOpen, setAccountBlockedModalOpen] = useState(false);
+  const [blockedAccountMessage, setBlockedAccountMessage] = useState("");
   
 
   const validateForm = () => {
@@ -83,6 +90,15 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
     e.preventDefault();
     
     if (!validateForm()) return;
+    
+    // Check if account is blocked for transfers
+    const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
+    if (fromAccount?.transfers_blocked) {
+      setBlockedAccountMessage(fromAccount.transfers_blocked_message || "This account has been blocked for transfers. Please contact support.");
+      setAccountBlockedModalOpen(true);
+      return;
+    }
+    
     setTransferStep('review');
   };
 
@@ -303,6 +319,13 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
           fromAccountType: accounts.find(acc => acc.id === formData.fromAccount)?.account_type,
           toAccountType: accounts.find(acc => acc.id === formData.toAccount)?.account_type
         }}
+      />
+
+      {/* Account Blocked Modal */}
+      <AccountBlockedModal
+        isOpen={accountBlockedModalOpen}
+        onClose={() => setAccountBlockedModalOpen(false)}
+        message={blockedAccountMessage}
       />
 
     </>

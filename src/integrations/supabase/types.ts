@@ -219,6 +219,10 @@ export type Database = {
           hidden: boolean | null
           id: string
           status: Database["public"]["Enums"]["account_status"]
+          transfers_blocked: boolean | null
+          transfers_blocked_at: string | null
+          transfers_blocked_by: string | null
+          transfers_blocked_message: string | null
           updated_at: string
           user_id: string
         }
@@ -231,6 +235,10 @@ export type Database = {
           hidden?: boolean | null
           id?: string
           status?: Database["public"]["Enums"]["account_status"]
+          transfers_blocked?: boolean | null
+          transfers_blocked_at?: string | null
+          transfers_blocked_by?: string | null
+          transfers_blocked_message?: string | null
           updated_at?: string
           user_id: string
         }
@@ -243,6 +251,10 @@ export type Database = {
           hidden?: boolean | null
           id?: string
           status?: Database["public"]["Enums"]["account_status"]
+          transfers_blocked?: boolean | null
+          transfers_blocked_at?: string | null
+          transfers_blocked_by?: string | null
+          transfers_blocked_message?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -1595,6 +1607,14 @@ export type Database = {
       admin_delete_loan: { Args: { p_loan_id: string }; Returns: Json }
       admin_delete_transaction: {
         Args: { transaction_id: string }
+        Returns: Json
+      }
+      admin_disable_security_code: {
+        Args: { p_user_id: string }
+        Returns: Json
+      }
+      admin_toggle_account_transfer_block: {
+        Args: { p_account_id: string; p_blocked: boolean; p_message?: string }
         Returns: Json
       }
       admin_update_transaction:
