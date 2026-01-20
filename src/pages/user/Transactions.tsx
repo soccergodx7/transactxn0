@@ -8,7 +8,7 @@ import { Calendar, Search, Download, ArrowUpDown, DollarSign, FileText, Loader2 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { formatAmount } from "@/lib/utils";
+import { formatCurrencyAmount } from "@/lib/utils";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
 import { generateTransferReceipt } from "@/lib/transferReceiptGenerator";
 
@@ -25,6 +25,7 @@ interface Transaction {
   account: {
     account_number: string;
     account_type: string;
+    currency: string;
   };
 }
 
@@ -65,7 +66,7 @@ export const Transactions = () => {
       // Step 1: Get user's accounts with proper error handling
       const { data: accounts, error: accountsError } = await supabase
         .from('accounts')
-        .select('id, account_number, account_type')
+        .select('id, account_number, account_type, currency')
         .eq('user_id', user.id);
 
       if (accountsError) {
@@ -119,14 +120,16 @@ export const Transactions = () => {
         ...transaction,
         account: accountMap.get(transaction.account_id) || { 
           account_number: 'Unknown', 
-          account_type: 'Unknown' 
+          account_type: 'Unknown',
+          currency: 'USD'
         }
       }));
 
       const remittanceTransactions = (remittancesData || []).map(remittance => {
         const account = accountMap.get((remittance as any).account_id) || { 
           account_number: 'Unknown', 
-          account_type: 'Unknown' 
+          account_type: 'Unknown',
+          currency: 'USD'
         };
         
         return {
@@ -237,11 +240,11 @@ export const Transactions = () => {
     }
   };
 
-  const formatTransactionAmount = (amount: number, type: string) => {
+  const formatTransactionAmount = (amount: number, type: string, currency: string = 'USD') => {
     const isCredit = amount > 0;
     const prefix = isCredit ? '+' : '-';
     const color = isCredit ? 'text-green-600' : 'text-red-600';
-    return <span className={color}>{prefix}${formatAmount(Math.abs(amount))}</span>;
+    return <span className={color}>{prefix}{formatCurrencyAmount(Math.abs(amount), currency)}</span>;
   };
 
   const isDownloadableTransaction = (transaction: Transaction) => {
@@ -463,7 +466,7 @@ export const Transactions = () => {
                   <div className="flex items-center gap-2">
                     <div className="text-right">
                       <div className="font-semibold">
-                        {formatTransactionAmount(transaction.amount, transaction.transaction_type)}
+                        {formatTransactionAmount(transaction.amount, transaction.transaction_type, transaction.account.currency)}
                       </div>
                       <Badge className={getStatusColor(transaction.status)}>
                         {getStatusLabel(transaction.status)}

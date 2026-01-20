@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,13 +11,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatAmount, cn, formatCurrencyAmount } from "@/lib/utils";
-import { CreditCard, EyeOff, Search, Users, ChevronDown, ChevronUp, Plus, CalendarIcon, DollarSign, Trash2, Ban } from "lucide-react";
+import { CreditCard, EyeOff, Search, Users, ChevronDown, ChevronUp, Plus, CalendarIcon, DollarSign, Trash2, Ban, Upload, FileText, AlertCircle } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { TransferLimitDialog } from "../TransferLimitDialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface Account {
   id: string;
@@ -79,6 +81,22 @@ export const AdminAccountsTab = () => {
   const [accountToBlock, setAccountToBlock] = useState<Account | null>(null);
   const [blockTransfersMessage, setBlockTransfersMessage] = useState("");
   const [blockTransfersLoading, setBlockTransfersLoading] = useState(false);
+  const BLOCK_MESSAGE_MAX_LENGTH = 500;
+
+  // Bulk Import state
+  const [bulkImportMode, setBulkImportMode] = useState<"single" | "bulk">("single");
+  const [bulkImportData, setBulkImportData] = useState("");
+  const [bulkImportFile, setBulkImportFile] = useState<File | null>(null);
+  const [bulkImportLoading, setBulkImportLoading] = useState(false);
+  const [parsedTransactions, setParsedTransactions] = useState<Array<{
+    type: string;
+    amount: number;
+    description: string;
+    date: string;
+    valid: boolean;
+    error?: string;
+  }>>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchAccounts = async () => {
     try {
@@ -307,6 +325,220 @@ export const AdminAccountsTab = () => {
       });
     } finally {
       setTransactionLoading(false);
+    }
+  };
+
+  // Parse bulk import data
+  const parseBulkImportData = (data: string) => {
+    const transactions: Array<{
+      type: string;
+      amount: number;
+      description: string;
+      date: string;
+      valid: boolean;
+      error?: string;
+    }> = [];
+
+    // Split by semicolons and filter empty entries
+    const entries = data.split(';').map(e => e.trim()).filter(e => e.length > 0);
+
+    for (const entry of entries) {
+      // Split by comma - handle quoted values
+      const parts = entry.split(',').map(p => p.trim());
+      
+      if (parts.length < 4) {
+        transactions.push({
+          type: parts[0] || '',
+          amount: 0,
+          description: parts[2] || '',
+          date: parts[3] || '',
+          valid: false,
+          error: 'Incomplete data: requires type, amount, description, date'
+        });
+        continue;
+      }
+
+      const [typeRaw, amountStr, description, dateStr] = parts;
+      const type = typeRaw.toLowerCase();
+      const amount = parseFloat(amountStr);
+
+      // Validate type
+      const validTypes = ['credit', 'debit', 'deposit', 'withdrawal'];
+      const normalizedType = (type === 'credit' || type === 'deposit') ? 'deposit' : 
+                             (type === 'debit' || type === 'withdrawal') ? 'withdrawal' : type;
+
+      if (!validTypes.includes(type)) {
+        transactions.push({
+          type: typeRaw,
+          amount: amount || 0,
+          description,
+          date: dateStr,
+          valid: false,
+          error: 'Invalid type: must be credit, debit, deposit, or withdrawal'
+        });
+        continue;
+      }
+
+      if (isNaN(amount) || amount <= 0) {
+        transactions.push({
+          type: normalizedType,
+          amount: 0,
+          description,
+          date: dateStr,
+          valid: false,
+          error: 'Invalid amount: must be a positive number'
+        });
+        continue;
+      }
+
+      // Validate date format (YYYY-MM-DD)
+      const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+      if (!dateRegex.test(dateStr)) {
+        transactions.push({
+          type: normalizedType,
+          amount,
+          description,
+          date: dateStr,
+          valid: false,
+          error: 'Invalid date format: must be YYYY-MM-DD'
+        });
+        continue;
+      }
+
+      // Check if date is valid
+      const parsedDate = new Date(dateStr);
+      if (isNaN(parsedDate.getTime())) {
+        transactions.push({
+          type: normalizedType,
+          amount,
+          description,
+          date: dateStr,
+          valid: false,
+          error: 'Invalid date'
+        });
+        continue;
+      }
+
+      transactions.push({
+        type: normalizedType,
+        amount,
+        description,
+        date: dateStr,
+        valid: true
+      });
+    }
+
+    setParsedTransactions(transactions);
+  };
+
+  // Handle file upload
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const validExtensions = ['.csv', '.txt'];
+    const fileExtension = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+    
+    if (!validExtensions.includes(fileExtension)) {
+      toast({
+        title: "Invalid file type",
+        description: "Please upload a CSV or TXT file only",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setBulkImportFile(file);
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const text = e.target?.result as string;
+      
+      // For CSV files, convert newlines to semicolons (each line is a transaction)
+      let processedData = text;
+      if (fileExtension === '.csv') {
+        // Split by newlines, filter empty lines, rejoin with semicolons
+        processedData = text.split(/\r?\n/)
+          .map(line => line.trim())
+          .filter(line => line.length > 0)
+          .join(';');
+      }
+      
+      setBulkImportData(processedData);
+      parseBulkImportData(processedData);
+    };
+    reader.readAsText(file);
+  };
+
+  // Handle bulk import
+  const handleBulkImport = async () => {
+    const validTransactions = parsedTransactions.filter(t => t.valid);
+    
+    if (validTransactions.length === 0) {
+      toast({
+        title: "No valid transactions",
+        description: "Please check your data and try again",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!transactionAccount) return;
+
+    setBulkImportLoading(true);
+    let successCount = 0;
+    let failCount = 0;
+    const errors: string[] = [];
+
+    for (const tx of validTransactions) {
+      try {
+        const finalAmount = tx.type === 'deposit' ? tx.amount : -tx.amount;
+        const txDate = new Date(tx.date);
+        
+        const { data, error } = await supabase.rpc('admin_create_transaction' as any, {
+          p_account_id: transactionAccount.id,
+          p_transaction_type: tx.type as 'deposit' | 'withdrawal',
+          p_amount: finalAmount,
+          p_description: tx.description,
+          p_status: 'completed',
+          p_transaction_date: txDate.toISOString()
+        });
+
+        if (error) throw error;
+
+        const result = data as { success: boolean; error?: string };
+        if (!result.success) {
+          throw new Error(result.error || 'Transaction failed');
+        }
+
+        successCount++;
+      } catch (error) {
+        failCount++;
+        errors.push(`${tx.description}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
+    }
+
+    setBulkImportLoading(false);
+
+    if (successCount > 0) {
+      toast({
+        title: "Bulk Import Complete",
+        description: `Successfully imported ${successCount} transaction(s)${failCount > 0 ? `, ${failCount} failed` : ''}`,
+      });
+      
+      // Reset form
+      setBulkImportData("");
+      setBulkImportFile(null);
+      setParsedTransactions([]);
+      setBulkImportMode("single");
+      setTransactionDialogOpen(false);
+      fetchAccounts();
+    } else {
+      toast({
+        title: "Import Failed",
+        description: "All transactions failed to import",
+        variant: "destructive",
+      });
     }
   };
 
@@ -710,94 +942,257 @@ export const AdminAccountsTab = () => {
       </Dialog>
 
       {/* Add Transaction Dialog */}
-      <Dialog open={transactionDialogOpen} onOpenChange={setTransactionDialogOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+      <Dialog open={transactionDialogOpen} onOpenChange={(open) => {
+        if (!open) {
+          setTransactionDialogOpen(false);
+          setTransactionType("");
+          setTransactionAmount("");
+          setTransactionDescription("");
+          setTransactionDate(new Date());
+          setBulkImportMode("single");
+          setBulkImportData("");
+          setBulkImportFile(null);
+          setParsedTransactions([]);
+        }
+      }}>
+        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add Transaction</DialogTitle>
             <DialogDescription>
-              Create a new transaction for account {transactionAccount?.account_number}
+              Create transactions for account {transactionAccount?.account_number}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="transaction-type">Transaction Type</Label>
-              <Select value={transactionType} onValueChange={setTransactionType}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select transaction type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="deposit">Deposit</SelectItem>
-                  <SelectItem value="withdrawal">Withdrawal</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="amount">Amount</Label>
-              <Input
-                id="amount"
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="0.00"
-                value={transactionAmount}
-                onChange={(e) => setTransactionAmount(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                placeholder="Enter transaction description..."
-                value={transactionDescription}
-                onChange={(e) => setTransactionDescription(e.target.value)}
-                rows={3}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="transaction-date">Transaction Date</Label>
-              <Input
-                id="transaction-date"
-                type="date"
-                value={transactionDate ? format(transactionDate, "yyyy-MM-dd") : ""}
-                onChange={(e) => {
-                  const date = new Date(e.target.value);
-                  if (!isNaN(date.getTime())) {
-                    setTransactionDate(date);
-                  }
-                }}
-                placeholder="YYYY-MM-DD"
-                max={format(new Date(), "yyyy-MM-dd")}
-              />
-              <p className="text-xs text-muted-foreground">
-                Format: YYYY-MM-DD (e.g., {format(new Date(), "yyyy-MM-dd")})
-              </p>
-            </div>
-          </div>
           
-          <div className="flex gap-2 justify-end pt-4">
-            <Button 
-              variant="outline" 
-              onClick={() => {
-                setTransactionDialogOpen(false);
-                setTransactionType("");
-                setTransactionAmount("");
-                setTransactionDescription("");
-                setTransactionDate(new Date());
-              }}
-              disabled={transactionLoading}
-            >
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleAddTransaction}
-              disabled={transactionLoading || !transactionType || !transactionAmount || !transactionDescription}
-            >
-              {transactionLoading ? "Processing..." : "Add Transaction"}
-            </Button>
-          </div>
+          <Tabs value={bulkImportMode} onValueChange={(v) => setBulkImportMode(v as "single" | "bulk")}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="single">Single Transaction</TabsTrigger>
+              <TabsTrigger value="bulk">Bulk Import</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="single" className="space-y-4 mt-4">
+              <div className="space-y-2">
+                <Label htmlFor="transaction-type">Transaction Type</Label>
+                <Select value={transactionType} onValueChange={setTransactionType}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select transaction type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="deposit">Deposit</SelectItem>
+                    <SelectItem value="withdrawal">Withdrawal</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="amount">Amount</Label>
+                <Input
+                  id="amount"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="0.00"
+                  value={transactionAmount}
+                  onChange={(e) => setTransactionAmount(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="description">Description</Label>
+                <Textarea
+                  id="description"
+                  placeholder="Enter transaction description..."
+                  value={transactionDescription}
+                  onChange={(e) => setTransactionDescription(e.target.value)}
+                  rows={3}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="transaction-date">Transaction Date</Label>
+                <Input
+                  id="transaction-date"
+                  type="date"
+                  value={transactionDate ? format(transactionDate, "yyyy-MM-dd") : ""}
+                  onChange={(e) => {
+                    const date = new Date(e.target.value);
+                    if (!isNaN(date.getTime())) {
+                      setTransactionDate(date);
+                    }
+                  }}
+                  placeholder="YYYY-MM-DD"
+                  max={format(new Date(), "yyyy-MM-dd")}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Format: YYYY-MM-DD (e.g., {format(new Date(), "yyyy-MM-dd")})
+                </p>
+              </div>
+              
+              <div className="flex gap-2 justify-end pt-4">
+                <Button 
+                  variant="outline" 
+                  onClick={() => {
+                    setTransactionDialogOpen(false);
+                    setTransactionType("");
+                    setTransactionAmount("");
+                    setTransactionDescription("");
+                    setTransactionDate(new Date());
+                  }}
+                  disabled={transactionLoading}
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  onClick={handleAddTransaction}
+                  disabled={transactionLoading || !transactionType || !transactionAmount || !transactionDescription}
+                >
+                  {transactionLoading ? "Processing..." : "Add Transaction"}
+                </Button>
+              </div>
+            </TabsContent>
+            
+            <TabsContent value="bulk" className="space-y-4 mt-4">
+              {/* Instructions */}
+              <Alert>
+                <FileText className="h-4 w-4" />
+                <AlertDescription className="text-sm">
+                  <strong>Format:</strong> type,amount,description,date<br />
+                  <strong>Separate transactions with semicolons (;)</strong><br /><br />
+                  <span className="text-muted-foreground">
+                    • Type: "credit" or "debit" (or "deposit"/"withdrawal")<br />
+                    • Amount: Number (e.g., 1500.00)<br />
+                    • Description: Transaction description<br />
+                    • Date: YYYY-MM-DD format<br /><br />
+                    <strong>Example:</strong><br />
+                    credit,1500.00,Salary deposit,2026-01-15;debit,50.00,ATM withdrawal,2026-01-16
+                  </span>
+                </AlertDescription>
+              </Alert>
+              
+              {/* File Upload */}
+              <div className="space-y-2">
+                <Label>Upload File (CSV or TXT)</Label>
+                <div className="flex gap-2">
+                  <Input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".csv,.txt"
+                    onChange={handleFileUpload}
+                    className="flex-1"
+                  />
+                  {bulkImportFile && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setBulkImportFile(null);
+                        setBulkImportData("");
+                        setParsedTransactions([]);
+                        if (fileInputRef.current) {
+                          fileInputRef.current.value = "";
+                        }
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
+                {bulkImportFile && (
+                  <p className="text-xs text-muted-foreground">
+                    Loaded: {bulkImportFile.name}
+                  </p>
+                )}
+              </div>
+              
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-background px-2 text-muted-foreground">Or paste data below</span>
+                </div>
+              </div>
+              
+              {/* Text Area */}
+              <div className="space-y-2">
+                <Textarea
+                  placeholder="credit,1500.00,Salary deposit,2026-01-15;debit,50.00,ATM withdrawal,2026-01-16"
+                  value={bulkImportData}
+                  onChange={(e) => {
+                    setBulkImportData(e.target.value);
+                    parseBulkImportData(e.target.value);
+                  }}
+                  rows={4}
+                />
+              </div>
+              
+              {/* Preview Table */}
+              {parsedTransactions.length > 0 && (
+                <div className="space-y-2">
+                  <Label>Preview: {parsedTransactions.filter(t => t.valid).length} valid / {parsedTransactions.length} total</Label>
+                  <div className="rounded-md border max-h-[200px] overflow-y-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-[80px]">Type</TableHead>
+                          <TableHead className="w-[100px]">Amount</TableHead>
+                          <TableHead>Description</TableHead>
+                          <TableHead className="w-[100px]">Date</TableHead>
+                          <TableHead className="w-[50px]">Valid</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {parsedTransactions.map((tx, idx) => (
+                          <TableRow key={idx} className={tx.valid ? "" : "bg-destructive/10"}>
+                            <TableCell className="capitalize text-xs">{tx.type}</TableCell>
+                            <TableCell className="text-xs">{tx.amount.toFixed(2)}</TableCell>
+                            <TableCell className="text-xs max-w-[150px] truncate" title={tx.description}>
+                              {tx.description}
+                            </TableCell>
+                            <TableCell className="text-xs">{tx.date}</TableCell>
+                            <TableCell>
+                              {tx.valid ? (
+                                <Badge variant="secondary" className="text-xs">✓</Badge>
+                              ) : (
+                                <Badge variant="destructive" className="text-xs" title={tx.error}>✗</Badge>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  {parsedTransactions.some(t => !t.valid) && (
+                    <p className="text-xs text-destructive">
+                      <AlertCircle className="inline h-3 w-3 mr-1" />
+                      Some transactions have errors and will be skipped
+                    </p>
+                  )}
+                </div>
+              )}
+              
+              <div className="flex gap-2 justify-end pt-4">
+                <Button 
+                  variant="outline" 
+                  onClick={() => {
+                    setTransactionDialogOpen(false);
+                    setBulkImportMode("single");
+                    setBulkImportData("");
+                    setBulkImportFile(null);
+                    setParsedTransactions([]);
+                  }}
+                  disabled={bulkImportLoading}
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  onClick={handleBulkImport}
+                  disabled={bulkImportLoading || parsedTransactions.filter(t => t.valid).length === 0}
+                >
+                  {bulkImportLoading ? "Importing..." : `Import ${parsedTransactions.filter(t => t.valid).length} Transaction(s)`}
+                </Button>
+              </div>
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
 
@@ -917,16 +1312,25 @@ export const AdminAccountsTab = () => {
               </div>
               
               <div className="space-y-2">
-                <Label htmlFor="block-message">Block Message *</Label>
+                <div className="flex justify-between items-center">
+                  <Label htmlFor="block-message">Block Message *</Label>
+                  <span className={cn(
+                    "text-xs",
+                    blockTransfersMessage.length > BLOCK_MESSAGE_MAX_LENGTH ? "text-destructive" : "text-muted-foreground"
+                  )}>
+                    {blockTransfersMessage.length}/{BLOCK_MESSAGE_MAX_LENGTH}
+                  </span>
+                </div>
                 <textarea
                   id="block-message"
                   className="flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                   placeholder="Enter the message to display when a transfer is attempted from this account..."
                   value={blockTransfersMessage}
-                  onChange={(e) => setBlockTransfersMessage(e.target.value)}
+                  onChange={(e) => setBlockTransfersMessage(e.target.value.slice(0, BLOCK_MESSAGE_MAX_LENGTH))}
+                  maxLength={BLOCK_MESSAGE_MAX_LENGTH}
                 />
                 <p className="text-xs text-muted-foreground">
-                  This message will be shown to the user when they attempt a transfer.
+                  This message will be shown to the user when they attempt a transfer. Maximum {BLOCK_MESSAGE_MAX_LENGTH} characters.
                 </p>
               </div>
               
