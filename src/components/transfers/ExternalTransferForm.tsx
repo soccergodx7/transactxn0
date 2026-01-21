@@ -24,6 +24,7 @@ interface Account {
   currency: string;
   transfers_blocked?: boolean;
   transfers_blocked_message?: string | null;
+  hidden?: boolean;
 }
 
 interface ExternalTransferFormProps {
@@ -253,7 +254,7 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
                 <SelectValue placeholder="Select source account" />
               </SelectTrigger>
               <SelectContent>
-                {accounts.map((account) => (
+                {accounts.filter(acc => !acc.hidden).map((account) => (
                   <SelectItem key={account.id} value={account.id}>
                     {capitalizeAccountType(account.account_type)} - {account.account_number} ({formatCurrencyAmount(account.balance, account.currency || 'USD')})
                   </SelectItem>

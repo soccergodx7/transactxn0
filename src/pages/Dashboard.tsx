@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Vault, CreditCard, TrendingUp, Shield, LogOut, User, Bell, Settings, DollarSign, FileText, ArrowLeftRight, BarChart3, Menu, X, CheckCircle, AlertCircle, Eye, EyeOff, Lock, Calendar, Upload } from "lucide-react";
 import { useInactivityTimer } from "@/hooks/useInactivityTimer";
 import { useSecureNavigation } from "@/hooks/useSecureNavigation";
@@ -28,6 +29,7 @@ import { PayBills } from "@/pages/user/PayBills";
 import { Loans } from "@/pages/user/Loans";
 import { Deposits } from "@/pages/user/Deposits";
 import { NotificationDropdown } from "@/components/NotificationDropdown";
+import { useToast } from "@/hooks/use-toast";
 
 import CurrencyTicker from "@/components/CurrencyTicker";
 const Dashboard = () => {
@@ -39,6 +41,7 @@ const Dashboard = () => {
     clearAccountLockedState
   } = useAuth();
   const { settings } = useWebsiteSettings();
+  const { toast } = useToast();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -47,6 +50,8 @@ const Dashboard = () => {
   const [pendingLoanPayments, setPendingLoanPayments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAccountLockedDialog, setShowAccountLockedDialog] = useState(false);
+  const [selectedAccountId, setSelectedAccountId] = useState<string>("all");
+  const [roleVerified, setRoleVerified] = useState(false);
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -76,6 +81,46 @@ const Dashboard = () => {
     onLogout: handleLogout,
     enabled: !!user
   });
+  // Strict role-based access control - verify user is not an admin
+  useEffect(() => {
+    const verifyUserRole = async () => {
+      if (!user?.id || loading) return;
+      
+      try {
+        const { data: roleData, error } = await supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', user.id)
+          .single();
+        
+        if (error && error.code !== 'PGRST116') {
+          console.error('Error checking role:', error);
+        }
+        
+        // If user has admin role, sign them out and redirect to admin portal
+        if (roleData?.role === 'admin') {
+          toast({
+            title: "Access Denied",
+            description: "Admin users cannot access the user dashboard. Redirecting to admin portal.",
+            variant: "destructive",
+          });
+          await signOut();
+          navigate('/admin-auth');
+          return;
+        }
+        
+        setRoleVerified(true);
+      } catch (error) {
+        console.error('Error verifying role:', error);
+        setRoleVerified(true); // Allow access on error (RLS will protect data anyway)
+      }
+    };
+    
+    if (user && !loading) {
+      verifyUserRole();
+    }
+  }, [user, loading, signOut, navigate, toast]);
+
   useEffect(() => {
     // Check if account is locked first, before any redirects
     if (profile?.account_locked) {
@@ -86,25 +131,26 @@ const Dashboard = () => {
     // Only redirect to auth if not logged in and account is not locked
     if (!user && !profile?.account_locked) {
       navigate("/auth");
-    } else if (user?.id && profile && !profile.account_locked) {
+    } else if (user?.id && profile && !profile.account_locked && roleVerified) {
       fetchDashboardData();
     }
-  }, [user, profile, navigate]);
+  }, [user, profile, navigate, roleVerified]);
 
   const fetchDashboardData = async () => {
     try {
       if (!user?.id) return;
 
       const [accountsResult, transactionsResult, loanPaymentsResult] = await Promise.all([
-        supabase.from('accounts').select('*').eq('user_id', user.id),
+        // Filter out hidden accounts
+        supabase.from('accounts').select('*').eq('user_id', user.id).eq('hidden', false),
         Promise.all([
-          // Regular transactions
+          // Regular transactions - only from non-hidden accounts
           supabase
             .from('transactions')
             .select('*')
-            .in('account_id', (await supabase.from('accounts').select('id').eq('user_id', user.id)).data?.map(acc => acc.id) || [])
+            .in('account_id', (await supabase.from('accounts').select('id').eq('user_id', user.id).eq('hidden', false)).data?.map(acc => acc.id) || [])
             .order('created_at', { ascending: false })
-            .limit(5),
+            .limit(10),
           // International transfers (foreign remittances) as transactions
           // Only fetch pending ones (completed/approved already appear as transactions)
           supabase
@@ -173,9 +219,15 @@ const Dashboard = () => {
       console.log('Fetched transactions:', transactionsResult.data);
       console.log('Fetched loan payments:', loanPaymentsResult.data);
 
-      setAccounts(accountsResult.data || []);
+      const fetchedAccounts = accountsResult.data || [];
+      setAccounts(fetchedAccounts);
       setTransactions(transactionsResult.data || []);
       setPendingLoanPayments(loanPaymentsResult.data || []);
+      
+      // Set default selected account if not already set
+      if (selectedAccountId === "all" && fetchedAccounts.length > 0) {
+        setSelectedAccountId(fetchedAccounts[0].id);
+      }
       
       console.log('Set pending loan payments:', loanPaymentsResult.data || []);
 
@@ -466,49 +518,74 @@ const Dashboard = () => {
               {/* Recent Transactions */}
               <Card className="shadow-banking">
                 <CardHeader>
-                  <CardTitle className="text-primary">Recent Transactions</CardTitle>
-                  <CardDescription>Your latest account activity</CardDescription>
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                      <CardTitle className="text-primary">Recent Transactions</CardTitle>
+                      <CardDescription>Your latest account activity</CardDescription>
+                    </div>
+                    {accounts.length > 0 && (
+                      <Select value={selectedAccountId} onValueChange={setSelectedAccountId}>
+                        <SelectTrigger className="w-full sm:w-[220px]">
+                          <SelectValue placeholder="Select account" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Accounts</SelectItem>
+                          {accounts.map((account) => (
+                            <SelectItem key={account.id} value={account.id}>
+                              {account.account_type.charAt(0).toUpperCase() + account.account_type.slice(1)} - ****{account.account_number.slice(-4)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    {transactions.length === 0 ? (
-                      <p className="text-muted-foreground text-center py-4">No recent transactions</p>
-                    ) : (
-                      transactions.map((transaction) => (
-                        <div key={transaction.id} className="flex items-center justify-between">
-                          <div className="flex-1">
-                            <p className="font-medium">{transaction.description || 'Transaction'}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {new Date(transaction.created_at).toLocaleDateString()}
-                            </p>
+                    {(() => {
+                      const filteredTransactions = selectedAccountId === "all" 
+                        ? transactions 
+                        : transactions.filter(t => t.account_id === selectedAccountId);
+                      
+                      return filteredTransactions.length === 0 ? (
+                        <p className="text-muted-foreground text-center py-4">No recent transactions</p>
+                      ) : (
+                        filteredTransactions.slice(0, 5).map((transaction) => (
+                          <div key={transaction.id} className="flex items-center justify-between">
+                            <div className="flex-1">
+                              <p className="font-medium">{transaction.description || 'Transaction'}</p>
+                              <p className="text-sm text-muted-foreground">
+                                {new Date(transaction.created_at).toLocaleDateString()}
+                              </p>
+                            </div>
+                             <div className="text-right">
+                               <div className="font-semibold mb-1 text-foreground">
+                                 {transaction.amount > 0 ? '+' : ''}{formatCurrencyAmount(transaction.amount, accounts.find(a => a.id === transaction.account_id)?.currency || 'USD')}
+                               </div>
+                              <Badge 
+                                variant={
+                                  transaction.status === 'completed' || transaction.status === 'approved' ? 'default' : 
+                                  transaction.status === 'pending' ? 'secondary' : 
+                                  'destructive'
+                                }
+                                className={
+                                  transaction.status === 'completed' || transaction.status === 'approved' ? 'bg-green-100 text-green-800 hover:bg-green-100' : 
+                                  transaction.status === 'pending' ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-100' : 
+                                  transaction.status === 'rejected' ? 'bg-red-100 text-red-800 hover:bg-red-100' : 
+                                  ''
+                                }
+                              >
+                                {transaction.status === 'pending' ? 'Pending' : 
+                                 transaction.status === 'completed' || transaction.status === 'approved' ? 'Completed' : 
+                                 transaction.status === 'rejected' ? 'Rejected' :
+                                 transaction.status === 'cancelled' ? 'Cancelled' :
+                                 'Failed'}
+                              </Badge>
+                            </div>
                           </div>
-                           <div className="text-right">
-                             <div className="font-semibold mb-1 text-foreground">
-                               {transaction.amount > 0 ? '+' : ''}{formatCurrencyAmount(transaction.amount, accounts.find(a => a.id === transaction.account_id)?.currency || 'USD')}
-                             </div>
-                            <Badge 
-                              variant={
-                                transaction.status === 'completed' || transaction.status === 'approved' ? 'default' : 
-                                transaction.status === 'pending' ? 'secondary' : 
-                                'destructive'
-                              }
-                              className={
-                                transaction.status === 'completed' || transaction.status === 'approved' ? 'bg-green-100 text-green-800 hover:bg-green-100' : 
-                                transaction.status === 'pending' ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-100' : 
-                                transaction.status === 'rejected' ? 'bg-red-100 text-red-800 hover:bg-red-100' : 
-                                ''
-                              }
-                            >
-                              {transaction.status === 'pending' ? 'Pending' : 
-                               transaction.status === 'completed' || transaction.status === 'approved' ? 'Completed' : 
-                               transaction.status === 'rejected' ? 'Rejected' :
-                               transaction.status === 'cancelled' ? 'Cancelled' :
-                               'Failed'}
-                            </Badge>
-                          </div>
-                        </div>
-                      ))
-                    )}
+                        ))
+                      );
+                    })()}
                   </div>
                   <Separator className="my-4" />
                   <Button variant="outline" className="w-full" onClick={() => setActiveSection('transactions')}>
