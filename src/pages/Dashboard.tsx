@@ -84,7 +84,7 @@ const Dashboard = () => {
   // Strict role-based access control - verify user is not an admin
   useEffect(() => {
     const verifyUserRole = async () => {
-      if (!user?.id || loading) return;
+      if (!user?.id) return;
       
       try {
         const { data: roleData, error } = await supabase
@@ -116,10 +116,10 @@ const Dashboard = () => {
       }
     };
     
-    if (user && !loading) {
+    if (user) {
       verifyUserRole();
     }
-  }, [user, loading, signOut, navigate, toast]);
+  }, [user, signOut, navigate, toast]);
 
   useEffect(() => {
     // Check if account is locked first, before any redirects
