@@ -24,6 +24,7 @@ interface Account {
   currency: string;
   transfers_blocked?: boolean;
   transfers_blocked_message?: string | null;
+  hidden?: boolean;
 }
 
 interface InternalTransferFormProps {
@@ -222,7 +223,7 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                     <SelectValue placeholder="Select source account" />
                   </SelectTrigger>
                   <SelectContent>
-                    {accounts.map((account) => (
+                    {accounts.filter(acc => !acc.hidden).map((account) => (
                       <SelectItem key={account.id} value={account.id}>
                         {capitalizeAccountType(account.account_type)} - {account.account_number} ({formatCurrencyAmount(account.balance, account.currency || 'USD')})
                       </SelectItem>
@@ -247,7 +248,8 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                       .filter(acc => {
                         const fromAcc = accounts.find(a => a.id === formData.fromAccount);
                         return acc.id !== formData.fromAccount && 
-                               (!fromAcc || acc.currency === fromAcc.currency);
+                               (!fromAcc || acc.currency === fromAcc.currency) &&
+                               !acc.hidden;
                       })
                       .map((account) => (
                         <SelectItem key={account.id} value={account.id}>

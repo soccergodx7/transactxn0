@@ -98,7 +98,8 @@ export const InternationalTransfer = () => {
         .from('accounts')
         .select('*')
         .eq('user_id', user?.id)
-        .eq('status', 'active');
+        .eq('status', 'active')
+        .eq('hidden', false);
 
       if (error) throw error;
       setAccounts(data || []);

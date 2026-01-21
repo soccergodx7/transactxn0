@@ -29,15 +29,24 @@ interface Transaction {
   };
 }
 
+interface Account {
+  id: string;
+  account_number: string;
+  account_type: string;
+  currency: string;
+}
+
 export const Transactions = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const { settings } = useWebsiteSettings();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
+  const [filterAccount, setFilterAccount] = useState("all");
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -63,26 +72,29 @@ export const Transactions = () => {
       
       console.log('Fetching transactions for user:', user.id);
       
-      // Step 1: Get user's accounts with proper error handling
-      const { data: accounts, error: accountsError } = await supabase
+      // Step 1: Get user's accounts with proper error handling - filter out hidden accounts
+      const { data: fetchedAccounts, error: accountsError } = await supabase
         .from('accounts')
         .select('id, account_number, account_type, currency')
-        .eq('user_id', user.id);
+        .eq('user_id', user.id)
+        .eq('hidden', false);
 
       if (accountsError) {
         console.error('Error fetching accounts:', accountsError);
         throw new Error(`Failed to fetch accounts: ${accountsError.message}`);
       }
 
-      if (!accounts || accounts.length === 0) {
+      if (!fetchedAccounts || fetchedAccounts.length === 0) {
         console.log('No accounts found for user');
         setTransactions([]);
+        setAccounts([]);
         return;
       }
 
-      console.log('Found accounts:', accounts.length);
-      const accountIds = accounts.map(acc => acc.id);
-      const accountMap = new Map(accounts.map(acc => [acc.id, acc]));
+      setAccounts(fetchedAccounts);
+      console.log('Found accounts:', fetchedAccounts.length);
+      const accountIds = fetchedAccounts.map(acc => acc.id);
+      const accountMap = new Map(fetchedAccounts.map(acc => [acc.id, acc]));
         
       // Step 2: Fetch regular transactions
       const { data: transactionsData, error: transactionsError } = await supabase
@@ -199,7 +211,11 @@ export const Transactions = () => {
     const matchesType = filterType === "all" || transaction.transaction_type === filterType;
     const matchesStatus = filterStatus === "all" || transaction.status === filterStatus;
     
-    return matchesSearch && matchesType && matchesStatus;
+    // Get account_id from the transaction (it's nested in account object or directly on transaction)
+    const transactionAccountId = (transaction as any).account_id || accounts.find(acc => acc.account_number === transaction.account.account_number)?.id;
+    const matchesAccount = filterAccount === "all" || transactionAccountId === filterAccount;
+    
+    return matchesSearch && matchesType && matchesStatus && matchesAccount;
   });
 
   const getStatusColor = (status: string) => {
@@ -361,7 +377,7 @@ export const Transactions = () => {
           <CardTitle className="text-lg">Filter Transactions</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
             <div className="relative">
               <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
               <Input
@@ -371,6 +387,19 @@ export const Transactions = () => {
                 className="pl-10"
               />
             </div>
+            <Select value={filterAccount} onValueChange={setFilterAccount}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select Account" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Accounts</SelectItem>
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {account.account_type.charAt(0).toUpperCase() + account.account_type.slice(1)} - ****{account.account_number.slice(-4)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Select value={filterType} onValueChange={setFilterType}>
               <SelectTrigger>
                 <SelectValue placeholder="Transaction Type" />
@@ -398,6 +427,7 @@ export const Transactions = () => {
               setSearchTerm("");
               setFilterType("all");
               setFilterStatus("all");
+              setFilterAccount("all");
             }}>
               Clear Filters
             </Button>

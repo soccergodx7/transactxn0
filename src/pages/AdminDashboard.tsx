@@ -1,9 +1,10 @@
-
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useInactivityTimer } from "@/hooks/useInactivityTimer";
 import { useSecureNavigation } from "@/hooks/useSecureNavigation";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 import Footer from "@/components/Footer";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminWelcome } from "@/components/admin/AdminWelcome";
@@ -24,12 +25,14 @@ import { EmailTemplateManager } from "@/components/admin/email-templates/EmailTe
 
 const AdminDashboard = () => {
   const { user, profile, loading, signOut } = useAuth();
+  const { toast } = useToast();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
   const [showOtpForm, setShowOtpForm] = useState(false);
   const [newOtp, setNewOtp] = useState("");
   const [confirmOtp, setConfirmOtp] = useState("");
   const [otpMessage, setOtpMessage] = useState("");
+  const [roleVerified, setRoleVerified] = useState(false);
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -45,20 +48,62 @@ const AdminDashboard = () => {
     }
   };
 
-  // Auto-logout functionality - only enable after profile is loaded
+  // Auto-logout functionality - only enable after profile is loaded and role verified
   useInactivityTimer({
     timeout: 15 * 60 * 1000, // 15 minutes (increased from 5)
     onTimeout: handleLogout,
-    enabled: !!user && !!profile && !loading
+    enabled: !!user && !!profile && !loading && roleVerified
   });
 
-  // Secure navigation monitoring - only enable after profile is loaded
+  // Secure navigation monitoring - only enable after profile is loaded and role verified
   useSecureNavigation({
     isAuthenticated: !!user,
     userRole: 'admin', // Server-side validation via RLS policies
     onLogout: handleLogout,
-    enabled: !!user && !!profile && !loading
+    enabled: !!user && !!profile && !loading && roleVerified
   });
+
+  // Strict role-based access control - verify user is an admin
+  useEffect(() => {
+    const verifyAdminRole = async () => {
+      if (!user?.id || loading) return;
+      
+      try {
+        const { data: roleData, error } = await supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', user.id)
+          .single();
+        
+        if (error && error.code !== 'PGRST116') {
+          console.error('Error checking role:', error);
+        }
+        
+        // If user does not have admin role, sign them out and redirect to user auth
+        if (!roleData || roleData.role !== 'admin') {
+          toast({
+            title: "Access Denied",
+            description: "You do not have admin privileges. Redirecting to user login.",
+            variant: "destructive",
+          });
+          await signOut();
+          navigate('/auth');
+          return;
+        }
+        
+        setRoleVerified(true);
+      } catch (error) {
+        console.error('Error verifying admin role:', error);
+        // On error, deny access to be safe
+        await signOut();
+        navigate('/auth');
+      }
+    };
+    
+    if (user && !loading) {
+      verifyAdminRole();
+    }
+  }, [user, loading, signOut, navigate, toast]);
 
   useEffect(() => {
     // Redirect if not authenticated (admin check via server-side RLS)
@@ -135,8 +180,8 @@ const AdminDashboard = () => {
     );
   }
 
-  // Don't render until authenticated (admin verified server-side)
-  if (!user || !profile) {
+  // Don't render until authenticated and role verified
+  if (!user || !profile || !roleVerified) {
     return null;
   }
 

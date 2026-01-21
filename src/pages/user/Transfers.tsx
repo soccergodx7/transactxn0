@@ -26,7 +26,8 @@ export const Transfers = () => {
         .from('accounts')
         .select('*')
         .eq('user_id', user?.id)
-        .eq('status', 'active');
+        .eq('status', 'active')
+        .eq('hidden', false);
 
       if (error) throw error;
       setAccounts(data || []);
@@ -40,7 +41,8 @@ export const Transfers = () => {
       const { data: userAccounts } = await (supabase as any)
         .from('accounts')
         .select('id')
-        .eq('user_id', user?.id);
+        .eq('user_id', user?.id)
+        .eq('hidden', false);
 
       if (userAccounts && userAccounts.length > 0) {
         const accountIds = userAccounts.map((acc: any) => acc.id);
