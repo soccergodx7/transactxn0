@@ -21,10 +21,18 @@ export function parseDecimalAmount(amount: string): number {
   return parseFloat(parsed.toFixed(2));
 }
 
-export function capitalizeAccountType(accountType: string): string {
+export function formatAccountType(accountType: string): string {
   if (!accountType) return '';
-  return accountType.charAt(0).toUpperCase() + accountType.slice(1).toLowerCase();
+  // Replace underscores and hyphens with spaces, then capitalize each word
+  return accountType
+    .replace(/[_-]/g, ' ')
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
 }
+
+// Alias for backward compatibility
+export const capitalizeAccountType = formatAccountType;
 
 export const SUPPORTED_CURRENCIES = {
   USD: { symbol: '$', label: 'US Dollar', locale: 'en-US' },

@@ -17,7 +17,7 @@ import { Vault, CreditCard, TrendingUp, Shield, LogOut, User, Bell, Settings, Do
 import { useInactivityTimer } from "@/hooks/useInactivityTimer";
 import { useSecureNavigation } from "@/hooks/useSecureNavigation";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
-import { formatCurrencyAmount } from "@/lib/utils";
+import { formatCurrencyAmount, formatAccountType } from "@/lib/utils";
 import { Transactions } from "@/pages/user/Transactions";
 import { Transfers } from "@/pages/user/Transfers";
 import { Profile } from "@/pages/user/Profile";
@@ -542,7 +542,7 @@ const Dashboard = () => {
                           <SelectItem value="all">All Accounts</SelectItem>
                           {accounts.map((account) => (
                             <SelectItem key={account.id} value={account.id}>
-                              {account.account_type.charAt(0).toUpperCase() + account.account_type.slice(1)} - ****{account.account_number.slice(-4)}
+                              {formatAccountType(account.account_type)} - ****{account.account_number.slice(-4)}
                             </SelectItem>
                           ))}
                         </SelectContent>
