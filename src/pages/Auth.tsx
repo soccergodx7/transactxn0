@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { Vault, Lock, CreditCard, AlertCircle, UserPlus, Smartphone, Shield } from "lucide-react";
+import { Vault, Lock, CreditCard, AlertCircle, UserPlus, Smartphone, Shield, Mail } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AnimatedBackground from "@/components/AnimatedBackground";
@@ -52,6 +52,12 @@ const Auth = () => {
     password: string;
   } | null>(null);
   
+  // Email 2FA states
+  const [requiresEmail2FA, setRequiresEmail2FA] = useState(false);
+  const [email2FACode, setEmail2FACode] = useState("");
+  const [email2FAAttempts, setEmail2FAAttempts] = useState(0);
+  const [email2FASending, setEmail2FASending] = useState(false);
+  
   // Flag to prevent redirect race condition during security code validation
   const [validatingSecurityCodeFlow, setValidatingSecurityCodeFlow] = useState(false);
   useEffect(() => {
@@ -62,9 +68,9 @@ const Auth = () => {
       validatingSecurityCodeFlow,
       userEmail: user?.email
     });
-    // Only redirect if already logged in AND not in security code flow AND account is not locked
+    // Only redirect if already logged in AND not in any 2FA flow AND account is not locked
     // AND not currently validating security code requirements
-    if (user && !requiresSecurityCode && !isAccountLocked && !validatingSecurityCodeFlow) {
+    if (user && !requiresSecurityCode && !requiresEmail2FA && !isAccountLocked && !validatingSecurityCodeFlow) {
       console.log('Redirecting to dashboard');
       navigate("/dashboard");
     }
@@ -140,11 +146,56 @@ const Auth = () => {
         return;
       }
       
-      // After successful authentication, check if security code is required
+      // After successful authentication, check if security code or email 2FA is required
       const { data: statusData } = await supabase.functions.invoke(
         'check-account-status',
         { body: { email: formData.email } }
       );
+      
+      // Check for email 2FA first
+      const { data: email2faData } = await supabase.functions.invoke(
+        'check-email-2fa',
+        { body: { email: formData.email } }
+      );
+      
+      if (email2faData?.requires_email_2fa) {
+        console.log('Email 2FA required - signing out to prompt for code');
+        
+        await supabase.auth.signOut();
+        
+        // Store validated credentials for re-authentication after email 2FA
+        setValidatedCredentials({
+          email: formData.email,
+          password: formData.password
+        });
+        setTempUserId(email2faData.user_id);
+        
+        // Send verification email
+        setEmail2FASending(true);
+        try {
+          const { data: sendResult, error: sendError } = await supabase.functions.invoke(
+            'send-email-2fa',
+            { body: { email: formData.email } }
+          );
+          
+          if (sendError || !sendResult?.success) {
+            setErrors([sendResult?.error || 'Failed to send verification email']);
+            setValidatingSecurityCodeFlow(false);
+            return;
+          }
+          
+          setRequiresEmail2FA(true);
+          setSuccessMessage('Verification code sent to your email');
+        } catch (emailError) {
+          console.error('Error sending 2FA email:', emailError);
+          setErrors(['Failed to send verification email. Please try again.']);
+        } finally {
+          setEmail2FASending(false);
+        }
+        
+        setValidatingSecurityCodeFlow(false);
+        return;
+      }
       
       if (statusData?.exists && statusData?.requires_security_code) {
         console.log('Security code required - signing out to prompt for code');
@@ -255,10 +306,112 @@ const Auth = () => {
   const handleBackToLogin = () => {
     setRequiresSecurityCode(false);
     setSecurityCode("");
+    setRequiresEmail2FA(false);
+    setEmail2FACode("");
+    setEmail2FAAttempts(0);
     setTempUserId(null);
     setSecurityCodeAttempts(0);
     setValidatedCredentials(null);
     setErrors([]);
+    setSuccessMessage("");
+  };
+
+  const handleEmail2FASubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validatedCredentials || email2FACode.length !== 6) {
+      setErrors(["Please enter a 6-digit verification code."]);
+      return;
+    }
+
+    setIsLoading(true);
+    setErrors([]);
+
+    try {
+      // Verify the email 2FA code
+      const { data: verifyResult, error: verifyError } = await supabase.functions.invoke(
+        'verify-email-2fa',
+        { body: { email: validatedCredentials.email, code: email2FACode } }
+      );
+
+      if (verifyError || !verifyResult?.success) {
+        setEmail2FAAttempts(prev => prev + 1);
+        setEmail2FACode("");
+        
+        if (verifyResult?.locked) {
+          setErrors(["Too many failed attempts. Please wait 15 minutes before trying again."]);
+          handleBackToLogin();
+        } else {
+          setErrors([verifyResult?.error || "Invalid verification code. Please try again."]);
+        }
+        return;
+      }
+
+      // Code verified - now sign in the user
+      const { error: signInError } = await signIn(
+        validatedCredentials.email,
+        validatedCredentials.password
+      );
+
+      if (!signInError) {
+        // Track login IP for security
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          if (sessionData?.session?.user?.id) {
+            await supabase.functions.invoke('track-login', {
+              body: { user_id: sessionData.session.user.id }
+            });
+          }
+        } catch (trackError) {
+          console.error('Error tracking login:', trackError);
+        }
+
+        // Clear all email 2FA states
+        setRequiresEmail2FA(false);
+        setEmail2FACode("");
+        setEmail2FAAttempts(0);
+        setTempUserId(null);
+        setValidatedCredentials(null);
+        // Navigation will happen automatically via useAuth
+      } else {
+        setErrors([signInError.message]);
+      }
+    } catch (error) {
+      console.error('Email 2FA verification error:', error);
+      setErrors(["An error occurred while verifying your code."]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResendEmail2FA = async () => {
+    if (!validatedCredentials) return;
+    
+    setEmail2FASending(true);
+    setErrors([]);
+    
+    try {
+      const { data: sendResult, error: sendError } = await supabase.functions.invoke(
+        'send-email-2fa',
+        { body: { email: validatedCredentials.email } }
+      );
+      
+      if (sendError || !sendResult?.success) {
+        if (sendResult?.wait_seconds) {
+          setErrors([`Please wait ${sendResult.wait_seconds} seconds before requesting a new code.`]);
+        } else {
+          setErrors([sendResult?.error || 'Failed to resend verification email']);
+        }
+        return;
+      }
+      
+      setSuccessMessage('New verification code sent to your email');
+      setEmail2FACode("");
+    } catch (error) {
+      console.error('Error resending 2FA email:', error);
+      setErrors(['Failed to resend verification email. Please try again.']);
+    } finally {
+      setEmail2FASending(false);
+    }
   };
   const handleForgotPassword = () => {
     setSuccessMessage("Password reset functionality will be implemented with Supabase Auth");
@@ -373,7 +526,7 @@ const Auth = () => {
                         </AlertDescription>
                       </Alert>}
 
-                    {!requiresSecurityCode ? <form onSubmit={handleSubmit} className="space-y-6">
+                    {!requiresSecurityCode && !requiresEmail2FA ? <form onSubmit={handleSubmit} className="space-y-6">
                       <div className="space-y-2 animate-slide-in-up [animation-delay:300ms] opacity-0 [animation-fill-mode:forwards]">
                         <Label htmlFor="email">Email Address</Label>
                         <Input id="email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="Enter your email address" className="transition-all duration-300 focus:ring-2 focus:ring-primary/20 focus:scale-105" autoComplete="email" />
@@ -400,7 +553,48 @@ const Auth = () => {
                             <span>Signing In...</span>
                           </div> : "Sign In Securely"}
                       </Button>
-                    </form> : <form onSubmit={handleSecurityCodeSubmit} className="space-y-6">
+                    </form> : requiresEmail2FA ? <form onSubmit={handleEmail2FASubmit} className="space-y-6">
+                        <div className="text-center space-y-2 animate-scale-in">
+                          <div className="animate-pulse-glow">
+                            <Mail className="h-8 w-8 text-primary mx-auto" />
+                          </div>
+                          <h3 className="text-lg font-medium animate-slide-in-up [animation-delay:100ms] opacity-0 [animation-fill-mode:forwards]">Email Verification</h3>
+                          <p className="text-sm text-muted-foreground animate-slide-in-up [animation-delay:200ms] opacity-0 [animation-fill-mode:forwards]">
+                            We sent a 6-digit verification code to your email. Check your inbox and enter the code below.
+                          </p>
+                        </div>
+
+                        <div className="space-y-2 animate-slide-in-up [animation-delay:300ms] opacity-0 [animation-fill-mode:forwards]">
+                          <Label htmlFor="email2faCode">Verification Code</Label>
+                          <div className="flex justify-center">
+                            <InputOTP maxLength={6} value={email2FACode} onChange={value => setEmail2FACode(value)} className="transition-all duration-300 hover:scale-105">
+                              <InputOTPGroup>
+                                {Array.from({ length: 6 }).map((_, index) => <InputOTPSlot key={index} index={index} className="transition-all duration-200 hover:border-primary focus:ring-2 focus:ring-primary/20" />)}
+                              </InputOTPGroup>
+                            </InputOTP>
+                          </div>
+                          <p className="text-xs text-muted-foreground text-center">
+                            Code expires in 10 minutes
+                          </p>
+                        </div>
+
+                        <div className="space-y-3 animate-slide-in-up [animation-delay:400ms] opacity-0 [animation-fill-mode:forwards]">
+                          <Button type="submit" variant="banking" className="w-full transition-all duration-300 hover:scale-105 active:scale-95" disabled={isLoading || email2FACode.length !== 6}>
+                            {isLoading ? <div className="flex items-center space-x-2">
+                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                <span>Verifying...</span>
+                              </div> : "Verify Code"}
+                          </Button>
+                          
+                          <Button type="button" variant="outline" className="w-full transition-all duration-300 hover:scale-105 active:scale-95" onClick={handleResendEmail2FA} disabled={email2FASending}>
+                            {email2FASending ? "Sending..." : "Resend Code"}
+                          </Button>
+                          
+                          <Button type="button" variant="ghost" className="w-full" onClick={handleBackToLogin} disabled={isLoading}>
+                            Back to Login
+                          </Button>
+                        </div>
+                      </form> : <form onSubmit={handleSecurityCodeSubmit} className="space-y-6">
                         <div className="text-center space-y-2 animate-scale-in">
                           <div className="animate-pulse-glow">
                             <Smartphone className="h-8 w-8 text-primary mx-auto" />

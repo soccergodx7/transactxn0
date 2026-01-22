@@ -8,3 +8,12 @@ verify_jwt = true
 
 [functions.track-login]
 verify_jwt = false
+
+[functions.send-email-2fa]
+verify_jwt = false
+
+[functions.verify-email-2fa]
+verify_jwt = false
+
+[functions.check-email-2fa]
+verify_jwt = false

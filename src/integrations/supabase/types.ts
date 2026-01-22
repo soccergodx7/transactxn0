@@ -1313,6 +1313,10 @@ export type Database = {
           backup_codes: Json | null
           backup_codes_generated_at: string | null
           created_at: string | null
+          email_2fa_code: string | null
+          email_2fa_code_expires_at: string | null
+          email_2fa_enabled: boolean | null
+          email_2fa_last_sent_at: string | null
           failed_verification_attempts: number | null
           id: string
           last_failed_attempt: string | null
@@ -1334,6 +1338,10 @@ export type Database = {
           backup_codes?: Json | null
           backup_codes_generated_at?: string | null
           created_at?: string | null
+          email_2fa_code?: string | null
+          email_2fa_code_expires_at?: string | null
+          email_2fa_enabled?: boolean | null
+          email_2fa_last_sent_at?: string | null
           failed_verification_attempts?: number | null
           id?: string
           last_failed_attempt?: string | null
@@ -1355,6 +1363,10 @@ export type Database = {
           backup_codes?: Json | null
           backup_codes_generated_at?: string | null
           created_at?: string | null
+          email_2fa_code?: string | null
+          email_2fa_code_expires_at?: string | null
+          email_2fa_enabled?: boolean | null
+          email_2fa_last_sent_at?: string | null
           failed_verification_attempts?: number | null
           id?: string
           last_failed_attempt?: string | null
