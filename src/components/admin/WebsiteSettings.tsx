@@ -16,6 +16,7 @@ export const WebsiteSettings = () => {
   const { settings, updateSettings, isLoading } = useWebsiteSettings();
   const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
+  const [isAutoSaving, setIsAutoSaving] = useState(false);
   const [isTestingSmtp, setIsTestingSmtp] = useState(false);
   const [showSmtpPassword, setShowSmtpPassword] = useState(false);
   const [testEmail, setTestEmail] = useState('');
@@ -119,55 +120,91 @@ export const WebsiteSettings = () => {
     }
   }, [settings, logoRemoved, faviconRemoved, footerLogoRemoved, logoFile, faviconFile, footerLogoFile]);
 
+  // Autosave function for toggle switches
+  const autoSaveToggle = async (updatedFormData: typeof formData) => {
+    setIsAutoSaving(true);
+    try {
+      await updateSettings({
+        emailAlertsEnabled: updatedFormData.emailAlertsEnabled,
+        authEmailsEnabled: updatedFormData.authEmailsEnabled,
+        showNavigationMenu: updatedFormData.showNavigationMenu,
+        websiteVisibility: updatedFormData.websiteVisibility,
+        showKycPage: updatedFormData.showKycPage,
+        resendEnabled: updatedFormData.resendEnabled,
+        smtpEnabled: updatedFormData.smtpEnabled,
+        smtpUseSsl: updatedFormData.smtpUseSsl,
+        receiptShowLogo: updatedFormData.receiptShowLogo,
+        receiptShowWatermark: updatedFormData.receiptShowWatermark,
+      });
+      toast({
+        title: 'Setting Saved',
+        description: 'Your change has been saved automatically.',
+      });
+    } catch (error) {
+      console.error('Autosave failed:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to save setting. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsAutoSaving(false);
+    }
+  };
+
   const handleInputChange = (field: string, value: string | boolean | number) => {
+    // Determine if this is a boolean toggle that should autosave
+    const isBooleanToggle = typeof value === 'boolean';
+    
     // When disabling Transactional Emails, check if auth emails are also disabled
     if (field === 'emailAlertsEnabled' && value === false) {
       setFormData(prev => {
         // Only disable providers if auth emails are also disabled
-        if (!prev.authEmailsEnabled) {
-          return { 
-            ...prev, 
-            [field]: value,
-            smtpEnabled: false,
-            resendEnabled: false 
-          };
-        }
-        return { ...prev, [field]: value };
+        const newState = !prev.authEmailsEnabled
+          ? { ...prev, [field]: value, smtpEnabled: false, resendEnabled: false }
+          : { ...prev, [field]: value };
+        
+        // Autosave toggle changes
+        if (isBooleanToggle) autoSaveToggle(newState);
+        return newState;
       });
     } 
     // When disabling Authentication Emails, check if transactional emails are also disabled
     else if (field === 'authEmailsEnabled' && value === false) {
       setFormData(prev => {
         // Only disable providers if transactional emails are also disabled
-        if (!prev.emailAlertsEnabled) {
-          return { 
-            ...prev, 
-            [field]: value,
-            smtpEnabled: false,
-            resendEnabled: false 
-          };
-        }
-        return { ...prev, [field]: value };
+        const newState = !prev.emailAlertsEnabled
+          ? { ...prev, [field]: value, smtpEnabled: false, resendEnabled: false }
+          : { ...prev, [field]: value };
+        
+        // Autosave toggle changes
+        if (isBooleanToggle) autoSaveToggle(newState);
+        return newState;
       });
     }
     // When enabling SMTP, disable Resend (mutual exclusivity)
     else if (field === 'smtpEnabled' && value === true) {
-      setFormData(prev => ({ 
-        ...prev, 
-        [field]: value,
-        resendEnabled: false 
-      }));
+      setFormData(prev => {
+        const newState = { ...prev, [field]: value, resendEnabled: false };
+        if (isBooleanToggle) autoSaveToggle(newState);
+        return newState;
+      });
     }
     // When enabling Resend, disable SMTP (mutual exclusivity)
     else if (field === 'resendEnabled' && value === true) {
-      setFormData(prev => ({ 
-        ...prev, 
-        [field]: value,
-        smtpEnabled: false 
-      }));
+      setFormData(prev => {
+        const newState = { ...prev, [field]: value, smtpEnabled: false };
+        if (isBooleanToggle) autoSaveToggle(newState);
+        return newState;
+      });
     }
     else {
-      setFormData(prev => ({ ...prev, [field]: value }));
+      setFormData(prev => {
+        const newState = { ...prev, [field]: value };
+        // Autosave only for boolean toggles
+        if (isBooleanToggle) autoSaveToggle(newState);
+        return newState;
+      });
     }
   };
 
