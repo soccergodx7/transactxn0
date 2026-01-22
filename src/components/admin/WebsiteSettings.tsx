@@ -120,11 +120,15 @@ export const WebsiteSettings = () => {
     }
   }, [settings, logoRemoved, faviconRemoved, footerLogoRemoved, logoFile, faviconFile, footerLogoFile]);
 
-  // Autosave function for toggle switches
+  // Autosave function for toggle switches - passes complete form data to prevent overwriting
   const autoSaveToggle = async (updatedFormData: typeof formData) => {
     setIsAutoSaving(true);
     try {
       await updateSettings({
+        bankName: updatedFormData.bankName,
+        bankAddress: updatedFormData.bankAddress,
+        bankPhone: updatedFormData.bankPhone,
+        contactEmail: updatedFormData.contactEmail,
         emailAlertsEnabled: updatedFormData.emailAlertsEnabled,
         authEmailsEnabled: updatedFormData.authEmailsEnabled,
         showNavigationMenu: updatedFormData.showNavigationMenu,
@@ -132,9 +136,22 @@ export const WebsiteSettings = () => {
         showKycPage: updatedFormData.showKycPage,
         resendEnabled: updatedFormData.resendEnabled,
         smtpEnabled: updatedFormData.smtpEnabled,
+        smtpHost: updatedFormData.smtpHost,
+        smtpPort: updatedFormData.smtpPort,
+        smtpUsername: updatedFormData.smtpUsername,
+        smtpPassword: updatedFormData.smtpPassword,
+        smtpFromEmail: updatedFormData.smtpFromEmail,
+        smtpFromName: updatedFormData.smtpFromName,
         smtpUseSsl: updatedFormData.smtpUseSsl,
+        receiptHeaderColor: updatedFormData.receiptHeaderColor,
+        receiptAccentColor: updatedFormData.receiptAccentColor,
+        receiptTitle: updatedFormData.receiptTitle,
         receiptShowLogo: updatedFormData.receiptShowLogo,
         receiptShowWatermark: updatedFormData.receiptShowWatermark,
+        receiptWatermarkText: updatedFormData.receiptWatermarkText,
+        receiptFooterDisclaimer: updatedFormData.receiptFooterDisclaimer,
+        receiptCustomMessage: updatedFormData.receiptCustomMessage,
+        receiptReferencePrefix: updatedFormData.receiptReferencePrefix,
       });
       toast({
         title: 'Setting Saved',
