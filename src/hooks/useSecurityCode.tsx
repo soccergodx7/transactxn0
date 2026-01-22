@@ -4,6 +4,7 @@ import { useToast } from '@/hooks/use-toast';
 
 interface SecuritySettings {
   securityCodeEnabled: boolean;
+  securityCodeForTransfers: boolean;
   lastUpdated: string | null;
 }
 
@@ -15,7 +16,7 @@ export const useSecurityCode = () => {
     try {
       const { data, error } = await (supabase as any)
         .from('user_security')
-        .select('security_code_enabled, updated_at')
+        .select('security_code_enabled, security_code_for_transfers, updated_at')
         .eq('user_id', userId)
         .maybeSingle();
 
@@ -23,6 +24,7 @@ export const useSecurityCode = () => {
 
       return {
         securityCodeEnabled: (data as any)?.security_code_enabled || false,
+        securityCodeForTransfers: (data as any)?.security_code_for_transfers || false,
         lastUpdated: (data as any)?.updated_at || null,
       };
     } catch (error: any) {
@@ -55,6 +57,36 @@ export const useSecurityCode = () => {
       toast({
         title: "Error",
         description: error.message || "Failed to update security code setting",
+        variant: "destructive",
+      });
+      return { success: false, error: error.message };
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleSecurityCodeForTransfers = async (userId: string, enabled: boolean) => {
+    setLoading(true);
+    try {
+      const { error } = await (supabase as any)
+        .from('user_security')
+        .upsert({
+          user_id: userId,
+          security_code_for_transfers: enabled
+        }, { onConflict: 'user_id' });
+
+      if (error) throw error;
+
+      toast({
+        title: "Success",
+        description: `Security code for transfers ${enabled ? 'enabled' : 'disabled'} successfully`,
+      });
+
+      return { success: true };
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update security code for transfers setting",
         variant: "destructive",
       });
       return { success: false, error: error.message };
@@ -164,6 +196,7 @@ export const useSecurityCode = () => {
     loading,
     fetchSecuritySettings,
     toggleSecurityCode,
+    toggleSecurityCodeForTransfers,
     updateSecurityCode,
     generateBackupCodes,
     verifySecurityCode,

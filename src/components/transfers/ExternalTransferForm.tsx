@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,12 +8,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Send, AlertCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { parseDecimalAmount, formatAmount, capitalizeAccountType, formatCurrencyAmount } from "@/lib/utils";
 import { TransferReviewModal } from "./TransferReviewModal";
 import { TransferProgressModal } from "./TransferProgressModal";
 import { TransferConfirmation } from "./TransferConfirmation";
 import { TransferLimitExceededModal } from "./TransferLimitExceededModal";
 import { AccountBlockedModal } from "./AccountBlockedModal";
+import { TransferSecurityCodeModal } from "./TransferSecurityCodeModal";
 
 interface Account {
   id: string;
@@ -33,6 +35,7 @@ interface ExternalTransferFormProps {
 }
 
 export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalTransferFormProps) => {
+  const { user } = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [transferStep, setTransferStep] = useState<'form' | 'review' | 'progress' | 'confirmation'>('form');
@@ -58,6 +61,33 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
   // Account blocked state
   const [accountBlockedModalOpen, setAccountBlockedModalOpen] = useState(false);
   const [blockedAccountMessage, setBlockedAccountMessage] = useState("");
+
+  // Security code for transfers state
+  const [securityCodeRequired, setSecurityCodeRequired] = useState(false);
+  const [showSecurityCodeModal, setShowSecurityCodeModal] = useState(false);
+
+  useEffect(() => {
+    if (user?.id) {
+      fetchSecurityCodeSetting();
+    }
+  }, [user?.id]);
+
+  const fetchSecurityCodeSetting = async () => {
+    if (!user?.id) return;
+    
+    try {
+      const { data, error } = await (supabase as any)
+        .from('user_security')
+        .select('security_code_for_transfers')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      if (error) throw error;
+      setSecurityCodeRequired(data?.security_code_for_transfers || false);
+    } catch (error) {
+      console.error('Error fetching security code setting:', error);
+    }
+  };
 
   const validateForm = () => {
     const errors: {[key: string]: string} = {};
@@ -105,6 +135,19 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
     }
     
     setTransferStep('review');
+  };
+
+  const handleReviewConfirm = () => {
+    if (securityCodeRequired && user?.id) {
+      setShowSecurityCodeModal(true);
+    } else {
+      processTransfer();
+    }
+  };
+
+  const handleSecurityCodeVerified = () => {
+    setShowSecurityCodeModal(false);
+    processTransfer();
   };
 
   const processTransfer = async () => {
@@ -380,9 +423,20 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
       onOpenChange={(open) => !open && setTransferStep('form')}
       reviewData={getReviewData()}
       onEdit={() => setTransferStep('form')}
-      onConfirm={processTransfer}
+      onConfirm={handleReviewConfirm}
       loading={loading}
     />
+
+    {/* Security Code Modal */}
+    {user?.id && (
+      <TransferSecurityCodeModal
+        open={showSecurityCodeModal}
+        onVerified={handleSecurityCodeVerified}
+        onCancel={() => setShowSecurityCodeModal(false)}
+        userId={user.id}
+        transferType="domestic"
+      />
+    )}
 
     {/* Progress Modal */}
     <TransferProgressModal

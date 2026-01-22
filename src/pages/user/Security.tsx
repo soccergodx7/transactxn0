@@ -7,7 +7,15 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { Shield, Key, AlertTriangle, CheckCircle, Lock, Download, Smartphone, Mail } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Shield, Key, AlertTriangle, CheckCircle, Lock, Download, Smartphone, Mail, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -45,6 +53,7 @@ export const Security = () => {
     loading: securityCodeLoading,
     fetchSecuritySettings: fetchSecCodeSettings,
     toggleSecurityCode,
+    toggleSecurityCodeForTransfers,
     updateSecurityCode,
     generateBackupCodes,
     downloadBackupCodes
@@ -52,8 +61,10 @@ export const Security = () => {
   
   const [securityCodeSettings, setSecurityCodeSettings] = useState({
     enabled: false,
+    forTransfers: false,
     lastUpdated: null as string | null
   });
+  const [showEmail2FAConfirmDialog, setShowEmail2FAConfirmDialog] = useState(false);
   const [securityCodeForm, setSecurityCodeForm] = useState({
     oldCode: '',
     newCode: '',
@@ -76,6 +87,7 @@ export const Security = () => {
     if (settings) {
       setSecurityCodeSettings({
         enabled: settings.securityCodeEnabled,
+        forTransfers: settings.securityCodeForTransfers,
         lastUpdated: settings.lastUpdated
       });
     }
@@ -224,6 +236,19 @@ export const Security = () => {
   const handleEmail2FAToggle = async (enabled: boolean) => {
     if (!user?.id) return;
     
+    // If enabling Email 2FA and security code is enabled, show confirmation dialog
+    if (enabled && securityCodeSettings.enabled) {
+      setShowEmail2FAConfirmDialog(true);
+      return;
+    }
+    
+    // If disabling or security code not enabled, proceed normally
+    await performEmail2FAToggle(enabled);
+  };
+
+  const performEmail2FAToggle = async (enabled: boolean) => {
+    if (!user?.id) return;
+    
     setEmail2faLoading(true);
     try {
       const { error } = await supabase
@@ -258,6 +283,19 @@ export const Security = () => {
     }
   };
 
+  const handleConfirmEmail2FA = async () => {
+    setShowEmail2FAConfirmDialog(false);
+    
+    // First disable security code for authentication
+    if (user?.id) {
+      await toggleSecurityCode(user.id, false);
+      setSecurityCodeSettings(prev => ({ ...prev, enabled: false }));
+    }
+    
+    // Then enable email 2FA
+    await performEmail2FAToggle(true);
+  };
+
   // Security Code handlers
   const handleSecurityCodeToggle = async (enabled: boolean) => {
     if (!user?.id) return;
@@ -266,6 +304,15 @@ export const Security = () => {
     if (result.success) {
       setSecurityCodeSettings(prev => ({ ...prev, enabled }));
       loadSecurityCodeSettings();
+    }
+  };
+
+  const handleTransfersSecurityCodeToggle = async (enabled: boolean) => {
+    if (!user?.id) return;
+
+    const result = await toggleSecurityCodeForTransfers(user.id, enabled);
+    if (result.success) {
+      setSecurityCodeSettings(prev => ({ ...prev, forTransfers: enabled }));
     }
   };
 
@@ -566,6 +613,36 @@ export const Security = () => {
                 </div>
               )}
 
+              {/* Security Code for Transfers Toggle */}
+              <div className="flex items-center justify-between p-4 border rounded-lg">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Send className="h-4 w-4 text-primary" />
+                    <h3 className="font-medium">Use Code For External (Domestic and Intl) Transfers?</h3>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Require your security code when making domestic and international transfers
+                  </p>
+                </div>
+                <Switch
+                  checked={securityCodeSettings.forTransfers}
+                  onCheckedChange={handleTransfersSecurityCodeToggle}
+                  disabled={securityCodeLoading}
+                />
+              </div>
+
+              {securityCodeSettings.forTransfers && (
+                <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                    <div className="text-sm text-green-800">
+                      <p className="font-medium">Transfer Security Code is Active</p>
+                      <p>You'll need to enter your security code when making domestic and international transfers.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {!securityCodeSettings.enabled && (
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                   <div className="flex items-start gap-2">
@@ -740,6 +817,36 @@ export const Security = () => {
         </TabsContent>
 
       </Tabs>
+
+      {/* Email 2FA Confirmation Dialog */}
+      <Dialog open={showEmail2FAConfirmDialog} onOpenChange={setShowEmail2FAConfirmDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              Enable Email Two-Factor Authentication
+            </DialogTitle>
+            <DialogDescription>
+              Enabling Email 2FA will disable Security Code authentication for login. 
+              You can only use one authentication method at a time.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 my-4">
+            <p className="text-sm text-amber-800">
+              <strong>Note:</strong> Your security code will no longer be required when 
+              logging in. Instead, you'll receive a verification code via email.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEmail2FAConfirmDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleConfirmEmail2FA}>
+              OK, Enable Email 2FA
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
