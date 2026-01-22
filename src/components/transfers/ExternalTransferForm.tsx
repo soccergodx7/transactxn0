@@ -141,18 +141,20 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
     if (securityCodeRequired && user?.id) {
       setShowSecurityCodeModal(true);
     } else {
-      processTransfer();
+      // Just start the progress animation, don't process yet
+      setTransferStep('progress');
     }
   };
 
   const handleSecurityCodeVerified = () => {
     setShowSecurityCodeModal(false);
-    processTransfer();
+    // Just start the progress animation, don't process yet
+    setTransferStep('progress');
   };
 
   const processTransfer = async () => {
     setLoading(true);
-    setTransferStep('progress');
+    // Note: transferStep is already 'progress' from handleReviewConfirm/handleSecurityCodeVerified
     
     try {
       const amount = parseDecimalAmount(formData.amount);
@@ -227,8 +229,9 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
     }
   };
 
-  const handleProgressComplete = () => {
-    setTransferStep('confirmation');
+  const handleProgressComplete = async () => {
+    // Now actually process the transfer when progress animation completes
+    await processTransfer();
   };
 
   const resetForm = () => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,9 +22,13 @@ export const AdminSettingsPage = () => {
   const [showChangeEmailDialog, setShowChangeEmailDialog] = useState(false);
   const [showChangePasswordDialog, setShowChangePasswordDialog] = useState(false);
   const [newEmail, setNewEmail] = useState("");
-  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  
+  // Multi-admin password reset states
+  const [adminUsers, setAdminUsers] = useState<{id: string, full_name: string, email: string}[]>([]);
+  const [selectedAdminId, setSelectedAdminId] = useState<string>('');
+  const [loadingAdmins, setLoadingAdmins] = useState(false);
   
   // Add Admin states
   const [showAddAdminDialog, setShowAddAdminDialog] = useState(false);
@@ -33,6 +38,41 @@ export const AdminSettingsPage = () => {
     password: "",
     confirmPassword: ""
   });
+
+  // Fetch all admin users on component mount
+  useEffect(() => {
+    fetchAdminUsers();
+  }, []);
+
+  const fetchAdminUsers = async () => {
+    setLoadingAdmins(true);
+    try {
+      // First get all admin user IDs from user_roles
+      const { data: adminRoles, error: rolesError } = await supabase
+        .from('user_roles')
+        .select('user_id')
+        .eq('role', 'admin');
+      
+      if (rolesError) throw rolesError;
+      
+      if (adminRoles && adminRoles.length > 0) {
+        const adminIds = adminRoles.map(r => r.user_id);
+        
+        // Fetch profiles for these admins
+        const { data: profiles, error: profilesError } = await supabase
+          .from('profiles')
+          .select('id, full_name, email')
+          .in('id', adminIds);
+        
+        if (profilesError) throw profilesError;
+        setAdminUsers(profiles || []);
+      }
+    } catch (error) {
+      console.error('Error fetching admin users:', error);
+    } finally {
+      setLoadingAdmins(false);
+    }
+  };
 
   const handleChangeEmail = async () => {
     if (!newEmail.trim()) {
@@ -89,10 +129,10 @@ export const AdminSettingsPage = () => {
       return;
     }
 
-    if (newPassword.length < 6) {
+    if (newPassword.length < 8) {
       toast({
         title: "Error",
-        description: "Password must be at least 6 characters long.",
+        description: "Password must be at least 8 characters long.",
         variant: "destructive",
       });
       return;
@@ -100,26 +140,56 @@ export const AdminSettingsPage = () => {
 
     setLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({
-        password: newPassword
-      });
+      if (adminUsers.length > 1) {
+        // Multi-admin scenario: Use admin-reset-password edge function
+        if (!selectedAdminId) {
+          toast({
+            title: "Error",
+            description: "Please select an administrator.",
+            variant: "destructive",
+          });
+          setLoading(false);
+          return;
+        }
 
-      if (error) throw error;
+        const { data, error } = await supabase.functions.invoke('admin-reset-password', {
+          body: {
+            user_id: selectedAdminId,
+            new_password: newPassword
+          }
+        });
 
-      toast({
-        title: "Password Updated",
-        description: "Your password has been updated successfully.",
-      });
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.error || 'Failed to reset password');
+
+        const selectedAdmin = adminUsers.find(a => a.id === selectedAdminId);
+        toast({
+          title: "Password Reset",
+          description: `Password for ${selectedAdmin?.full_name || 'administrator'} has been reset successfully.`,
+        });
+      } else {
+        // Single admin - use standard password update
+        const { error } = await supabase.auth.updateUser({
+          password: newPassword
+        });
+
+        if (error) throw error;
+
+        toast({
+          title: "Password Updated",
+          description: "Your password has been updated successfully.",
+        });
+      }
 
       setShowChangePasswordDialog(false);
-      setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+      setSelectedAdminId("");
     } catch (error) {
       console.error('Error updating password:', error);
       toast({
         title: "Error",
-        description: "Failed to update password. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to update password. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -420,24 +490,55 @@ export const AdminSettingsPage = () => {
                       Password Settings
                     </CardTitle>
                     <CardDescription>
-                      Change your account password
+                      {adminUsers.length > 1 
+                        ? "Reset password for an administrator account" 
+                        : "Change your account password"}
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <Dialog open={showChangePasswordDialog} onOpenChange={setShowChangePasswordDialog}>
+                    <Dialog open={showChangePasswordDialog} onOpenChange={(open) => {
+                      setShowChangePasswordDialog(open);
+                      if (!open) {
+                        setSelectedAdminId('');
+                        setNewPassword('');
+                        setConfirmPassword('');
+                      }
+                    }}>
                       <DialogTrigger asChild>
                         <Button variant="outline" className="w-full">
-                          Change Password
+                          {adminUsers.length > 1 ? "Reset Admin Password" : "Change Password"}
                         </Button>
                       </DialogTrigger>
                       <DialogContent>
                         <DialogHeader>
-                          <DialogTitle>Change Password</DialogTitle>
+                          <DialogTitle>
+                            {adminUsers.length > 1 ? "Reset Administrator Password" : "Change Password"}
+                          </DialogTitle>
                           <DialogDescription>
-                            Enter your new password. Make sure it's secure.
+                            {adminUsers.length > 1 
+                              ? "Select an administrator and enter a new password." 
+                              : "Enter your new password. Make sure it's secure."}
                           </DialogDescription>
                         </DialogHeader>
                         <div className="space-y-4">
+                          {/* Admin Selection - only show if multiple admins */}
+                          {adminUsers.length > 1 && (
+                            <div>
+                              <Label htmlFor="selectAdmin">Select Administrator</Label>
+                              <Select value={selectedAdminId} onValueChange={setSelectedAdminId}>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Choose administrator" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {adminUsers.map((admin) => (
+                                    <SelectItem key={admin.id} value={admin.id}>
+                                      {admin.full_name} ({admin.email})
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          )}
                           <div>
                             <Label htmlFor="newPassword">New Password</Label>
                             <Input
@@ -468,9 +569,9 @@ export const AdminSettingsPage = () => {
                           </Button>
                           <Button 
                             onClick={handleChangePassword}
-                            disabled={loading || !newPassword || !confirmPassword}
+                            disabled={loading || !newPassword || !confirmPassword || (adminUsers.length > 1 && !selectedAdminId)}
                           >
-                            {loading ? "Updating..." : "Update Password"}
+                            {loading ? "Updating..." : (adminUsers.length > 1 ? "Reset Password" : "Update Password")}
                           </Button>
                         </DialogFooter>
                       </DialogContent>

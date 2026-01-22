@@ -234,18 +234,20 @@ export const InternationalTransfer = () => {
     if (securityCodeRequired && user?.id) {
       setShowSecurityCodeModal(true);
     } else {
-      processTransfer();
+      // Just start the progress animation, don't process yet
+      setTransferStep('progress');
     }
   };
 
   const handleSecurityCodeVerified = () => {
     setShowSecurityCodeModal(false);
-    processTransfer();
+    // Just start the progress animation, don't process yet
+    setTransferStep('progress');
   };
 
   const processTransfer = async () => {
     setLoading(true);
-    setTransferStep('progress');
+    // Note: transferStep is already 'progress' from handleReviewConfirm/handleSecurityCodeVerified
     
     try {
       const amount = parseFloat(formData.amount);
@@ -747,7 +749,10 @@ export const InternationalTransfer = () => {
       {/* Progress Modal */}
       <TransferProgressModal
         open={transferStep === 'progress'}
-        onComplete={() => setTransferStep('confirmation')}
+        onComplete={async () => {
+          // Now actually process the transfer when progress animation completes
+          await processTransfer();
+        }}
         onCancel={() => setTransferStep('form')}
         transferType="international"
         transferData={{
