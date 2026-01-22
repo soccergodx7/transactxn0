@@ -1327,6 +1327,7 @@ export type Database = {
           previous_login_at: string | null
           previous_login_ip: string | null
           security_code_enabled: boolean | null
+          security_code_for_transfers: boolean | null
           security_code_hash: string | null
           two_factor_enabled: boolean | null
           updated_at: string | null
@@ -1352,6 +1353,7 @@ export type Database = {
           previous_login_at?: string | null
           previous_login_ip?: string | null
           security_code_enabled?: boolean | null
+          security_code_for_transfers?: boolean | null
           security_code_hash?: string | null
           two_factor_enabled?: boolean | null
           updated_at?: string | null
@@ -1377,6 +1379,7 @@ export type Database = {
           previous_login_at?: string | null
           previous_login_ip?: string | null
           security_code_enabled?: boolean | null
+          security_code_for_transfers?: boolean | null
           security_code_hash?: string | null
           two_factor_enabled?: boolean | null
           updated_at?: string | null

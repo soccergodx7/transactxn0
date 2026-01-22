@@ -17,6 +17,7 @@ import { TransferProgressModal } from "./TransferProgressModal";
 import { TransferConfirmation } from "./TransferConfirmation";
 import { TransferLimitExceededModal } from "./TransferLimitExceededModal";
 import { AccountBlockedModal } from "./AccountBlockedModal";
+import { TransferSecurityCodeModal } from "./TransferSecurityCodeModal";
 
 interface Account {
   id: string;
@@ -85,12 +86,34 @@ export const InternationalTransfer = () => {
   const [accountBlockedModalOpen, setAccountBlockedModalOpen] = useState(false);
   const [blockedAccountMessage, setBlockedAccountMessage] = useState("");
 
+  // Security code for transfers state
+  const [securityCodeRequired, setSecurityCodeRequired] = useState(false);
+  const [showSecurityCodeModal, setShowSecurityCodeModal] = useState(false);
+
   useEffect(() => {
     if (user) {
       fetchAccounts();
       fetchTransfers();
+      fetchSecurityCodeSetting();
     }
   }, [user]);
+
+  const fetchSecurityCodeSetting = async () => {
+    if (!user?.id) return;
+    
+    try {
+      const { data, error } = await (supabase as any)
+        .from('user_security')
+        .select('security_code_for_transfers')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      if (error) throw error;
+      setSecurityCodeRequired(data?.security_code_for_transfers || false);
+    } catch (error) {
+      console.error('Error fetching security code setting:', error);
+    }
+  };
 
   const fetchAccounts = async () => {
     try {
@@ -205,6 +228,19 @@ export const InternationalTransfer = () => {
     }
     
     setTransferStep('review');
+  };
+
+  const handleReviewConfirm = () => {
+    if (securityCodeRequired && user?.id) {
+      setShowSecurityCodeModal(true);
+    } else {
+      processTransfer();
+    }
+  };
+
+  const handleSecurityCodeVerified = () => {
+    setShowSecurityCodeModal(false);
+    processTransfer();
   };
 
   const processTransfer = async () => {
@@ -693,9 +729,20 @@ export const InternationalTransfer = () => {
           priority: formData.priority
         }}
         onEdit={() => setTransferStep('form')}
-        onConfirm={processTransfer}
+        onConfirm={handleReviewConfirm}
         loading={loading}
       />
+
+      {/* Security Code Modal */}
+      {user?.id && (
+        <TransferSecurityCodeModal
+          open={showSecurityCodeModal}
+          onVerified={handleSecurityCodeVerified}
+          onCancel={() => setShowSecurityCodeModal(false)}
+          userId={user.id}
+          transferType="international"
+        />
+      )}
 
       {/* Progress Modal */}
       <TransferProgressModal
