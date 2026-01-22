@@ -52,6 +52,7 @@ const Dashboard = () => {
   const [showAccountLockedDialog, setShowAccountLockedDialog] = useState(false);
   const [selectedAccountId, setSelectedAccountId] = useState<string>("all");
   const [roleVerified, setRoleVerified] = useState(false);
+  const [lastLoginInfo, setLastLoginInfo] = useState<{ ip: string | null; at: string | null } | null>(null);
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -140,7 +141,7 @@ const Dashboard = () => {
     try {
       if (!user?.id) return;
 
-      const [accountsResult, transactionsResult, loanPaymentsResult] = await Promise.all([
+      const [accountsResult, transactionsResult, loanPaymentsResult, securityResult] = await Promise.all([
         // Filter out hidden accounts
         supabase.from('accounts').select('*').eq('user_id', user.id).eq('hidden', false),
         Promise.all([
@@ -199,7 +200,13 @@ const Dashboard = () => {
           .gte('due_date', new Date().toISOString())
           .neq('status', 'completed')
           .order('due_date', { ascending: true })
-          .limit(3)
+          .limit(3),
+        // Fetch last login IP info
+        supabase
+          .from('user_security')
+          .select('previous_login_ip, previous_login_at')
+          .eq('user_id', user.id)
+          .single()
       ]);
 
       if (accountsResult.error) {
@@ -213,6 +220,14 @@ const Dashboard = () => {
       if (loanPaymentsResult.error) {
         console.error('Loan payments error:', loanPaymentsResult.error);
         // Don't throw error for loan payments to avoid breaking dashboard
+      }
+      
+      // Set last login info (don't throw on error - it's optional data)
+      if (securityResult.data) {
+        setLastLoginInfo({
+          ip: securityResult.data.previous_login_ip,
+          at: securityResult.data.previous_login_at
+        });
       }
 
       console.log('Fetched accounts:', accountsResult.data);
@@ -781,6 +796,12 @@ const Dashboard = () => {
                   <span className="hidden md:inline">Secure Session</span>
                   <span className="md:hidden">Secure</span>
                 </Badge>
+                {lastLoginInfo?.ip && (
+                  <Badge variant="outline" className="hidden md:flex text-xs bg-muted/50">
+                    <span className="text-muted-foreground">Last Login IP:</span>
+                    <span className="ml-1 font-mono text-foreground">{lastLoginInfo.ip}</span>
+                  </Badge>
+                )}
                 <Button variant="outline" size="sm" onClick={handleLogout} disabled={isLoggingOut} className="bg-white/50 backdrop-blur-sm border-primary/20 text-primary hover:bg-primary hover:text-white transition-all duration-300">
                   {isLoggingOut ? <div className="flex items-center space-x-1 sm:space-x-2">
                       <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />

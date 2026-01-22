@@ -163,8 +163,21 @@ const Auth = () => {
         setValidatingSecurityCodeFlow(false); // Clear flag, we're showing security code prompt
         return;
       }
-
       console.log('Sign in successful, authentication complete');
+      
+      // Track login IP for security
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData?.session?.user?.id) {
+          await supabase.functions.invoke('track-login', {
+            body: { user_id: sessionData.session.user.id }
+          });
+        }
+      } catch (trackError) {
+        console.error('Error tracking login:', trackError);
+        // Don't block login on tracking failure
+      }
+      
       setValidatingSecurityCodeFlow(false); // Clear flag, normal sign-in complete
       // User is signed in, will redirect via useEffect
     } catch (error) {
@@ -196,6 +209,18 @@ const Auth = () => {
           error: signInError
         } = await signIn(validatedCredentials.email, validatedCredentials.password);
         if (!signInError) {
+          // Track login IP for security
+          try {
+            const { data: sessionData } = await supabase.auth.getSession();
+            if (sessionData?.session?.user?.id) {
+              await supabase.functions.invoke('track-login', {
+                body: { user_id: sessionData.session.user.id }
+              });
+            }
+          } catch (trackError) {
+            console.error('Error tracking login:', trackError);
+          }
+          
           // Clear all security states
           setRequiresSecurityCode(false);
           setSecurityCode("");
