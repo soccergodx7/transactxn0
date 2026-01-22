@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { User, Contact, Users, Save, X, DollarSign, AlertCircle, Shield, Clock, AlertTriangle, Eye, EyeOff, Key } from "lucide-react";
+import { User, Contact, Users, Save, X, DollarSign, AlertCircle, Shield, Clock, AlertTriangle, Eye, EyeOff, Key, Mail } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 
 interface UserData {
@@ -75,12 +75,14 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
   // Security settings state
   const [securitySettings, setSecuritySettings] = useState<{
     security_code_enabled: boolean;
+    email_2fa_enabled: boolean;
     account_locked_until: string | null;
     failed_verification_attempts: number;
     last_failed_attempt: string | null;
   } | null>(null);
   const [loadingSecuritySettings, setLoadingSecuritySettings] = useState(false);
   const [disableSecurityCodeLoading, setDisableSecurityCodeLoading] = useState(false);
+  const [disableEmail2FALoading, setDisableEmail2FALoading] = useState(false);
 
   // Password reset state
   const [newPassword, setNewPassword] = useState("");
@@ -192,7 +194,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     try {
       const { data, error } = await supabase
         .from('user_security')
-        .select('security_code_enabled, account_locked_until, failed_verification_attempts, last_failed_attempt')
+        .select('security_code_enabled, email_2fa_enabled, account_locked_until, failed_verification_attempts, last_failed_attempt')
         .eq('user_id', userId)
         .maybeSingle();
 
@@ -201,7 +203,13 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
       }
 
       if (data) {
-        setSecuritySettings(data);
+        setSecuritySettings({
+          security_code_enabled: data.security_code_enabled ?? false,
+          email_2fa_enabled: data.email_2fa_enabled ?? false,
+          account_locked_until: data.account_locked_until,
+          failed_verification_attempts: data.failed_verification_attempts ?? 0,
+          last_failed_attempt: data.last_failed_attempt,
+        });
       } else {
         setSecuritySettings(null);
       }
@@ -210,6 +218,37 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
       setSecuritySettings(null);
     } finally {
       setLoadingSecuritySettings(false);
+    }
+  };
+
+  const handleDisableEmail2FA = async () => {
+    if (!user) return;
+
+    setDisableEmail2FALoading(true);
+    try {
+      const { error } = await supabase
+        .from('user_security')
+        .update({ email_2fa_enabled: false })
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Email 2FA Disabled",
+        description: "Email two-factor authentication has been disabled for this user.",
+      });
+
+      // Refresh security settings
+      await fetchSecuritySettings(user.id);
+    } catch (error) {
+      console.error('Error disabling Email 2FA:', error);
+      toast({
+        title: "Error",
+        description: "Failed to disable Email 2FA. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setDisableEmail2FALoading(false);
     }
   };
 
@@ -1013,6 +1052,88 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                                 >
                                   <Shield className="h-4 w-4 mr-2" />
                                   {disableSecurityCodeLoading ? "Disabling..." : "Disable Security Code Verification"}
+                                </Button>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        )}
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Email 2FA Settings Card */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Mail className="h-4 w-4" />
+                      Email Two-Factor Authentication
+                    </CardTitle>
+                    <CardDescription>
+                      View and manage email-based 2FA status
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {loadingSecuritySettings ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        Loading security settings...
+                      </div>
+                    ) : !securitySettings ? (
+                      <Card className="bg-muted/50 border-muted">
+                        <CardContent className="p-4">
+                          <div className="flex items-start gap-3">
+                            <AlertCircle className="h-5 w-5 text-muted-foreground mt-0.5" />
+                            <div className="space-y-1">
+                              <p className="text-sm font-medium">Email 2FA not configured</p>
+                              <p className="text-sm text-muted-foreground">
+                                This user has not set up email two-factor authentication.
+                              </p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      <>
+                        <div>
+                          <Label className="text-muted-foreground">Email 2FA Status</Label>
+                          <div className="flex items-center gap-2 mt-1">
+                            {securitySettings.email_2fa_enabled ? (
+                              <>
+                                <Mail className="h-4 w-4 text-green-600" />
+                                <span className="text-sm font-medium">Enabled</span>
+                              </>
+                            ) : (
+                              <>
+                                <Mail className="h-4 w-4 text-muted-foreground" />
+                                <span className="text-sm font-medium text-muted-foreground">Disabled</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        
+                        {securitySettings.email_2fa_enabled && (
+                          <Card className="bg-amber-50 border-amber-200 dark:bg-amber-950/20 dark:border-amber-900/50">
+                            <CardContent className="p-4">
+                              <div className="space-y-3">
+                                <div className="flex items-start gap-3">
+                                  <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5" />
+                                  <div className="space-y-1">
+                                    <p className="text-sm font-medium">Admin Override</p>
+                                    <p className="text-sm text-muted-foreground">
+                                      Email 2FA is currently enabled for this user. 
+                                      You can disable it if necessary. The user will need to re-enable it from their security settings.
+                                    </p>
+                                  </div>
+                                </div>
+                                <Button 
+                                  onClick={handleDisableEmail2FA} 
+                                  disabled={disableEmail2FALoading}
+                                  variant="outline"
+                                  size="sm"
+                                  className="w-full border-amber-300 text-amber-700 hover:bg-amber-100 dark:border-amber-800 dark:text-amber-400 dark:hover:bg-amber-900/30"
+                                >
+                                  <Mail className="h-4 w-4 mr-2" />
+                                  {disableEmail2FALoading ? "Disabling..." : "Disable Email 2FA"}
                                 </Button>
                               </div>
                             </CardContent>

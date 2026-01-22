@@ -22,6 +22,8 @@ interface WebsiteSettings {
   smtpFromEmail: string | null;
   smtpFromName: string | null;
   smtpUseSsl: boolean;
+  // Resend Settings
+  resendEnabled: boolean;
   // Receipt Customization Settings
   receiptHeaderColor: string;
   receiptAccentColor: string;
@@ -76,6 +78,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           smtpFromEmail: settingsData.smtp_from_email,
           smtpFromName: settingsData.smtp_from_name,
           smtpUseSsl: settingsData.smtp_use_ssl ?? true,
+          resendEnabled: settingsData.resend_enabled ?? true,
           // Receipt Customization Settings
           receiptHeaderColor: settingsData.receipt_header_color || '#003366',
           receiptAccentColor: settingsData.receipt_accent_color || '#22c55e',
@@ -109,6 +112,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           smtpFromEmail: null,
           smtpFromName: null,
           smtpUseSsl: true,
+          resendEnabled: true,
           receiptHeaderColor: '#003366',
           receiptAccentColor: '#22c55e',
           receiptTitle: 'Transfer Confirmation Receipt',
@@ -143,6 +147,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
         smtpFromEmail: null,
         smtpFromName: null,
         smtpUseSsl: true,
+        resendEnabled: true,
         receiptHeaderColor: '#003366',
         receiptAccentColor: '#22c55e',
         receiptTitle: 'Transfer Confirmation Receipt',
@@ -181,6 +186,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           smtp_from_email: newSettings.smtpFromEmail,
           smtp_from_name: newSettings.smtpFromName,
           smtp_use_ssl: newSettings.smtpUseSsl,
+          resend_enabled: newSettings.resendEnabled,
           // Receipt Customization Settings
           receipt_header_color: newSettings.receiptHeaderColor,
           receipt_accent_color: newSettings.receiptAccentColor,

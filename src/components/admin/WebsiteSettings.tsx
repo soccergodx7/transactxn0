@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useWebsiteSettings } from '@/hooks/useWebsiteSettings';
 import { supabase } from '@/integrations/supabase/client';
-import { Loader2, Upload, X, Eye, EyeOff, Mail, Server, TestTube, FileText, ChevronDown } from 'lucide-react';
+import { Loader2, Upload, X, Eye, EyeOff, Mail, Server, TestTube, FileText, ChevronDown, AlertTriangle } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { generateTransferReceipt } from '@/lib/transferReceiptGenerator';
 
@@ -30,7 +30,8 @@ export const WebsiteSettings = () => {
     showNavigationMenu: true,
     websiteVisibility: true,
     showKycPage: true,
-    // SMTP Settings
+    // Email Provider Settings
+    resendEnabled: true,
     smtpEnabled: false,
     smtpHost: '',
     smtpPort: 587,
@@ -76,7 +77,8 @@ export const WebsiteSettings = () => {
         showNavigationMenu: settings.showNavigationMenu,
         websiteVisibility: settings.websiteVisibility,
         showKycPage: settings.showKycPage,
-        // SMTP Settings
+        // Email Provider Settings
+        resendEnabled: settings.resendEnabled ?? true,
         smtpEnabled: settings.smtpEnabled,
         smtpHost: settings.smtpHost || '',
         smtpPort: settings.smtpPort || 587,
@@ -116,14 +118,32 @@ export const WebsiteSettings = () => {
   }, [settings, logoRemoved, faviconRemoved, footerLogoRemoved, logoFile, faviconFile, footerLogoFile]);
 
   const handleInputChange = (field: string, value: string | boolean | number) => {
-    // When disabling Email Alerts, also disable SMTP
+    // When disabling Email Alerts, disable both SMTP and Resend
     if (field === 'emailAlertsEnabled' && value === false) {
+      setFormData(prev => ({ 
+        ...prev, 
+        [field]: value,
+        smtpEnabled: false,
+        resendEnabled: false 
+      }));
+    } 
+    // When enabling SMTP, disable Resend (mutual exclusivity)
+    else if (field === 'smtpEnabled' && value === true) {
+      setFormData(prev => ({ 
+        ...prev, 
+        [field]: value,
+        resendEnabled: false 
+      }));
+    }
+    // When enabling Resend, disable SMTP (mutual exclusivity)
+    else if (field === 'resendEnabled' && value === true) {
       setFormData(prev => ({ 
         ...prev, 
         [field]: value,
         smtpEnabled: false 
       }));
-    } else {
+    }
+    else {
       setFormData(prev => ({ ...prev, [field]: value }));
     }
   };
@@ -261,7 +281,8 @@ export const WebsiteSettings = () => {
         showNavigationMenu: formData.showNavigationMenu,
         websiteVisibility: formData.websiteVisibility,
         showKycPage: formData.showKycPage,
-        // SMTP Settings
+        // Email Provider Settings
+        resendEnabled: formData.resendEnabled,
         smtpEnabled: formData.smtpEnabled,
         smtpHost: formData.smtpHost || null,
         smtpPort: formData.smtpPort,
@@ -620,169 +641,243 @@ export const WebsiteSettings = () => {
         </CardContent>
       </Card>
 
-      {/* SMTP Configuration Card - Only show when Email Alerts is enabled */}
+      {/* Email Provider Configuration Card - Only show when Email Alerts is enabled */}
       {formData.emailAlertsEnabled && (
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Server className="h-5 w-5" />
-            SMTP Configuration
+            <Mail className="h-5 w-5" />
+            Email Provider Configuration
           </CardTitle>
           <CardDescription>
-            Configure SMTP settings to send transactional emails through your own mail server.
+            Select an email provider for transactional emails (2FA, notifications, etc.). Only one provider can be active at a time.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {/* Enable SMTP Toggle */}
-          <div className="space-y-2">
-            <Label htmlFor="smtpEnabled">Enable SMTP</Label>
-            <div className="flex items-center space-x-3">
-              <Switch
-                id="smtpEnabled"
-                checked={formData.smtpEnabled}
-                onCheckedChange={(checked) => handleInputChange('smtpEnabled', checked)}
-              />
-              <div className="space-y-1">
-                <p className="text-sm font-medium">
-                  {formData.smtpEnabled ? 'Enabled' : 'Disabled'}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  When enabled, emails will be sent via your SMTP server instead of the default provider.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {formData.smtpEnabled && (
-            <>
-              {/* SMTP Server Settings */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="smtpHost">SMTP Host</Label>
-                  <Input
-                    id="smtpHost"
-                    value={formData.smtpHost}
-                    onChange={(e) => handleInputChange('smtpHost', e.target.value)}
-                    placeholder="smtp.example.com"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="smtpPort">SMTP Port</Label>
-                  <Input
-                    id="smtpPort"
-                    type="number"
-                    value={formData.smtpPort}
-                    onChange={(e) => handleInputChange('smtpPort', parseInt(e.target.value) || 587)}
-                    placeholder="587"
-                  />
-                </div>
-              </div>
-
-              {/* SSL Toggle */}
-              <div className="space-y-2">
-                <Label htmlFor="smtpUseSsl">Use SSL/TLS</Label>
-                <div className="flex items-center space-x-3">
-                  <Switch
-                    id="smtpUseSsl"
-                    checked={formData.smtpUseSsl}
-                    onCheckedChange={(checked) => handleInputChange('smtpUseSsl', checked)}
-                  />
-                  <p className="text-sm text-muted-foreground">
-                    Enable secure connection (recommended for port 465 or STARTTLS on 587)
-                  </p>
-                </div>
-              </div>
-
-              {/* Authentication */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="smtpUsername">SMTP Username</Label>
-                  <Input
-                    id="smtpUsername"
-                    value={formData.smtpUsername}
-                    onChange={(e) => handleInputChange('smtpUsername', e.target.value)}
-                    placeholder="user@example.com"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="smtpPassword">SMTP Password</Label>
-                  <div className="relative">
-                    <Input
-                      id="smtpPassword"
-                      type={showSmtpPassword ? 'text' : 'password'}
-                      value={formData.smtpPassword}
-                      onChange={(e) => handleInputChange('smtpPassword', e.target.value)}
-                      placeholder="••••••••"
-                      className="pr-10"
+          {/* Email Provider Selection */}
+          <div className="space-y-4">
+            <Label>Email Provider</Label>
+            <p className="text-sm text-muted-foreground">
+              Select which email provider to use for sending emails.
+            </p>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Resend Option */}
+              <Card 
+                className={`cursor-pointer transition-all ${
+                  formData.resendEnabled 
+                    ? 'border-primary bg-primary/5' 
+                    : 'hover:border-muted-foreground/50'
+                }`}
+                onClick={() => handleInputChange('resendEnabled', true)}
+              >
+                <CardContent className="p-4">
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                        <Mail className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                      </div>
+                      <div>
+                        <p className="font-medium">Resend</p>
+                        <p className="text-xs text-muted-foreground">
+                          Default cloud email provider
+                        </p>
+                      </div>
+                    </div>
+                    <Switch
+                      checked={formData.resendEnabled}
+                      onCheckedChange={(checked) => {
+                        if (checked) handleInputChange('resendEnabled', true);
+                      }}
                     />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="absolute right-0 top-0 h-full px-3"
-                      onClick={() => setShowSmtpPassword(!showSmtpPassword)}
-                    >
-                      {showSmtpPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              {/* SMTP Option */}
+              <Card 
+                className={`cursor-pointer transition-all ${
+                  formData.smtpEnabled 
+                    ? 'border-primary bg-primary/5' 
+                    : 'hover:border-muted-foreground/50'
+                }`}
+                onClick={() => handleInputChange('smtpEnabled', true)}
+              >
+                <CardContent className="p-4">
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                        <Server className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                      </div>
+                      <div>
+                        <p className="font-medium">Custom SMTP</p>
+                        <p className="text-xs text-muted-foreground">
+                          Use your own mail server
+                        </p>
+                      </div>
+                    </div>
+                    <Switch
+                      checked={formData.smtpEnabled}
+                      onCheckedChange={(checked) => {
+                        if (checked) handleInputChange('smtpEnabled', true);
+                      }}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+            
+            {/* Warning if neither is enabled */}
+            {!formData.resendEnabled && !formData.smtpEnabled && (
+              <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-4">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="h-5 w-5 text-destructive mt-0.5" />
+                  <div>
+                    <p className="text-sm font-medium text-destructive">No Email Provider Selected</p>
+                    <p className="text-xs text-muted-foreground">
+                      Please select either Resend or SMTP to enable email functionality.
+                    </p>
                   </div>
                 </div>
               </div>
+            )}
+          </div>
 
-              {/* From Address */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="smtpFromEmail">From Email Address</Label>
-                  <Input
-                    id="smtpFromEmail"
-                    type="email"
-                    value={formData.smtpFromEmail}
-                    onChange={(e) => handleInputChange('smtpFromEmail', e.target.value)}
-                    placeholder="noreply@yourbank.com"
-                  />
+          {/* SMTP Settings - Only show when SMTP is enabled */}
+          {formData.smtpEnabled && (
+            <>
+              <div className="border-t pt-6">
+                <h4 className="text-sm font-medium mb-4">SMTP Server Settings</h4>
+                
+                {/* SMTP Server Settings */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="smtpHost">SMTP Host</Label>
+                    <Input
+                      id="smtpHost"
+                      value={formData.smtpHost}
+                      onChange={(e) => handleInputChange('smtpHost', e.target.value)}
+                      placeholder="smtp.example.com"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="smtpPort">SMTP Port</Label>
+                    <Input
+                      id="smtpPort"
+                      type="number"
+                      value={formData.smtpPort}
+                      onChange={(e) => handleInputChange('smtpPort', parseInt(e.target.value) || 587)}
+                      placeholder="587"
+                    />
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="smtpFromName">From Name</Label>
-                  <Input
-                    id="smtpFromName"
-                    value={formData.smtpFromName}
-                    onChange={(e) => handleInputChange('smtpFromName', e.target.value)}
-                    placeholder="Your Bank"
-                  />
-                </div>
-              </div>
 
-              {/* Test SMTP Connection */}
-              <div className="space-y-2 p-4 bg-muted/50 rounded-lg">
-                <Label>Test SMTP Connection</Label>
-                <p className="text-sm text-muted-foreground mb-3">
-                  Send a test email to verify your SMTP configuration. Settings will be saved before testing.
-                </p>
-                <div className="flex gap-2">
-                  <Input
-                    type="email"
-                    value={testEmail}
-                    onChange={(e) => setTestEmail(e.target.value)}
-                    placeholder="test@example.com"
-                    className="max-w-xs"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleTestSmtp}
-                    disabled={isTestingSmtp || !testEmail}
-                  >
-                    {isTestingSmtp ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        Testing...
-                      </>
-                    ) : (
-                      <>
-                        <TestTube className="h-4 w-4 mr-2" />
-                        Send Test Email
-                      </>
-                    )}
-                  </Button>
+                {/* SSL Toggle */}
+                <div className="space-y-2 mt-4">
+                  <Label htmlFor="smtpUseSsl">Use SSL/TLS</Label>
+                  <div className="flex items-center space-x-3">
+                    <Switch
+                      id="smtpUseSsl"
+                      checked={formData.smtpUseSsl}
+                      onCheckedChange={(checked) => handleInputChange('smtpUseSsl', checked)}
+                    />
+                    <p className="text-sm text-muted-foreground">
+                      Enable secure connection (recommended for port 465 or STARTTLS on 587)
+                    </p>
+                  </div>
+                </div>
+
+                {/* Authentication */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="smtpUsername">SMTP Username</Label>
+                    <Input
+                      id="smtpUsername"
+                      value={formData.smtpUsername}
+                      onChange={(e) => handleInputChange('smtpUsername', e.target.value)}
+                      placeholder="user@example.com"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="smtpPassword">SMTP Password</Label>
+                    <div className="relative">
+                      <Input
+                        id="smtpPassword"
+                        type={showSmtpPassword ? 'text' : 'password'}
+                        value={formData.smtpPassword}
+                        onChange={(e) => handleInputChange('smtpPassword', e.target.value)}
+                        placeholder="••••••••"
+                        className="pr-10"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="absolute right-0 top-0 h-full px-3"
+                        onClick={() => setShowSmtpPassword(!showSmtpPassword)}
+                      >
+                        {showSmtpPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* From Address */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="smtpFromEmail">From Email Address</Label>
+                    <Input
+                      id="smtpFromEmail"
+                      type="email"
+                      value={formData.smtpFromEmail}
+                      onChange={(e) => handleInputChange('smtpFromEmail', e.target.value)}
+                      placeholder="noreply@yourbank.com"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="smtpFromName">From Name</Label>
+                    <Input
+                      id="smtpFromName"
+                      value={formData.smtpFromName}
+                      onChange={(e) => handleInputChange('smtpFromName', e.target.value)}
+                      placeholder="Your Bank"
+                    />
+                  </div>
+                </div>
+
+                {/* Test SMTP Connection */}
+                <div className="space-y-2 p-4 bg-muted/50 rounded-lg mt-4">
+                  <Label>Test SMTP Connection</Label>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Send a test email to verify your SMTP configuration. Settings will be saved before testing.
+                  </p>
+                  <div className="flex gap-2">
+                    <Input
+                      type="email"
+                      value={testEmail}
+                      onChange={(e) => setTestEmail(e.target.value)}
+                      placeholder="test@example.com"
+                      className="max-w-xs"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleTestSmtp}
+                      disabled={isTestingSmtp || !testEmail}
+                    >
+                      {isTestingSmtp ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Testing...
+                        </>
+                      ) : (
+                        <>
+                          <TestTube className="h-4 w-4 mr-2" />
+                          Send Test Email
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
               </div>
             </>
