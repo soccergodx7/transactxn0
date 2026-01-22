@@ -120,15 +120,36 @@ export const WebsiteSettings = () => {
   }, [settings, logoRemoved, faviconRemoved, footerLogoRemoved, logoFile, faviconFile, footerLogoFile]);
 
   const handleInputChange = (field: string, value: string | boolean | number) => {
-    // When disabling Email Alerts, disable both SMTP and Resend
+    // When disabling Transactional Emails, check if auth emails are also disabled
     if (field === 'emailAlertsEnabled' && value === false) {
-      setFormData(prev => ({ 
-        ...prev, 
-        [field]: value,
-        smtpEnabled: false,
-        resendEnabled: false 
-      }));
+      setFormData(prev => {
+        // Only disable providers if auth emails are also disabled
+        if (!prev.authEmailsEnabled) {
+          return { 
+            ...prev, 
+            [field]: value,
+            smtpEnabled: false,
+            resendEnabled: false 
+          };
+        }
+        return { ...prev, [field]: value };
+      });
     } 
+    // When disabling Authentication Emails, check if transactional emails are also disabled
+    else if (field === 'authEmailsEnabled' && value === false) {
+      setFormData(prev => {
+        // Only disable providers if transactional emails are also disabled
+        if (!prev.emailAlertsEnabled) {
+          return { 
+            ...prev, 
+            [field]: value,
+            smtpEnabled: false,
+            resendEnabled: false 
+          };
+        }
+        return { ...prev, [field]: value };
+      });
+    }
     // When enabling SMTP, disable Resend (mutual exclusivity)
     else if (field === 'smtpEnabled' && value === true) {
       setFormData(prev => ({ 
