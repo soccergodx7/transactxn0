@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2, Mail, CheckCircle } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
+import { useWebsiteSettings } from '@/hooks/useWebsiteSettings';
 
 interface EmailVerificationStepProps {
   email: string;
@@ -14,11 +14,30 @@ interface EmailVerificationStepProps {
 }
 
 export const EmailVerificationStep = ({ email, onVerified, onSkip }: EmailVerificationStepProps) => {
+  const { settings, isLoading: settingsLoading } = useWebsiteSettings();
   const [codeSent, setCodeSent] = useState(false);
   const [verificationCode, setVerificationCode] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isVerified, setIsVerified] = useState(false);
+
+  // Auto-skip if auth emails are disabled
+  useEffect(() => {
+    if (!settingsLoading && settings && !settings.authEmailsEnabled) {
+      console.log('Auth emails disabled - skipping verification step');
+      onSkip();
+    }
+  }, [settingsLoading, settings, onSkip]);
+
+  // Show loading while checking settings
+  if (settingsLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-12 space-y-4">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="text-muted-foreground">Checking verification requirements...</p>
+      </div>
+    );
+  }
 
   const handleSendCode = async () => {
     setIsSending(true);
