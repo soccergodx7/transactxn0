@@ -17,3 +17,9 @@ verify_jwt = false
 
 [functions.check-email-2fa]
 verify_jwt = false
+
+[functions.send-application-verification]
+verify_jwt = false
+
+[functions.verify-application-code]
+verify_jwt = false

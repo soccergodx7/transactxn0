@@ -26,12 +26,13 @@ export const WebsiteSettings = () => {
     bankAddress: '',
     bankPhone: '',
     contactEmail: '',
-    emailAlertsEnabled: true,
+    emailAlertsEnabled: false,
+    authEmailsEnabled: true,
     showNavigationMenu: true,
     websiteVisibility: true,
     showKycPage: true,
     // Email Provider Settings
-    resendEnabled: true,
+    resendEnabled: false,
     smtpEnabled: false,
     smtpHost: '',
     smtpPort: 587,
@@ -74,6 +75,7 @@ export const WebsiteSettings = () => {
         bankPhone: settings.bankPhone,
         contactEmail: settings.contactEmail,
         emailAlertsEnabled: settings.emailAlertsEnabled,
+        authEmailsEnabled: settings.authEmailsEnabled,
         showNavigationMenu: settings.showNavigationMenu,
         websiteVisibility: settings.websiteVisibility,
         showKycPage: settings.showKycPage,
@@ -278,6 +280,7 @@ export const WebsiteSettings = () => {
         faviconUrl,
         footerLogoUrl,
         emailAlertsEnabled: formData.emailAlertsEnabled,
+        authEmailsEnabled: formData.authEmailsEnabled,
         showNavigationMenu: formData.showNavigationMenu,
         websiteVisibility: formData.websiteVisibility,
         showKycPage: formData.showKycPage,
@@ -553,9 +556,9 @@ export const WebsiteSettings = () => {
             </p>
           </div>
 
-          {/* Email Alerts Toggle */}
+          {/* Transactional Emails Toggle */}
           <div className="space-y-2">
-            <Label htmlFor="emailAlerts">Email Alerts</Label>
+            <Label htmlFor="emailAlerts">Transactional Emails</Label>
             <div className="flex items-center space-x-3">
               <Switch
                 id="emailAlerts"
@@ -569,6 +572,27 @@ export const WebsiteSettings = () => {
                 <p className="text-xs text-muted-foreground">
                   When enabled, users will receive email notifications for account transactions 
                   including credits, debits, transfers, loan disbursements, and deposit approvals.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Authentication Emails Toggle */}
+          <div className="space-y-2">
+            <Label htmlFor="authEmails">Authentication Emails</Label>
+            <div className="flex items-center space-x-3">
+              <Switch
+                id="authEmails"
+                checked={formData.authEmailsEnabled}
+                onCheckedChange={(checked) => handleInputChange('authEmailsEnabled', checked)}
+              />
+              <div className="space-y-1">
+                <p className="text-sm font-medium">
+                  {formData.authEmailsEnabled ? 'Enabled' : 'Disabled'}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  When enabled, authentication-related emails will be sent including email verification 
+                  for account registrations, password reset codes, and 2FA login codes.
                 </p>
               </div>
             </div>
@@ -641,8 +665,8 @@ export const WebsiteSettings = () => {
         </CardContent>
       </Card>
 
-      {/* Email Provider Configuration Card - Only show when Email Alerts is enabled */}
-      {formData.emailAlertsEnabled && (
+      {/* Email Provider Configuration Card - Show when either transactional or auth emails are enabled */}
+      {(formData.emailAlertsEnabled || formData.authEmailsEnabled) && (
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">

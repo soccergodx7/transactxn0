@@ -1,0 +1,198 @@
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { supabase } from '@/integrations/supabase/client';
+import { Loader2, Mail, CheckCircle } from 'lucide-react';
+import { toast } from '@/hooks/use-toast';
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
+
+interface EmailVerificationStepProps {
+  email: string;
+  onVerified: () => void;
+  onSkip: () => void;
+}
+
+export const EmailVerificationStep = ({ email, onVerified, onSkip }: EmailVerificationStepProps) => {
+  const [codeSent, setCodeSent] = useState(false);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [isVerified, setIsVerified] = useState(false);
+
+  const handleSendCode = async () => {
+    setIsSending(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('send-application-verification', {
+        body: { email }
+      });
+
+      if (error) throw error;
+
+      if (data.emailSent === false) {
+        // Email verification is disabled, auto-skip
+        toast({
+          title: 'Email Verification Skipped',
+          description: data.message || 'Email verification is not required.',
+        });
+        onSkip();
+        return;
+      }
+
+      setCodeSent(true);
+      toast({
+        title: 'Verification Code Sent',
+        description: `A 6-digit code has been sent to ${email}`,
+      });
+    } catch (error: any) {
+      console.error('Error sending verification code:', error);
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to send verification code',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleVerifyCode = async () => {
+    if (verificationCode.length !== 6) {
+      toast({
+        title: 'Invalid Code',
+        description: 'Please enter the 6-digit verification code',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsVerifying(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('verify-application-code', {
+        body: { email, code: verificationCode }
+      });
+
+      if (error) throw error;
+
+      if (data.verified) {
+        setIsVerified(true);
+        toast({
+          title: 'Email Verified',
+          description: 'Your email has been verified successfully!',
+        });
+        setTimeout(() => onVerified(), 1000);
+      } else {
+        throw new Error('Verification failed');
+      }
+    } catch (error: any) {
+      console.error('Error verifying code:', error);
+      toast({
+        title: 'Verification Failed',
+        description: error.message || 'Invalid or expired verification code',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  if (isVerified) {
+    return (
+      <div className="flex flex-col items-center justify-center py-12 space-y-4">
+        <CheckCircle className="h-16 w-16 text-green-500" />
+        <h3 className="text-xl font-semibold">Email Verified!</h3>
+        <p className="text-muted-foreground">Proceeding to the next step...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="text-center space-y-2">
+        <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
+          <Mail className="h-8 w-8 text-primary" />
+        </div>
+        <h2 className="text-2xl font-bold">Verify Your Email</h2>
+        <p className="text-muted-foreground">
+          We need to verify your email address before you can proceed with the application.
+        </p>
+      </div>
+
+      <div className="bg-muted/50 rounded-lg p-4">
+        <Label className="text-sm text-muted-foreground">Email Address</Label>
+        <p className="font-medium">{email}</p>
+      </div>
+
+      {!codeSent ? (
+        <Button
+          onClick={handleSendCode}
+          disabled={isSending}
+          className="w-full"
+          size="lg"
+        >
+          {isSending ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Sending Code...
+            </>
+          ) : (
+            <>
+              <Mail className="mr-2 h-4 w-4" />
+              Send Verification Code
+            </>
+          )}
+        </Button>
+      ) : (
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label>Enter Verification Code</Label>
+            <div className="flex justify-center">
+              <InputOTP
+                maxLength={6}
+                value={verificationCode}
+                onChange={(value) => setVerificationCode(value)}
+              >
+                <InputOTPGroup>
+                  <InputOTPSlot index={0} />
+                  <InputOTPSlot index={1} />
+                  <InputOTPSlot index={2} />
+                  <InputOTPSlot index={3} />
+                  <InputOTPSlot index={4} />
+                  <InputOTPSlot index={5} />
+                </InputOTPGroup>
+              </InputOTP>
+            </div>
+            <p className="text-xs text-muted-foreground text-center">
+              Enter the 6-digit code sent to your email
+            </p>
+          </div>
+
+          <Button
+            onClick={handleVerifyCode}
+            disabled={isVerifying || verificationCode.length !== 6}
+            className="w-full"
+            size="lg"
+          >
+            {isVerifying ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Verifying...
+              </>
+            ) : (
+              'Verify Email'
+            )}
+          </Button>
+
+          <Button
+            variant="ghost"
+            onClick={handleSendCode}
+            disabled={isSending}
+            className="w-full"
+          >
+            Resend Code
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+};
