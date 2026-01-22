@@ -220,13 +220,23 @@ const Dashboard = () => {
       console.log('Fetched loan payments:', loanPaymentsResult.data);
 
       const fetchedAccounts = accountsResult.data || [];
+      const txnData = transactionsResult.data || [];
+      
       setAccounts(fetchedAccounts);
-      setTransactions(transactionsResult.data || []);
+      setTransactions(txnData);
       setPendingLoanPayments(loanPaymentsResult.data || []);
       
-      // Set default selected account if not already set
+      // Set default selected account to the one with most recent transaction
       if (selectedAccountId === "all" && fetchedAccounts.length > 0) {
-        setSelectedAccountId(fetchedAccounts[0].id);
+        let defaultAccountId = fetchedAccounts[0].id;
+        
+        if (txnData.length > 0) {
+          // Get the most recent transaction's account_id
+          const mostRecentTxn = txnData[0]; // Already sorted by created_at desc
+          defaultAccountId = mostRecentTxn.account_id;
+        }
+        
+        setSelectedAccountId(defaultAccountId);
       }
       
       console.log('Set pending loan payments:', loanPaymentsResult.data || []);
@@ -525,7 +535,7 @@ const Dashboard = () => {
                     </div>
                     {accounts.length > 0 && (
                       <Select value={selectedAccountId} onValueChange={setSelectedAccountId}>
-                        <SelectTrigger className="w-full sm:w-[220px]">
+                        <SelectTrigger className="w-full sm:w-[280px]">
                           <SelectValue placeholder="Select account" />
                         </SelectTrigger>
                         <SelectContent>

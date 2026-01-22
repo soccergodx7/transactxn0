@@ -166,6 +166,14 @@ export const Transactions = () => {
 
       console.log('Total transactions loaded:', allTransactions.length);
       setTransactions(allTransactions);
+      
+      // Set default account to the one with most recent transaction
+      if (allTransactions.length > 0 && filterAccount === "all") {
+        const mostRecentAccountId = (allTransactions[0] as any).account_id;
+        if (mostRecentAccountId) {
+          setFilterAccount(mostRecentAccountId);
+        }
+      }
 
       // Subscribe to transaction changes for real-time updates
       const channel = supabase
