@@ -9,6 +9,7 @@ import { AccountDetailsStep } from '@/components/account-application/AccountDeta
 import { IdentityVerificationStep } from '@/components/account-application/IdentityVerificationStep';
 import { SecurityStep } from '@/components/account-application/SecurityStep';
 import { ReviewAndSubmitStep } from '@/components/account-application/ReviewAndSubmitStep';
+import { EmailVerificationStep } from '@/components/account-application/EmailVerificationStep';
 import { AccountApplicationData, PersonalInformation, AccountDetails, IdentityVerification, Security, ReviewAndSubmit } from '@/types/accountApplication';
 import { personalInformationSchema, accountDetailsSchema, identityVerificationSchema, securitySchema, reviewAndSubmitSchema } from '@/lib/accountApplicationSchema';
 import { supabase } from '@/integrations/supabase/client';
@@ -17,7 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from '@/components/ui/button';
 import { CheckCircle } from 'lucide-react';
 import Header from '@/components/Header';
-const STEPS = ['Personal Details', 'Account Details', 'Identity Verification', 'Security', 'Review & Submit'];
+const STEPS = ['Personal Details', 'Email Verification', 'Account Details', 'Identity Verification', 'Security', 'Review & Submit'];
 const LOCAL_STORAGE_KEY = 'account-application-draft';
 export default function AccountApplication() {
   const navigate = useNavigate();
@@ -114,16 +115,19 @@ export default function AccountApplication() {
         }
         break;
       case 2:
-        isValid = await accountForm.trigger();
-        if (isValid) setCurrentStep(3);
+        // Email verification step - handled by the component
         break;
       case 3:
-        isValid = await identityForm.trigger();
+        isValid = await accountForm.trigger();
         if (isValid) setCurrentStep(4);
         break;
       case 4:
-        isValid = await securityForm.trigger();
+        isValid = await identityForm.trigger();
         if (isValid) setCurrentStep(5);
+        break;
+      case 5:
+        isValid = await securityForm.trigger();
+        if (isValid) setCurrentStep(6);
         break;
     }
   };
@@ -188,16 +192,25 @@ export default function AccountApplication() {
           <p className="text-muted-foreground">Complete the form below to apply for a new bank account</p>
         </div>
 
-        <StepIndicator currentStep={currentStep} totalSteps={5} steps={STEPS} />
+        <StepIndicator currentStep={currentStep} totalSteps={6} steps={STEPS} />
 
         <div className="bg-card rounded-lg shadow-lg p-6 md:p-8">
           {currentStep === 1 && <PersonalInformationStep form={personalForm} />}
-          {currentStep === 2 && <AccountDetailsStep form={accountForm} />}
-          {currentStep === 3 && <IdentityVerificationStep form={identityForm} />}
-          {currentStep === 4 && <SecurityStep form={securityForm} />}
-          {currentStep === 5 && <ReviewAndSubmitStep form={reviewForm} applicationData={applicationData} onEditStep={setCurrentStep} />}
+          {currentStep === 2 && (
+            <EmailVerificationStep 
+              email={personalForm.getValues().email} 
+              onVerified={() => setCurrentStep(3)}
+              onSkip={() => setCurrentStep(3)}
+            />
+          )}
+          {currentStep === 3 && <AccountDetailsStep form={accountForm} />}
+          {currentStep === 4 && <IdentityVerificationStep form={identityForm} />}
+          {currentStep === 5 && <SecurityStep form={securityForm} />}
+          {currentStep === 6 && <ReviewAndSubmitStep form={reviewForm} applicationData={applicationData} onEditStep={setCurrentStep} />}
 
-          <FormNavigation currentStep={currentStep} totalSteps={5} onPrevious={() => setCurrentStep(prev => Math.max(1, prev - 1))} onNext={handleNext} onSubmit={handleSubmit} isSubmitting={isSubmitting} />
+          {currentStep !== 2 && (
+            <FormNavigation currentStep={currentStep} totalSteps={6} onPrevious={() => setCurrentStep(prev => Math.max(1, prev - 1))} onNext={handleNext} onSubmit={handleSubmit} isSubmitting={isSubmitting} />
+          )}
         </div>
       </div>
 

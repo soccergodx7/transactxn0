@@ -10,6 +10,7 @@ interface WebsiteSettings {
   faviconUrl: string | null;
   footerLogoUrl: string | null;
   emailAlertsEnabled: boolean;
+  authEmailsEnabled: boolean;
   showNavigationMenu: boolean;
   websiteVisibility: boolean;
   showKycPage: boolean;
@@ -65,7 +66,8 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           logoUrl: settingsData.logo_url,
           faviconUrl: settingsData.favicon_url,
           footerLogoUrl: settingsData.footer_logo_url,
-          emailAlertsEnabled: settingsData.email_alerts_enabled ?? true,
+          emailAlertsEnabled: (settingsData as any).email_alerts_enabled ?? false,
+          authEmailsEnabled: (settingsData as any).auth_emails_enabled ?? true,
           showNavigationMenu: settingsData.show_navigation_menu ?? true,
           websiteVisibility: settingsData.website_visibility ?? true,
           showKycPage: settingsData.show_kyc_page ?? true,
@@ -78,7 +80,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           smtpFromEmail: settingsData.smtp_from_email,
           smtpFromName: settingsData.smtp_from_name,
           smtpUseSsl: settingsData.smtp_use_ssl ?? true,
-          resendEnabled: settingsData.resend_enabled ?? true,
+          resendEnabled: settingsData.resend_enabled ?? false,
           // Receipt Customization Settings
           receiptHeaderColor: settingsData.receipt_header_color || '#003366',
           receiptAccentColor: settingsData.receipt_accent_color || '#22c55e',
@@ -100,7 +102,8 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           logoUrl: null,
           faviconUrl: null,
           footerLogoUrl: null,
-          emailAlertsEnabled: true,
+          emailAlertsEnabled: false,
+          authEmailsEnabled: true,
           showNavigationMenu: true,
           websiteVisibility: true,
           showKycPage: true,
@@ -112,7 +115,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           smtpFromEmail: null,
           smtpFromName: null,
           smtpUseSsl: true,
-          resendEnabled: true,
+          resendEnabled: false,
           receiptHeaderColor: '#003366',
           receiptAccentColor: '#22c55e',
           receiptTitle: 'Transfer Confirmation Receipt',
@@ -135,7 +138,8 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
         logoUrl: null,
         faviconUrl: null,
         footerLogoUrl: null,
-        emailAlertsEnabled: true,
+        emailAlertsEnabled: false,
+        authEmailsEnabled: true,
         showNavigationMenu: true,
         websiteVisibility: true,
         showKycPage: true,
@@ -147,7 +151,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
         smtpFromEmail: null,
         smtpFromName: null,
         smtpUseSsl: true,
-        resendEnabled: true,
+        resendEnabled: false,
         receiptHeaderColor: '#003366',
         receiptAccentColor: '#22c55e',
         receiptTitle: 'Transfer Confirmation Receipt',
@@ -175,6 +179,7 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           favicon_url: newSettings.faviconUrl,
           footer_logo_url: newSettings.footerLogoUrl,
           email_alerts_enabled: newSettings.emailAlertsEnabled,
+          auth_emails_enabled: newSettings.authEmailsEnabled,
           show_navigation_menu: newSettings.showNavigationMenu,
           website_visibility: newSettings.websiteVisibility,
           show_kyc_page: newSettings.showKycPage,
