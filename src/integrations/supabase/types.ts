@@ -1317,8 +1317,11 @@ export type Database = {
           id: string
           last_failed_attempt: string | null
           last_login: string | null
+          last_login_ip: string | null
           last_updated: string | null
           login_attempts: number | null
+          previous_login_at: string | null
+          previous_login_ip: string | null
           security_code_enabled: boolean | null
           security_code_hash: string | null
           two_factor_enabled: boolean | null
@@ -1335,8 +1338,11 @@ export type Database = {
           id?: string
           last_failed_attempt?: string | null
           last_login?: string | null
+          last_login_ip?: string | null
           last_updated?: string | null
           login_attempts?: number | null
+          previous_login_at?: string | null
+          previous_login_ip?: string | null
           security_code_enabled?: boolean | null
           security_code_hash?: string | null
           two_factor_enabled?: boolean | null
@@ -1353,8 +1359,11 @@ export type Database = {
           id?: string
           last_failed_attempt?: string | null
           last_login?: string | null
+          last_login_ip?: string | null
           last_updated?: string | null
           login_attempts?: number | null
+          previous_login_at?: string | null
+          previous_login_ip?: string | null
           security_code_enabled?: boolean | null
           security_code_hash?: string | null
           two_factor_enabled?: boolean | null
