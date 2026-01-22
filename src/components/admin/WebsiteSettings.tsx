@@ -129,6 +129,10 @@ export const WebsiteSettings = () => {
         bankAddress: updatedFormData.bankAddress,
         bankPhone: updatedFormData.bankPhone,
         contactEmail: updatedFormData.contactEmail,
+        // Preserve existing logo URLs from settings context (not in formData)
+        logoUrl: settings?.logoUrl,
+        faviconUrl: settings?.faviconUrl,
+        footerLogoUrl: settings?.footerLogoUrl,
         emailAlertsEnabled: updatedFormData.emailAlertsEnabled,
         authEmailsEnabled: updatedFormData.authEmailsEnabled,
         showNavigationMenu: updatedFormData.showNavigationMenu,
