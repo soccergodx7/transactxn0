@@ -78,7 +78,7 @@ export const WebsiteSettings = () => {
         websiteVisibility: settings.websiteVisibility,
         showKycPage: settings.showKycPage,
         // Email Provider Settings
-        resendEnabled: settings.resendEnabled ?? true,
+        resendEnabled: settings.resendEnabled,
         smtpEnabled: settings.smtpEnabled,
         smtpHost: settings.smtpHost || '',
         smtpPort: settings.smtpPort || 587,
