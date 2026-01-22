@@ -1925,7 +1925,19 @@ export type Database = {
         Args: { p_new_code: string; p_old_code: string; p_user_id: string }
         Returns: Json
       }
-      update_website_settings: { Args: { settings: Json }; Returns: undefined }
+      update_website_settings:
+        | {
+            Args: { settings: Json }
+            Returns: {
+              error: true
+            } & "Could not choose the best candidate function between: public.update_website_settings(settings => json), public.update_website_settings(settings => jsonb). Try renaming the parameters or the function itself in the database so function overloading can be resolved"
+          }
+        | {
+            Args: { settings: Json }
+            Returns: {
+              error: true
+            } & "Could not choose the best candidate function between: public.update_website_settings(settings => json), public.update_website_settings(settings => jsonb). Try renaming the parameters or the function itself in the database so function overloading can be resolved"
+          }
       verify_security_code: {
         Args: {
           p_code: string
