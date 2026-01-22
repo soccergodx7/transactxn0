@@ -116,7 +116,16 @@ export const WebsiteSettings = () => {
   }, [settings, logoRemoved, faviconRemoved, footerLogoRemoved, logoFile, faviconFile, footerLogoFile]);
 
   const handleInputChange = (field: string, value: string | boolean | number) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+    // When disabling Email Alerts, also disable SMTP
+    if (field === 'emailAlertsEnabled' && value === false) {
+      setFormData(prev => ({ 
+        ...prev, 
+        [field]: value,
+        smtpEnabled: false 
+      }));
+    } else {
+      setFormData(prev => ({ ...prev, [field]: value }));
+    }
   };
 
   const handleTestSmtp = async () => {
@@ -611,7 +620,8 @@ export const WebsiteSettings = () => {
         </CardContent>
       </Card>
 
-      {/* SMTP Configuration Card */}
+      {/* SMTP Configuration Card - Only show when Email Alerts is enabled */}
+      {formData.emailAlertsEnabled && (
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -797,6 +807,7 @@ export const WebsiteSettings = () => {
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* Receipt Customization Card */}
       <Card>
