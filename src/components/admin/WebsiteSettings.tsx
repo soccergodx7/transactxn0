@@ -156,36 +156,18 @@ export const WebsiteSettings = () => {
     // Determine if this is a boolean toggle that should autosave
     const isBooleanToggle = typeof value === 'boolean';
     
-    // When disabling Transactional Emails, check if auth emails are also disabled
-    if (field === 'emailAlertsEnabled' && value === false) {
+    // When enabling SMTP, disable Resend (mutual exclusivity)
+    if (field === 'smtpEnabled' && value === true) {
       setFormData(prev => {
-        // Only disable providers if auth emails are also disabled
-        const newState = !prev.authEmailsEnabled
-          ? { ...prev, [field]: value, smtpEnabled: false, resendEnabled: false }
-          : { ...prev, [field]: value };
-        
-        // Autosave toggle changes
-        if (isBooleanToggle) autoSaveToggle(newState);
-        return newState;
-      });
-    } 
-    // When disabling Authentication Emails, check if transactional emails are also disabled
-    else if (field === 'authEmailsEnabled' && value === false) {
-      setFormData(prev => {
-        // Only disable providers if transactional emails are also disabled
-        const newState = !prev.emailAlertsEnabled
-          ? { ...prev, [field]: value, smtpEnabled: false, resendEnabled: false }
-          : { ...prev, [field]: value };
-        
-        // Autosave toggle changes
+        const newState = { ...prev, smtpEnabled: true, resendEnabled: false };
         if (isBooleanToggle) autoSaveToggle(newState);
         return newState;
       });
     }
-    // When enabling SMTP, disable Resend (mutual exclusivity)
-    else if (field === 'smtpEnabled' && value === true) {
+    // When disabling SMTP, enable Resend (at least one must be on)
+    else if (field === 'smtpEnabled' && value === false) {
       setFormData(prev => {
-        const newState = { ...prev, [field]: value, resendEnabled: false };
+        const newState = { ...prev, smtpEnabled: false, resendEnabled: true };
         if (isBooleanToggle) autoSaveToggle(newState);
         return newState;
       });
@@ -193,7 +175,15 @@ export const WebsiteSettings = () => {
     // When enabling Resend, disable SMTP (mutual exclusivity)
     else if (field === 'resendEnabled' && value === true) {
       setFormData(prev => {
-        const newState = { ...prev, [field]: value, smtpEnabled: false };
+        const newState = { ...prev, resendEnabled: true, smtpEnabled: false };
+        if (isBooleanToggle) autoSaveToggle(newState);
+        return newState;
+      });
+    }
+    // When disabling Resend, enable SMTP (at least one must be on)
+    else if (field === 'resendEnabled' && value === false) {
+      setFormData(prev => {
+        const newState = { ...prev, resendEnabled: false, smtpEnabled: true };
         if (isBooleanToggle) autoSaveToggle(newState);
         return newState;
       });
@@ -723,8 +713,7 @@ export const WebsiteSettings = () => {
         </CardContent>
       </Card>
 
-      {/* Email Provider Configuration Card - Show when either transactional or auth emails are enabled */}
-      {(formData.emailAlertsEnabled || formData.authEmailsEnabled) && (
+      {/* Email Provider Configuration Card - Always visible */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -984,7 +973,6 @@ export const WebsiteSettings = () => {
           </div>
         </CardContent>
       </Card>
-      )}
 
       {/* Receipt Customization Card */}
       <Card>

@@ -1925,53 +1925,7 @@ export type Database = {
         Args: { p_new_code: string; p_old_code: string; p_user_id: string }
         Returns: Json
       }
-      update_website_settings: {
-        Args: { settings: Json }
-        Returns: {
-          auth_emails_enabled: boolean | null
-          bank_address: string | null
-          bank_email: string | null
-          bank_name: string | null
-          bank_phone: string | null
-          created_at: string
-          email_alerts_enabled: boolean | null
-          favicon_url: string | null
-          footer_logo_url: string | null
-          id: string
-          logo_url: string | null
-          primary_color: string | null
-          receipt_accent_color: string | null
-          receipt_custom_message: string | null
-          receipt_footer_disclaimer: string | null
-          receipt_header_color: string | null
-          receipt_reference_prefix: string | null
-          receipt_show_logo: boolean | null
-          receipt_show_watermark: boolean | null
-          receipt_title: string | null
-          receipt_watermark_text: string | null
-          resend_enabled: boolean | null
-          secondary_color: string | null
-          show_kyc_page: boolean | null
-          show_navigation_menu: boolean | null
-          smtp_enabled: boolean | null
-          smtp_from_email: string | null
-          smtp_from_name: string | null
-          smtp_host: string | null
-          smtp_password: string | null
-          smtp_port: number | null
-          smtp_use_ssl: boolean | null
-          smtp_username: string | null
-          support_email: string | null
-          updated_at: string
-          website_visibility: boolean | null
-        }[]
-        SetofOptions: {
-          from: "*"
-          to: "website_settings"
-          isOneToOne: false
-          isSetofReturn: true
-        }
-      }
+      update_website_settings: { Args: { settings: Json }; Returns: undefined }
       verify_security_code: {
         Args: {
           p_code: string
