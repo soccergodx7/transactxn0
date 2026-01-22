@@ -30,17 +30,18 @@ const handler = async (req: Request): Promise<Response> => {
 
     console.log('Processing email verification for:', email);
 
-    // Get bank settings for branding
+    // Get bank settings for branding and email provider
     const { data: settingsData } = await supabase.rpc('get_website_settings');
-    const bankName = settingsData?.[0]?.bank_name || 'Capital Investment Bank';
-    const contactEmail = settingsData?.[0]?.contact_email || 'info@capitalinvbank.com';
+    const settings = settingsData?.[0];
+    const bankName = settings?.bank_name || 'Capital Investment Bank';
+    const contactEmail = settings?.contact_email || 'info@capitalinvbank.com';
 
-    // Send verification email
-    const emailResponse = await resend.emails.send({
-      from: `${bankName} <onboarding@resend.dev>`,
-      to: [email],
-      subject: `Verify Your Email - ${bankName}`,
-      html: `
+    // CRITICAL: Registration/verification emails should ALWAYS be sent
+    // regardless of email_alerts_enabled setting. Only check if a provider is available.
+    const smtpEnabled = settings?.smtp_enabled;
+    const resendEnabled = settings?.resend_enabled ?? true;
+
+    const emailHtml = `
         <!DOCTYPE html>
         <html>
         <head>
@@ -79,15 +80,65 @@ const handler = async (req: Request): Promise<Response> => {
           </div>
         </body>
         </html>
-      `,
-    });
+      `;
 
-    console.log("Email verification sent successfully:", emailResponse);
+    let emailResult;
 
-    return new Response(JSON.stringify({ 
+    // Try SMTP first if enabled
+    if (smtpEnabled && settings?.smtp_host && settings?.smtp_username && settings?.smtp_password) {
+      const { SMTPClient } = await import("https://deno.land/x/denomailer@1.6.0/mod.ts");
+      
+      try {
+        const client = new SMTPClient({
+          connection: {
+            hostname: settings.smtp_host,
+            port: settings.smtp_port || 587,
+            tls: settings.smtp_use_ssl ?? true,
+            auth: {
+              username: settings.smtp_username,
+              password: settings.smtp_password,
+            },
+          },
+        });
+
+        await client.send({
+          from: `${settings.smtp_from_name || bankName} <${settings.smtp_from_email || settings.smtp_username}>`,
+          to: [email],
+          subject: `Verify Your Email - ${bankName}`,
+          content: "Please view this email in an HTML-capable client.",
+          html: emailHtml,
+        });
+
+        await client.close();
+        emailResult = { success: true, method: 'smtp' };
+        console.log("Email verification sent successfully via SMTP");
+      } catch (smtpError: any) {
+        console.error('SMTP failed, will try Resend:', smtpError);
+        emailResult = null;
+      }
+    }
+
+    // Fallback to Resend if enabled and SMTP failed/not configured
+    if (!emailResult && resendEnabled) {
+      const emailResponse = await resend.emails.send({
+        from: `${bankName} <onboarding@resend.dev>`,
+        to: [email],
+        subject: `Verify Your Email - ${bankName}`,
+        html: emailHtml,
+      });
+
+      emailResult = { success: true, method: 'resend', email_id: emailResponse.data?.id };
+      console.log("Email verification sent successfully via Resend:", emailResponse);
+    }
+
+    if (!emailResult) {
+      throw new Error('No email provider available');
+    }
+
+    console.log("Email verification sent successfully:", emailResult);
+    return new Response(JSON.stringify({
       success: true, 
-      message: 'Email verification sent successfully',
-      email_id: emailResponse.data?.id 
+      message: 'Email verification sent successfully'
     }), {
       status: 200,
       headers: { "Content-Type": "application/json", ...corsHeaders }

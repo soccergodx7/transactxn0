@@ -190,8 +190,10 @@ const handler = async (req: Request): Promise<Response> => {
       processedHtml = processedHtml.replace(regex1, value).replace(regex2, value);
     });
 
-    // Send email via SMTP or Resend
+    // CRITICAL: Email 2FA is an authentication email - should ALWAYS be sent
+    // regardless of email_alerts_enabled setting. Only check if a provider is available.
     const smtpEnabled = settings?.smtp_enabled;
+    const resendEnabled = settings?.resend_enabled ?? true;
     const smtpHost = settings?.smtp_host;
     const smtpUsername = settings?.smtp_username;
     const smtpPassword = settings?.smtp_password;
@@ -202,6 +204,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     let emailResult;
 
+    // Try SMTP first if enabled
     if (smtpEnabled && smtpHost && smtpUsername && smtpPassword) {
       console.log('Sending 2FA email via SMTP:', smtpHost);
       try {
@@ -234,11 +237,11 @@ const handler = async (req: Request): Promise<Response> => {
       }
     }
 
-    // Fallback to Resend
-    if (!emailResult) {
+    // Fallback to Resend if enabled and SMTP failed/not configured
+    if (!emailResult && resendEnabled) {
       const resendApiKey = Deno.env.get("RESEND_API_KEY");
       if (!resendApiKey) {
-        throw new Error('No email sending method available');
+        throw new Error('No email sending method available - Resend API key not configured');
       }
       
       const resend = new Resend(resendApiKey);
