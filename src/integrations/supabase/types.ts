@@ -968,6 +968,36 @@ export type Database = {
         }
         Relationships: []
       }
+      password_reset_requests: {
+        Row: {
+          attempts: number | null
+          created_at: string | null
+          email: string
+          expires_at: string
+          id: string
+          reset_code: string
+          used: boolean | null
+        }
+        Insert: {
+          attempts?: number | null
+          created_at?: string | null
+          email: string
+          expires_at: string
+          id?: string
+          reset_code: string
+          used?: boolean | null
+        }
+        Update: {
+          attempts?: number | null
+          created_at?: string | null
+          email?: string
+          expires_at?: string
+          id?: string
+          reset_code?: string
+          used?: boolean | null
+        }
+        Relationships: []
+      }
       payees: {
         Row: {
           account_number: string
@@ -1690,6 +1720,7 @@ export type Database = {
         Args: { p_account_id: string; p_amount: number }
         Returns: Json
       }
+      cleanup_expired_password_resets: { Args: never; Returns: undefined }
       create_kyc_from_application: {
         Args: { p_application_id: string; p_user_id: string }
         Returns: Json

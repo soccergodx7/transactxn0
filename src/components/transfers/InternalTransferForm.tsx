@@ -37,6 +37,7 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
   const [loading, setLoading] = useState(false);
   const [transferStep, setTransferStep] = useState<'form' | 'review' | 'progress' | 'confirmation'>('form');
   const [transferResult, setTransferResult] = useState<any>(null);
+  const [hasProcessed, setHasProcessed] = useState(false); // Prevent double processing
   const [formData, setFormData] = useState({
     fromAccount: "",
     toAccount: "",
@@ -104,8 +105,9 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
   };
 
   const processTransfer = async () => {
+    // This is called when Review → Confirm is clicked
+    // The actual DB call happens here, which will complete while progress shows
     setLoading(true);
-    setTransferStep('progress');
     
     try {
       const amount = parseDecimalAmount(formData.amount);
@@ -158,7 +160,15 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
   };
 
   const handleProgressComplete = () => {
+    // Transfer already completed in processTransfer, just move to confirmation
     setTransferStep('confirmation');
+  };
+
+  const handleReviewConfirm = async () => {
+    // Start progress animation first
+    setTransferStep('progress');
+    // Then process the transfer while animation runs
+    await processTransfer();
   };
 
   const resetForm = () => {
@@ -171,6 +181,7 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
     setValidationErrors({});
     setTransferStep('form');
     setTransferResult(null);
+    setHasProcessed(false); // Reset processing flag
     onTransferComplete();
   };
 
@@ -307,7 +318,7 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
         onOpenChange={(open) => !open && setTransferStep('form')}
         reviewData={getReviewData()}
         onEdit={() => setTransferStep('form')}
-        onConfirm={processTransfer}
+        onConfirm={handleReviewConfirm}
         loading={loading}
       />
 

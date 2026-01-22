@@ -40,6 +40,7 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
   const [loading, setLoading] = useState(false);
   const [transferStep, setTransferStep] = useState<'form' | 'review' | 'progress' | 'confirmation'>('form');
   const [transferResult, setTransferResult] = useState<any>(null);
+  const [hasProcessed, setHasProcessed] = useState(false); // Prevent double processing
   const [formData, setFormData] = useState({
     fromAccount: "",
     amount: "",
@@ -230,8 +231,18 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
   };
 
   const handleProgressComplete = async () => {
+    // Prevent double processing - only process if not already processed
+    if (hasProcessed) return;
+    setHasProcessed(true);
+    
     // Now actually process the transfer when progress animation completes
     await processTransfer();
+  };
+
+  const handleProgressCancel = () => {
+    // Reset to form without processing
+    setTransferStep('form');
+    setHasProcessed(false);
   };
 
   const resetForm = () => {
@@ -247,6 +258,7 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
     setValidationErrors({});
     setTransferStep('form');
     setTransferResult(null);
+    setHasProcessed(false); // Reset processing flag
     onTransferComplete();
   };
 
@@ -445,6 +457,7 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
     <TransferProgressModal
       open={transferStep === 'progress'}
       onComplete={handleProgressComplete}
+      onCancel={handleProgressCancel}
       transferType="external"
       transferData={{
         amount: parseDecimalAmount(formData.amount),

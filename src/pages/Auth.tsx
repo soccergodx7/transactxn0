@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { Vault, Lock, CreditCard, AlertCircle, UserPlus, Smartphone, Shield, Mail } from "lucide-react";
+import { Vault, Lock, CreditCard, AlertCircle, UserPlus, Smartphone, Shield, Mail, KeyRound, Calendar, Phone } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AnimatedBackground from "@/components/AnimatedBackground";
@@ -57,6 +57,19 @@ const Auth = () => {
   const [email2FACode, setEmail2FACode] = useState("");
   const [email2FAAttempts, setEmail2FAAttempts] = useState(0);
   const [email2FASending, setEmail2FASending] = useState(false);
+  
+  // Forgot password states
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [forgotPasswordStep, setForgotPasswordStep] = useState<'verify' | 'reset'>('verify');
+  const [forgotPasswordData, setForgotPasswordData] = useState({
+    email: "",
+    dateOfBirth: "",
+    phoneLast4: "",
+    resetCode: "",
+    newPassword: "",
+    confirmPassword: ""
+  });
+  const [forgotPasswordLoading, setForgotPasswordLoading] = useState(false);
   
   // Flag to prevent redirect race condition during security code validation
   const [validatingSecurityCodeFlow, setValidatingSecurityCodeFlow] = useState(false);
@@ -414,8 +427,152 @@ const Auth = () => {
     }
   };
   const handleForgotPassword = () => {
-    setSuccessMessage("Password reset functionality will be implemented with Supabase Auth");
-    setTimeout(() => setSuccessMessage(""), 5000);
+    setShowForgotPassword(true);
+    setForgotPasswordStep('verify');
+    setForgotPasswordData({
+      email: formData.email || "",
+      dateOfBirth: "",
+      phoneLast4: "",
+      resetCode: "",
+      newPassword: "",
+      confirmPassword: ""
+    });
+    setErrors([]);
+    setSuccessMessage("");
+  };
+
+  const handleForgotPasswordVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrors([]);
+    setForgotPasswordLoading(true);
+
+    try {
+      // Validate inputs
+      if (!forgotPasswordData.email || !forgotPasswordData.dateOfBirth || !forgotPasswordData.phoneLast4) {
+        setErrors(["All fields are required"]);
+        return;
+      }
+
+      if (forgotPasswordData.phoneLast4.length !== 4 || !/^\d{4}$/.test(forgotPasswordData.phoneLast4)) {
+        setErrors(["Please enter exactly 4 digits for phone number"]);
+        return;
+      }
+
+      // Call verify-password-reset edge function
+      const { data: verifyResult, error: verifyError } = await supabase.functions.invoke(
+        'verify-password-reset',
+        { 
+          body: { 
+            email: forgotPasswordData.email,
+            date_of_birth: forgotPasswordData.dateOfBirth,
+            phone_last_4: forgotPasswordData.phoneLast4
+          } 
+        }
+      );
+
+      if (verifyError || !verifyResult?.success) {
+        setErrors([verifyResult?.error || "Verification failed. Please try again."]);
+        return;
+      }
+
+      // Send password reset email
+      const { data: sendResult, error: sendError } = await supabase.functions.invoke(
+        'send-password-reset',
+        { 
+          body: { 
+            email: forgotPasswordData.email,
+            reset_code: verifyResult.reset_code,
+            user_name: verifyResult.user_name
+          } 
+        }
+      );
+
+      if (sendError || !sendResult?.success) {
+        setErrors([sendResult?.error || "Failed to send reset code. Please try again."]);
+        return;
+      }
+
+      setSuccessMessage("A password reset code has been sent to your email.");
+      setForgotPasswordStep('reset');
+    } catch (error) {
+      console.error("Forgot password verify error:", error);
+      setErrors(["An unexpected error occurred. Please try again."]);
+    } finally {
+      setForgotPasswordLoading(false);
+    }
+  };
+
+  const handleForgotPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrors([]);
+    setForgotPasswordLoading(true);
+
+    try {
+      // Validate inputs
+      if (!forgotPasswordData.resetCode || !forgotPasswordData.newPassword || !forgotPasswordData.confirmPassword) {
+        setErrors(["All fields are required"]);
+        return;
+      }
+
+      if (forgotPasswordData.newPassword.length < 8) {
+        setErrors(["Password must be at least 8 characters long"]);
+        return;
+      }
+
+      if (forgotPasswordData.newPassword !== forgotPasswordData.confirmPassword) {
+        setErrors(["Passwords do not match"]);
+        return;
+      }
+
+      // Call complete-password-reset edge function
+      const { data: resetResult, error: resetError } = await supabase.functions.invoke(
+        'complete-password-reset',
+        { 
+          body: { 
+            email: forgotPasswordData.email,
+            reset_code: forgotPasswordData.resetCode,
+            new_password: forgotPasswordData.newPassword
+          } 
+        }
+      );
+
+      if (resetError || !resetResult?.success) {
+        setErrors([resetResult?.error || "Failed to reset password. Please try again."]);
+        return;
+      }
+
+      setSuccessMessage("Password reset successful! You can now sign in with your new password.");
+      setShowForgotPassword(false);
+      setForgotPasswordStep('verify');
+      setForgotPasswordData({
+        email: "",
+        dateOfBirth: "",
+        phoneLast4: "",
+        resetCode: "",
+        newPassword: "",
+        confirmPassword: ""
+      });
+    } catch (error) {
+      console.error("Forgot password reset error:", error);
+      setErrors(["An unexpected error occurred. Please try again."]);
+    } finally {
+      setForgotPasswordLoading(false);
+    }
+  };
+
+  const handleCloseForgotPassword = () => {
+    setShowForgotPassword(false);
+    setForgotPasswordStep('verify');
+    setForgotPasswordData({
+      email: "",
+      dateOfBirth: "",
+      phoneLast4: "",
+      resetCode: "",
+      newPassword: "",
+      confirmPassword: ""
+    });
+    setErrors([]);
+    setSuccessMessage("");
   };
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({
@@ -661,6 +818,164 @@ const Auth = () => {
           setIsAccountLocked(false);
         }}
       />
+
+      {/* Forgot Password Dialog */}
+      <Dialog open={showForgotPassword} onOpenChange={(open) => !open && handleCloseForgotPassword()}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-primary" />
+              Reset Your Password
+            </DialogTitle>
+            <DialogDescription>
+              {forgotPasswordStep === 'verify' 
+                ? "Verify your identity to reset your password"
+                : "Enter the code sent to your email and create a new password"
+              }
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Error Messages */}
+          {errors.length > 0 && (
+            <Alert className="border-red-200 bg-red-50">
+              <AlertCircle className="h-4 w-4 text-red-600" />
+              <AlertDescription className="text-red-700">
+                <ul className="list-disc pl-4 space-y-1">
+                  {errors.map((error, index) => <li key={index}>{error}</li>)}
+                </ul>
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {/* Success Message */}
+          {successMessage && (
+            <Alert className="border-green-200 bg-green-50">
+              <AlertCircle className="h-4 w-4 text-green-600" />
+              <AlertDescription className="text-green-700">
+                {successMessage}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {forgotPasswordStep === 'verify' ? (
+            <form onSubmit={handleForgotPasswordVerify} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="fpEmail">Email Address</Label>
+                <Input 
+                  id="fpEmail" 
+                  type="email" 
+                  value={forgotPasswordData.email}
+                  onChange={(e) => setForgotPasswordData({...forgotPasswordData, email: e.target.value})}
+                  placeholder="Enter your email address"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="fpDob" className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4" />
+                  Date of Birth
+                </Label>
+                <Input 
+                  id="fpDob" 
+                  type="date" 
+                  value={forgotPasswordData.dateOfBirth}
+                  onChange={(e) => setForgotPasswordData({...forgotPasswordData, dateOfBirth: e.target.value})}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="fpPhone" className="flex items-center gap-2">
+                  <Phone className="h-4 w-4" />
+                  Last 4 Digits of Phone Number
+                </Label>
+                <Input 
+                  id="fpPhone" 
+                  type="text" 
+                  maxLength={4}
+                  value={forgotPasswordData.phoneLast4}
+                  onChange={(e) => {
+                    const value = e.target.value.replace(/\D/g, '');
+                    setForgotPasswordData({...forgotPasswordData, phoneLast4: value});
+                  }}
+                  placeholder="1234"
+                />
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button type="button" variant="outline" onClick={handleCloseForgotPassword}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={forgotPasswordLoading}>
+                  {forgotPasswordLoading ? (
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      Verifying...
+                    </div>
+                  ) : "Verify Identity"}
+                </Button>
+              </DialogFooter>
+            </form>
+          ) : (
+            <form onSubmit={handleForgotPasswordReset} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="fpCode">Reset Code</Label>
+                <div className="flex justify-center">
+                  <InputOTP 
+                    maxLength={6} 
+                    value={forgotPasswordData.resetCode} 
+                    onChange={(value) => setForgotPasswordData({...forgotPasswordData, resetCode: value})}
+                  >
+                    <InputOTPGroup>
+                      {Array.from({ length: 6 }).map((_, index) => (
+                        <InputOTPSlot key={index} index={index} />
+                      ))}
+                    </InputOTPGroup>
+                  </InputOTP>
+                </div>
+                <p className="text-xs text-muted-foreground text-center">
+                  Enter the 6-digit code sent to your email
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="fpNewPassword">New Password</Label>
+                <Input 
+                  id="fpNewPassword" 
+                  type="password" 
+                  value={forgotPasswordData.newPassword}
+                  onChange={(e) => setForgotPasswordData({...forgotPasswordData, newPassword: e.target.value})}
+                  placeholder="Enter new password (min. 8 characters)"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="fpConfirmPassword">Confirm New Password</Label>
+                <Input 
+                  id="fpConfirmPassword" 
+                  type="password" 
+                  value={forgotPasswordData.confirmPassword}
+                  onChange={(e) => setForgotPasswordData({...forgotPasswordData, confirmPassword: e.target.value})}
+                  placeholder="Confirm new password"
+                />
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button type="button" variant="outline" onClick={() => setForgotPasswordStep('verify')}>
+                  Back
+                </Button>
+                <Button type="submit" disabled={forgotPasswordLoading}>
+                  {forgotPasswordLoading ? (
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      Resetting...
+                    </div>
+                  ) : "Reset Password"}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>;
 };
 export default Auth;

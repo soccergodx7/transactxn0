@@ -65,6 +65,7 @@ export const TransferProgressModal = ({
   const [currentCodeIndex, setCurrentCodeIndex] = useState(0);
   const [transferCodes, setTransferCodes] = useState<TransferCode[]>([]);
   const [isProcessingCodes, setIsProcessingCodes] = useState(false);
+  const [isCancelled, setIsCancelled] = useState(false);
 
   const steps = progressSteps[transferType];
   const totalSteps = steps.length;
@@ -135,6 +136,7 @@ export const TransferProgressModal = ({
   };
 
   const handleCodeCancel = () => {
+    setIsCancelled(true);
     setShowCodeVerification(false);
     setIsProcessingCodes(false);
     
@@ -184,65 +186,79 @@ export const TransferProgressModal = ({
   };
 
   useEffect(() => {
+    // Track timeouts for cleanup
+    let timeouts: NodeJS.Timeout[] = [];
+    
     if (!open) {
+      // Reset all state when modal closes
       setCurrentStep(0);
       setProgress(0);
       setIsComplete(false);
       setShowCodeVerification(false);
       setCurrentCodeIndex(0);
       setIsProcessingCodes(false);
+      setIsCancelled(false);
+      return;
+    }
+
+    // If cancelled, don't proceed
+    if (isCancelled) {
       return;
     }
 
     if (transferType !== 'international' || transferCodes.length === 0) {
       // For non-international transfers or no codes, proceed normally
-      let timeouts: NodeJS.Timeout[] = [];
       let accumulatedDelay = 0;
 
       steps.forEach((step, index) => {
         accumulatedDelay += step.delay;
         
         const timeout = setTimeout(() => {
+          // Check if cancelled before updating
+          if (isCancelled) return;
+          
           setCurrentStep(index + 1);
           setProgress(((index + 1) / totalSteps) * 100);
           
           if (index === totalSteps - 1) {
             setIsComplete(true);
-            setTimeout(() => {
-              onComplete();
+            const completeTimeout = setTimeout(() => {
+              if (!isCancelled) {
+                onComplete();
+              }
             }, 1500);
+            timeouts.push(completeTimeout);
           }
         }, accumulatedDelay);
         
         timeouts.push(timeout);
       });
-
-      return () => {
-        timeouts.forEach(clearTimeout);
-      };
     } else {
       // For international transfers with codes, start the process
-      let timeouts: NodeJS.Timeout[] = [];
-      
       // First step: "Validating SWIFT details"
       const firstStepTimeout = setTimeout(() => {
+        if (isCancelled) return;
+        
         setCurrentStep(1);
         setProgress((1 / totalSteps) * 100);
         
         // After first step, show code verification
-        setTimeout(() => {
+        const codeTimeout = setTimeout(() => {
+          if (isCancelled) return;
           setIsProcessingCodes(true);
           setShowCodeVerification(true);
         }, 500);
+        timeouts.push(codeTimeout);
       }, steps[0].delay);
       
       timeouts.push(firstStepTimeout);
-
-      return () => {
-        timeouts.forEach(clearTimeout);
-      };
     }
-  }, [open, onComplete, steps, totalSteps, transferType, transferCodes]);
+
+    // Cleanup function - clear all timeouts when modal closes or component unmounts
+    return () => {
+      timeouts.forEach(clearTimeout);
+    };
+  }, [open, onComplete, steps, totalSteps, transferType, transferCodes, isCancelled]);
 
   const getTransferIcon = () => {
     switch (transferType) {
