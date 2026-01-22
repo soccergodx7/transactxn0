@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { Shield, Key, AlertTriangle, CheckCircle, Lock, Download, Smartphone } from "lucide-react";
+import { Shield, Key, AlertTriangle, CheckCircle, Lock, Download, Smartphone, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -15,6 +15,7 @@ import { useSecurityCode } from "@/hooks/useSecurityCode";
 
 interface SecuritySettings {
   two_factor_enabled: boolean;
+  email_2fa_enabled: boolean;
   last_login: string;
   login_attempts: number;
   account_locked: boolean;
@@ -27,10 +28,12 @@ export const Security = () => {
   const [loading, setLoading] = useState(false);
   const [securitySettings, setSecuritySettings] = useState<SecuritySettings>({
     two_factor_enabled: false,
+    email_2fa_enabled: false,
     last_login: '',
     login_attempts: 0,
     account_locked: false
   });
+  const [email2faLoading, setEmail2faLoading] = useState(false);
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: '',
     newPassword: '',
@@ -112,6 +115,7 @@ export const Security = () => {
         if (newData) {
           setSecuritySettings({
             two_factor_enabled: newData.two_factor_enabled || false,
+            email_2fa_enabled: newData.email_2fa_enabled || false,
             last_login: newData.last_login || '',
             login_attempts: newData.login_attempts || 0,
             account_locked: newData.account_locked || false
@@ -120,6 +124,7 @@ export const Security = () => {
       } else {
         setSecuritySettings({
           two_factor_enabled: data.two_factor_enabled || false,
+          email_2fa_enabled: data.email_2fa_enabled || false,
           last_login: data.last_login || '',
           login_attempts: data.login_attempts || 0,
           account_locked: data.account_locked || false
@@ -212,6 +217,44 @@ export const Security = () => {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Email 2FA toggle handler
+  const handleEmail2FAToggle = async (enabled: boolean) => {
+    if (!user?.id) return;
+    
+    setEmail2faLoading(true);
+    try {
+      const { error } = await supabase
+        .from('user_security')
+        .upsert({
+          user_id: user.id,
+          email_2fa_enabled: enabled
+        }, { onConflict: 'user_id' });
+
+      if (error) throw error;
+
+      setSecuritySettings(prev => ({
+        ...prev,
+        email_2fa_enabled: enabled
+      }));
+
+      toast({
+        title: enabled ? "Email 2FA Enabled" : "Email 2FA Disabled",
+        description: enabled 
+          ? "You will receive a verification code via email when logging in." 
+          : "Email two-factor authentication has been disabled.",
+      });
+    } catch (error) {
+      console.error('Error updating email 2FA:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update email 2FA settings.",
+        variant: "destructive",
+      });
+    } finally {
+      setEmail2faLoading(false);
     }
   };
 
@@ -371,9 +414,43 @@ export const Security = () => {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
+              {/* Email 2FA */}
               <div className="flex items-center justify-between p-4 border rounded-lg">
                 <div className="space-y-1">
-                  <h3 className="font-medium">SMS Authentication</h3>
+                  <div className="flex items-center gap-2">
+                    <Mail className="h-4 w-4 text-primary" />
+                    <h3 className="font-medium">Email Authentication</h3>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Receive a verification code via email when logging in. The email will include your IP address and location for security.
+                  </p>
+                </div>
+                <Switch
+                  checked={securitySettings.email_2fa_enabled}
+                  onCheckedChange={handleEmail2FAToggle}
+                  disabled={email2faLoading}
+                />
+              </div>
+
+              {securitySettings.email_2fa_enabled && (
+                <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                    <div className="text-sm text-green-800">
+                      <p className="font-medium">Email 2FA is Active</p>
+                      <p>Each login attempt will send a verification code to your registered email address, along with the IP address and location of the login attempt.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* SMS 2FA */}
+              <div className="flex items-center justify-between p-4 border rounded-lg">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Smartphone className="h-4 w-4 text-primary" />
+                    <h3 className="font-medium">SMS Authentication</h3>
+                  </div>
                   <p className="text-sm text-muted-foreground">
                     Receive verification codes via SMS to your registered phone number
                   </p>
@@ -390,20 +467,20 @@ export const Security = () => {
                   <div className="flex items-start gap-2">
                     <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
                     <div className="text-sm text-green-800">
-                      <p className="font-medium">Two-Factor Authentication is Active</p>
-                      <p>Your account is protected with an additional security layer. You'll receive a verification code when signing in from a new device.</p>
+                      <p className="font-medium">SMS 2FA is Active</p>
+                      <p>Your account is protected with SMS verification codes.</p>
                     </div>
                   </div>
                 </div>
               )}
 
-              {!securitySettings.two_factor_enabled && (
+              {!securitySettings.two_factor_enabled && !securitySettings.email_2fa_enabled && (
                 <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
                   <div className="flex items-start gap-2">
                     <AlertTriangle className="h-5 w-5 text-yellow-600 mt-0.5" />
                     <div className="text-sm text-yellow-800">
                       <p className="font-medium">Two-Factor Authentication is Disabled</p>
-                      <p>Enable 2FA to add an extra layer of security to your account and protect against unauthorized access.</p>
+                      <p>Enable at least one 2FA method to add an extra layer of security to your account and protect against unauthorized access.</p>
                     </div>
                   </div>
                 </div>
