@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { StepIndicator } from '@/components/account-application/StepIndicator';
 import { FormNavigation } from '@/components/account-application/FormNavigation';
 import { PersonalInformationStep } from '@/components/account-application/PersonalInformationStep';
@@ -15,14 +15,19 @@ import { personalInformationSchema, accountDetailsSchema, identityVerificationSc
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { CheckCircle } from 'lucide-react';
 import Header from '@/components/Header';
+
 const STEPS = ['Personal Details', 'Email Verification', 'Account Details', 'Identity Verification', 'Security', 'Review & Submit'];
 const LOCAL_STORAGE_KEY = 'account-application-draft';
+
 export default function AccountApplication() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [currentStep, setCurrentStep] = useState(1);
+  const [showBackWarning, setShowBackWarning] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successData, setSuccessData] = useState<{
     referenceNumber: string;
@@ -89,6 +94,88 @@ export default function AccountApplication() {
       electronicConsent: false
     }
   });
+  // Reset all forms to initial state
+  const resetAllForms = useCallback(() => {
+    personalForm.reset({
+      title: '',
+      firstName: '',
+      middleName: '',
+      lastName: '',
+      dateOfBirth: null,
+      streetAddress: '',
+      apartment: '',
+      city: '',
+      state: '',
+      postalCode: '',
+      country: '',
+      phoneNumber: '',
+      email: '',
+      confirmEmail: ''
+    });
+    accountForm.reset({
+      accountOwnership: 'individual',
+      accountName: '',
+      accountType: ''
+    });
+    identityForm.reset({
+      idType: '',
+      idFullName: '',
+      idNumber: '',
+      idDocument: null,
+      proofOfAddressType: '',
+      proofOfAddressDate: null,
+      proofOfAddressDocument: null
+    });
+    securityForm.reset({
+      desiredUsername: '',
+      password: '',
+      confirmPassword: '',
+      nextOfKinName: '',
+      nextOfKinRelationship: '',
+      nextOfKinPhone: '',
+      nextOfKinEmail: '',
+      nextOfKinAddress: '',
+      marketingConsent: false
+    });
+    reviewForm.reset({
+      termsAccepted: false,
+      accuracyConfirmed: false,
+      electronicConsent: false
+    });
+    localStorage.removeItem(LOCAL_STORAGE_KEY);
+    setCurrentStep(1);
+  }, [personalForm, accountForm, identityForm, securityForm, reviewForm]);
+
+  // Handle browser back button
+  useEffect(() => {
+    // Push a state to history when component mounts
+    window.history.pushState({ applicationStep: currentStep }, '', location.pathname);
+
+    const handlePopState = (event: PopStateEvent) => {
+      // Prevent default navigation and show warning
+      event.preventDefault();
+      // Push state again to prevent actual navigation
+      window.history.pushState({ applicationStep: currentStep }, '', location.pathname);
+      setShowBackWarning(true);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [currentStep, location.pathname]);
+
+  // Handle user confirming to leave
+  const handleConfirmLeave = () => {
+    setShowBackWarning(false);
+    resetAllForms();
+    toast({
+      title: 'Application Reset',
+      description: 'Your application has been reset. You can start fresh.',
+    });
+  };
+
   useEffect(() => {
     const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (saved) {
@@ -233,9 +320,28 @@ export default function AccountApplication() {
               </p>
             </DialogDescription>
           </DialogHeader>
-          <Button onClick={() => navigate('/')} className="w-full">Return to Home</Button>
+        <Button onClick={() => navigate('/')} className="w-full">Return to Home</Button>
         </DialogContent>
       </Dialog>
+
+      {/* Browser Back Button Warning Dialog */}
+      <AlertDialog open={showBackWarning} onOpenChange={setShowBackWarning}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave Application?</AlertDialogTitle>
+            <AlertDialogDescription>
+              If you go back, all your application entries will be lost. Are you sure you want to leave? 
+              Your progress will be reset and you'll need to start over.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Continue Application</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmLeave} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Leave & Reset
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   </>;
 }
