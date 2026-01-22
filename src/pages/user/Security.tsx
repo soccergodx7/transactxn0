@@ -65,6 +65,7 @@ export const Security = () => {
     lastUpdated: null as string | null
   });
   const [showEmail2FAConfirmDialog, setShowEmail2FAConfirmDialog] = useState(false);
+  const [showSecurityCodeConfirmDialog, setShowSecurityCodeConfirmDialog] = useState(false);
   const [securityCodeForm, setSecurityCodeForm] = useState({
     oldCode: '',
     newCode: '',
@@ -300,11 +301,34 @@ export const Security = () => {
   const handleSecurityCodeToggle = async (enabled: boolean) => {
     if (!user?.id) return;
 
+    // If enabling Security Code and Email 2FA is enabled, show confirmation dialog
+    if (enabled && securitySettings.email_2fa_enabled) {
+      setShowSecurityCodeConfirmDialog(true);
+      return;
+    }
+
+    // If disabling or Email 2FA not enabled, proceed normally
+    await performSecurityCodeToggle(enabled);
+  };
+
+  const performSecurityCodeToggle = async (enabled: boolean) => {
+    if (!user?.id) return;
+
     const result = await toggleSecurityCode(user.id, enabled);
     if (result.success) {
       setSecurityCodeSettings(prev => ({ ...prev, enabled }));
       loadSecurityCodeSettings();
     }
+  };
+
+  const handleConfirmSecurityCode = async () => {
+    setShowSecurityCodeConfirmDialog(false);
+    
+    // First disable Email 2FA
+    await performEmail2FAToggle(false);
+    
+    // Then enable Security Code
+    await performSecurityCodeToggle(true);
   };
 
   const handleTransfersSecurityCodeToggle = async (enabled: boolean) => {
@@ -843,6 +867,36 @@ export const Security = () => {
             </Button>
             <Button onClick={handleConfirmEmail2FA}>
               OK, Enable Email 2FA
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Security Code Confirmation Dialog */}
+      <Dialog open={showSecurityCodeConfirmDialog} onOpenChange={setShowSecurityCodeConfirmDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              Enable Security Code Authentication
+            </DialogTitle>
+            <DialogDescription>
+              Enabling Security Code authentication will disable Email 2FA for login. 
+              You can only use one authentication method at a time.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 my-4">
+            <p className="text-sm text-amber-800">
+              <strong>Note:</strong> You will no longer receive verification codes via email 
+              when logging in. Instead, you'll need to enter your security code.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowSecurityCodeConfirmDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleConfirmSecurityCode}>
+              OK, Enable Security Code
             </Button>
           </DialogFooter>
         </DialogContent>
