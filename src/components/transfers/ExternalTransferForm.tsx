@@ -211,7 +211,7 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
       setTransferResult({
         referenceNumber: data.reference_number || `EXT-${Date.now()}`,
         amount: amount,
-        fromAccount: `${fromAccount?.account_type} - ${fromAccount?.account_number}`,
+        fromAccount: `${capitalizeAccountType(fromAccount?.account_type || '')} - ${fromAccount?.account_number}`,
         recipientName: formData.recipientName,
         recipientAccount: formData.recipientAccount,
         bankName: formData.bankName,

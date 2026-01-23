@@ -479,7 +479,7 @@ const Dashboard = () => {
                                       <CreditCard className="h-4 w-4 text-muted-foreground" />
                                     )}
                                     <div className="flex flex-col">
-                                      <span className="font-medium capitalize">{account.account_type}</span>
+                                      <span className="font-medium">{formatAccountType(account.account_type)}</span>
                                       <Badge variant="outline" className="w-fit text-xs mt-1">
                                         {account.currency || 'USD'}
                                       </Badge>

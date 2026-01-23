@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { Calendar, Download, FileText, Filter, Eye, CalendarIcon, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { formatAmount } from "@/lib/utils";
+import { formatAmount, formatAccountType } from "@/lib/utils";
 import { format } from "date-fns";
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -27,6 +27,8 @@ interface Account {
   account_type: string;
   account_number: string;
   balance: number;
+  hidden?: boolean;
+  currency?: string;
 }
 
 interface Statement {
@@ -36,9 +38,8 @@ interface Statement {
   statement_period_end: string;
   opening_balance: number;
   closing_balance: number;
-  total_deposits: number;
-  total_withdrawals: number;
-  transaction_count: number;
+  total_credits: number;
+  total_debits: number;
   created_at: string;
 }
 
@@ -88,7 +89,7 @@ export const Statements = () => {
       setLoading(true);
       
       const [accountsResult, statementsResult] = await Promise.all([
-        supabase.from('accounts').select('*').eq('user_id', user?.id),
+        supabase.from('accounts').select('*').eq('user_id', user?.id).eq('hidden', false),
         supabase.from('account_statements').select('*').eq('user_id', user?.id).order('created_at', { ascending: false })
       ]);
 
@@ -259,14 +260,14 @@ export const Statements = () => {
     doc.setFont('helvetica', 'normal');
     
     const accountInfo = [
-      ['Account Type:', account.account_type.toUpperCase()],
+      ['Account Type:', formatAccountType(account.account_type)],
       ['Account Number:', account.account_number],
       ['Statement Period:', `${new Date(statement.statement_period_start).toLocaleDateString()} - ${new Date(statement.statement_period_end).toLocaleDateString()}`],
       ['Opening Balance:', `$${formatAmount(statement.opening_balance)}`],
       ['Closing Balance:', `$${formatAmount(statement.closing_balance)}`],
-      ['Total Deposits:', `$${formatAmount(statement.total_deposits)}`],
-      ['Total Withdrawals:', `$${formatAmount(statement.total_withdrawals)}`],
-      ['Transaction Count:', statement.transaction_count.toString()]
+      ['Total Credits:', `$${formatAmount(statement.total_credits || 0)}`],
+      ['Total Debits:', `$${formatAmount(statement.total_debits || 0)}`],
+      ['Transaction Count:', '-']
     ];
     
     accountInfo.forEach(([label, value]) => {
@@ -588,7 +589,7 @@ export const Statements = () => {
               <div key={account.id} className="p-4 border rounded-lg">
                 <div className="flex items-center justify-between mb-2">
                   <div>
-                    <p className="font-medium capitalize">{account.account_type}</p>
+                    <p className="font-medium">{formatAccountType(account.account_type)}</p>
                     <p className="text-sm text-muted-foreground">{account.account_number}</p>
                   </div>
                   <Badge variant="outline">${formatAmount(account.balance)}</Badge>
@@ -650,13 +651,13 @@ export const Statements = () => {
                         <FileText className="h-6 w-6 text-primary" />
                       </div>
                       <div>
-                        <p className="font-medium capitalize">{account?.account_type} - {account?.account_number}</p>
+                        <p className="font-medium">{formatAccountType(account?.account_type || '')} - {account?.account_number}</p>
                         <p className="text-sm text-muted-foreground">
                           {startDate} - {endDate}
                         </p>
                         <div className="flex gap-4 mt-1 text-sm">
-                          <span className="text-green-600">+${formatAmount(statement.total_deposits || 0)}</span>
-                          <span className="text-destructive">-${formatAmount(statement.total_withdrawals || 0)}</span>
+                          <span className="text-green-600">+${formatAmount(statement.total_credits || 0)}</span>
+                          <span className="text-destructive">-${formatAmount(statement.total_debits || 0)}</span>
                         </div>
                       </div>
                     </div>
@@ -713,12 +714,12 @@ export const Statements = () => {
                   <p className="text-lg font-semibold">${formatAmount(selectedStatement.closing_balance)}</p>
                 </div>
                 <div className="p-3 bg-green-50 dark:bg-green-950 rounded-lg">
-                  <p className="text-sm text-muted-foreground">Total Deposits</p>
-                  <p className="text-lg font-semibold text-green-600">${formatAmount(selectedStatement.total_deposits || 0)}</p>
+                  <p className="text-sm text-muted-foreground">Total Credits</p>
+                  <p className="text-lg font-semibold text-green-600">${formatAmount(selectedStatement.total_credits || 0)}</p>
                 </div>
                 <div className="p-3 bg-red-50 dark:bg-red-950 rounded-lg">
-                  <p className="text-sm text-muted-foreground">Total Withdrawals</p>
-                  <p className="text-lg font-semibold text-destructive">${formatAmount(selectedStatement.total_withdrawals || 0)}</p>
+                  <p className="text-sm text-muted-foreground">Total Debits</p>
+                  <p className="text-lg font-semibold text-destructive">${formatAmount(selectedStatement.total_debits || 0)}</p>
                 </div>
               </div>
 

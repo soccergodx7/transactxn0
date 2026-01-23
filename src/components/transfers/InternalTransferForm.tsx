@@ -140,8 +140,8 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
       setTransferResult({
         referenceNumber: data.transfer_id || `INT-${Date.now()}`,
         amount: amount,
-        fromAccount: `${fromAccount?.account_type} - ${fromAccount?.account_number}`,
-        toAccount: `${toAccount?.account_type} - ${toAccount?.account_number}`,
+        fromAccount: `${capitalizeAccountType(fromAccount?.account_type || '')} - ${fromAccount?.account_number}`,
+        toAccount: `${capitalizeAccountType(toAccount?.account_type || '')} - ${toAccount?.account_number}`,
         timestamp: new Date().toLocaleString(),
         status: 'completed'
       });
