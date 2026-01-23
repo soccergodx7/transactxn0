@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { UserPlus, Edit, Trash2 } from "lucide-react";
+import { UserPlus, Edit, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -55,13 +55,19 @@ export const NextOfKinSection = () => {
     }
   };
 
+  // Check if next of kin has incomplete details (missing phone or email)
+  const hasIncompleteDetails = (kin: NextOfKin) => {
+    return !kin.phone_number || !kin.email;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.full_name || !formData.relationship) {
+    // All fields are now required
+    if (!formData.full_name || !formData.relationship || !formData.phone_number || !formData.email) {
       toast({
         title: "Error",
-        description: "Full name and relationship are required.",
+        description: "All fields are required.",
         variant: "destructive",
       });
       return;
@@ -130,35 +136,6 @@ export const NextOfKinSection = () => {
     setDialogOpen(true);
   };
 
-  const handleDelete = async (kinId: string) => {
-    if (!confirm("Are you sure you want to delete this next of kin record?")) {
-      return;
-    }
-
-    try {
-      const { error } = await supabase
-        .from('next_of_kin')
-        .delete()
-        .eq('id', kinId);
-
-      if (error) throw error;
-
-      toast({
-        title: "Success",
-        description: "Next of kin deleted successfully.",
-      });
-
-      fetchNextOfKin();
-    } catch (error) {
-      console.error('Error deleting next of kin:', error);
-      toast({
-        title: "Error",
-        description: "Unable to delete next of kin record.",
-        variant: "destructive",
-      });
-    }
-  };
-
   const resetForm = () => {
     setFormData({
       full_name: "",
@@ -183,90 +160,99 @@ export const NextOfKinSection = () => {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle>Next-Of-Kin Details</CardTitle>
-            <CardDescription>Manage your emergency contact information</CardDescription>
+            <CardDescription>Emergency contact information</CardDescription>
           </div>
-          <Dialog open={dialogOpen} onOpenChange={(open) => {
-            setDialogOpen(open);
-            if (!open) resetForm();
-          }}>
-            <DialogTrigger asChild>
-              <Button variant="outline" size="sm">
-                <UserPlus className="h-4 w-4 mr-2" />
-                Add Next of Kin
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>{editingKin ? 'Edit' : 'Add'} Next of Kin</DialogTitle>
-                <DialogDescription>
-                  {editingKin ? 'Update' : 'Add'} emergency contact information.
-                </DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="fullName">Full Name *</Label>
-                  <Input
-                    id="fullName"
-                    value={formData.full_name}
-                    onChange={(e) => setFormData({...formData, full_name: e.target.value})}
-                    placeholder="Enter full name"
-                    required
-                  />
-                </div>
+          
+          {/* Only show Add button if NO next of kin exists */}
+          {nextOfKin.length === 0 && (
+            <Dialog open={dialogOpen && !editingKin} onOpenChange={(open) => {
+              if (!editingKin) {
+                setDialogOpen(open);
+                if (!open) resetForm();
+              }
+            }}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <UserPlus className="h-4 w-4 mr-2" />
+                  Add Next of Kin
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Add Next of Kin</DialogTitle>
+                  <DialogDescription>
+                    Add emergency contact information. All fields are required.
+                  </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="fullName">Full Name *</Label>
+                    <Input
+                      id="fullName"
+                      value={formData.full_name}
+                      onChange={(e) => setFormData({...formData, full_name: e.target.value})}
+                      placeholder="Enter full name"
+                      required
+                    />
+                  </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="relationship">Relationship *</Label>
-                  <Select 
-                    value={formData.relationship} 
-                    onValueChange={(value) => setFormData({...formData, relationship: value})}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select relationship" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="spouse">Spouse</SelectItem>
-                      <SelectItem value="parent">Parent</SelectItem>
-                      <SelectItem value="child">Child</SelectItem>
-                      <SelectItem value="sibling">Sibling</SelectItem>
-                      <SelectItem value="friend">Friend</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="relationship">Relationship *</Label>
+                    <Select 
+                      value={formData.relationship} 
+                      onValueChange={(value) => setFormData({...formData, relationship: value})}
+                      required
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select relationship" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="spouse">Spouse</SelectItem>
+                        <SelectItem value="parent">Parent</SelectItem>
+                        <SelectItem value="child">Child</SelectItem>
+                        <SelectItem value="sibling">Sibling</SelectItem>
+                        <SelectItem value="friend">Friend</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="phoneNumber">Phone Number</Label>
-                  <Input
-                    id="phoneNumber"
-                    type="tel"
-                    value={formData.phone_number}
-                    onChange={(e) => setFormData({...formData, phone_number: e.target.value})}
-                    placeholder="Enter phone number"
-                  />
-                </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="phoneNumber">Phone Number *</Label>
+                    <Input
+                      id="phoneNumber"
+                      type="tel"
+                      value={formData.phone_number}
+                      onChange={(e) => setFormData({...formData, phone_number: e.target.value})}
+                      placeholder="Enter phone number"
+                      required
+                    />
+                  </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({...formData, email: e.target.value})}
-                    placeholder="Enter email address"
-                  />
-                </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="email">Email *</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData({...formData, email: e.target.value})}
+                      placeholder="Enter email address"
+                      required
+                    />
+                  </div>
 
-                <div className="flex justify-end gap-2 pt-4">
-                  <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit">
-                    {editingKin ? 'Update' : 'Add'} Next of Kin
-                  </Button>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
+                  <div className="flex justify-end gap-2 pt-4">
+                    <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button type="submit">
+                      Add Next of Kin
+                    </Button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
+          )}
         </div>
       </CardHeader>
       <CardContent>
@@ -280,37 +266,129 @@ export const NextOfKinSection = () => {
           <div className="space-y-4">
             {nextOfKin.map((kin) => (
               <div key={kin.id} className="flex items-center justify-between p-4 border rounded-lg">
-                <div className="flex-1">
-                  <h4 className="font-medium">{kin.full_name}</h4>
-                  <p className="text-sm text-muted-foreground capitalize">{kin.relationship}</p>
-                  {kin.phone_number && (
-                    <p className="text-sm text-muted-foreground">{kin.phone_number}</p>
-                  )}
-                  {kin.email && (
-                    <p className="text-sm text-muted-foreground">{kin.email}</p>
-                  )}
+                <div className="flex items-start gap-3">
+                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                    <User className="h-5 w-5 text-primary" />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-medium">{kin.full_name}</h4>
+                    <p className="text-sm text-muted-foreground capitalize">{kin.relationship}</p>
+                    {kin.phone_number ? (
+                      <p className="text-sm text-muted-foreground">{kin.phone_number}</p>
+                    ) : (
+                      <p className="text-sm text-destructive">Phone number missing</p>
+                    )}
+                    {kin.email ? (
+                      <p className="text-sm text-muted-foreground">{kin.email}</p>
+                    ) : (
+                      <p className="text-sm text-destructive">Email missing</p>
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => handleEdit(kin)}
-                  >
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => handleDelete(kin.id)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  {/* Only show Edit button if phone or email is missing */}
+                  {hasIncompleteDetails(kin) && (
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => handleEdit(kin)}
+                    >
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {/* Delete button removed */}
                 </div>
               </div>
             ))}
           </div>
         )}
       </CardContent>
+
+      {/* Dialog for editing - separate from the add dialog */}
+      {editingKin && (
+        <Dialog open={dialogOpen && !!editingKin} onOpenChange={(open) => {
+          setDialogOpen(open);
+          if (!open) resetForm();
+        }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Next of Kin</DialogTitle>
+              <DialogDescription>
+                Update the missing contact details. All fields are required.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="editFullName">Full Name *</Label>
+                <Input
+                  id="editFullName"
+                  value={formData.full_name}
+                  onChange={(e) => setFormData({...formData, full_name: e.target.value})}
+                  placeholder="Enter full name"
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="editRelationship">Relationship *</Label>
+                <Select 
+                  value={formData.relationship} 
+                  onValueChange={(value) => setFormData({...formData, relationship: value})}
+                  required
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select relationship" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="spouse">Spouse</SelectItem>
+                    <SelectItem value="parent">Parent</SelectItem>
+                    <SelectItem value="child">Child</SelectItem>
+                    <SelectItem value="sibling">Sibling</SelectItem>
+                    <SelectItem value="friend">Friend</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="editPhoneNumber">Phone Number *</Label>
+                <Input
+                  id="editPhoneNumber"
+                  type="tel"
+                  value={formData.phone_number}
+                  onChange={(e) => setFormData({...formData, phone_number: e.target.value})}
+                  placeholder="Enter phone number"
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="editEmail">Email *</Label>
+                <Input
+                  id="editEmail"
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({...formData, email: e.target.value})}
+                  placeholder="Enter email address"
+                  required
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-4">
+                <Button type="button" variant="outline" onClick={() => {
+                  setDialogOpen(false);
+                  resetForm();
+                }}>
+                  Cancel
+                </Button>
+                <Button type="submit">
+                  Update Next of Kin
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
     </Card>
   );
 };

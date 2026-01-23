@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Calendar, Download, FileText, Filter, Eye, Vault } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar as CalendarComponent } from "@/components/ui/calendar";
+import { Calendar, Download, FileText, Filter, Eye, CalendarIcon, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatAmount } from "@/lib/utils";
+import { format } from "date-fns";
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 
@@ -64,6 +66,17 @@ export const Statements = () => {
     month: ''
   });
 
+  // Date range state for generating statements
+  const [dateRange, setDateRange] = useState<{
+    startDate: Date | undefined;
+    endDate: Date | undefined;
+  }>({
+    startDate: undefined,
+    endDate: undefined
+  });
+  const [selectedPreset, setSelectedPreset] = useState<string>('');
+  const [generatingFor, setGeneratingFor] = useState<string | null>(null);
+
   useEffect(() => {
     if (user) {
       fetchAccountsAndStatements();
@@ -107,17 +120,59 @@ export const Statements = () => {
     return true;
   });
 
-  const generateStatement = async (accountId: string) => {
+  const handlePresetChange = (preset: string) => {
+    setSelectedPreset(preset);
+    const today = new Date();
+    let startDate = new Date();
+    
+    switch (preset) {
+      case 'week':
+        startDate.setDate(today.getDate() - 7);
+        break;
+      case 'month':
+        startDate.setMonth(today.getMonth() - 1);
+        break;
+      case '3months':
+        startDate.setMonth(today.getMonth() - 3);
+        break;
+      case '6months':
+        startDate.setMonth(today.getMonth() - 6);
+        break;
+      case 'custom':
+        // Don't set dates - user will pick manually
+        setDateRange({ startDate: undefined, endDate: undefined });
+        return;
+      default:
+        return;
+    }
+    
+    setDateRange({ startDate, endDate: today });
+  };
+
+  const generateStatementWithRange = async (accountId: string) => {
+    if (!dateRange.startDate || !dateRange.endDate) {
+      toast({
+        title: "Error",
+        description: "Please select a date range or preset period.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setGeneratingFor(accountId);
+    
     try {
-      const { data, error } = await (supabase as any).rpc('generate_monthly_statement', {
-        p_account_id: accountId
+      const { data, error } = await (supabase as any).rpc('generate_custom_statement', {
+        p_account_id: accountId,
+        p_start_date: dateRange.startDate.toISOString().split('T')[0],
+        p_end_date: dateRange.endDate.toISOString().split('T')[0]
       });
 
       if (error) throw error;
 
       toast({
         title: "Statement Generated",
-        description: "Your monthly statement has been generated successfully.",
+        description: `Statement for ${format(dateRange.startDate, 'PPP')} to ${format(dateRange.endDate, 'PPP')} has been generated.`,
       });
 
       fetchAccountsAndStatements();
@@ -128,6 +183,8 @@ export const Statements = () => {
         description: "Failed to generate statement.",
         variant: "destructive",
       });
+    } finally {
+      setGeneratingFor(null);
     }
   };
 
@@ -182,7 +239,6 @@ export const Statements = () => {
         doc.text(profile.phone, 70, yPos);
       }
       
-      // Address - use generic address field if available
       if (profile.address) {
         yPos += 8;
         doc.text('Address:', 20, yPos);
@@ -443,10 +499,90 @@ export const Statements = () => {
             Generate New Statement
           </CardTitle>
           <CardDescription>
-            Generate monthly statements for your accounts
+            Select a date range or preset period, then choose an account to generate a statement
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-6">
+          {/* Period Selection */}
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Select Period</Label>
+              <Select value={selectedPreset} onValueChange={handlePresetChange}>
+                <SelectTrigger className="w-full md:w-[280px]">
+                  <SelectValue placeholder="Choose a period" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="week">Last Week</SelectItem>
+                  <SelectItem value="month">Last Month</SelectItem>
+                  <SelectItem value="3months">Last 3 Months</SelectItem>
+                  <SelectItem value="6months">Last 6 Months</SelectItem>
+                  <SelectItem value="custom">Custom Date Range</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Custom Date Range Pickers */}
+            {selectedPreset === 'custom' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Start Date</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" className="w-full justify-start text-left font-normal">
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {dateRange.startDate ? format(dateRange.startDate, 'PPP') : 'Pick start date'}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <CalendarComponent
+                        mode="single"
+                        selected={dateRange.startDate}
+                        onSelect={(date) => setDateRange(prev => ({...prev, startDate: date}))}
+                        disabled={(date) => date > new Date()}
+                        initialFocus
+                        className="pointer-events-auto"
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+                <div className="space-y-2">
+                  <Label>End Date</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" className="w-full justify-start text-left font-normal">
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {dateRange.endDate ? format(dateRange.endDate, 'PPP') : 'Pick end date'}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <CalendarComponent
+                        mode="single"
+                        selected={dateRange.endDate}
+                        onSelect={(date) => setDateRange(prev => ({...prev, endDate: date}))}
+                        disabled={(date) => 
+                          date > new Date() || 
+                          (dateRange.startDate ? date < dateRange.startDate : false)
+                        }
+                        initialFocus
+                        className="pointer-events-auto"
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              </div>
+            )}
+
+            {/* Selected Date Range Display */}
+            {dateRange.startDate && dateRange.endDate && (
+              <div className="p-3 bg-muted rounded-lg">
+                <p className="text-sm">
+                  <strong>Selected Period:</strong> {format(dateRange.startDate, 'PPP')} to {format(dateRange.endDate, 'PPP')}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Account Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {accounts.map((account) => (
               <div key={account.id} className="p-4 border rounded-lg">
@@ -461,9 +597,17 @@ export const Statements = () => {
                   size="sm" 
                   variant="outline" 
                   className="w-full"
-                  onClick={() => generateStatement(account.id)}
+                  onClick={() => generateStatementWithRange(account.id)}
+                  disabled={!dateRange.startDate || !dateRange.endDate || generatingFor === account.id}
                 >
-                  Generate Statement
+                  {generatingFor === account.id ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Generating...
+                    </>
+                  ) : (
+                    'Generate Statement'
+                  )}
                 </Button>
               </div>
             ))}
@@ -500,34 +644,38 @@ export const Statements = () => {
                 const endDate = new Date(statement.statement_period_end).toLocaleDateString();
                 
                 return (
-                  <div key={statement.id} className="flex items-center justify-between p-4 border rounded-lg">
-                    <div>
-                      <p className="font-medium">
-                        {account?.account_type?.toUpperCase()} - {account?.account_number}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {startDate} to {endDate}
-                      </p>
-                      <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
-                        <span>Transactions: {statement.transaction_count}</span>
-                        <span>Closing Balance: ${formatAmount(statement.closing_balance)}</span>
+                  <div key={statement.id} className="flex flex-col md:flex-row md:items-center justify-between p-4 border rounded-lg gap-4">
+                    <div className="flex items-center gap-4">
+                      <div className="p-2 bg-primary/10 rounded-lg">
+                        <FileText className="h-6 w-6 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-medium capitalize">{account?.account_type} - {account?.account_number}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {startDate} - {endDate}
+                        </p>
+                        <div className="flex gap-4 mt-1 text-sm">
+                          <span className="text-green-600">+${formatAmount(statement.total_deposits || 0)}</span>
+                          <span className="text-destructive">-${formatAmount(statement.total_withdrawals || 0)}</span>
+                        </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Button 
-                        size="sm" 
+                    <div className="flex gap-2">
+                      <Button
                         variant="outline"
+                        size="sm"
                         onClick={() => handleView(statement)}
                       >
-                        <Eye className="h-4 w-4 mr-1" />
+                        <Eye className="h-4 w-4 mr-2" />
                         View
                       </Button>
-                      <Button 
+                      <Button
+                        variant="outline"
                         size="sm"
                         onClick={() => handleDownload(statement)}
                       >
-                        <Download className="h-4 w-4 mr-1" />
-                        Download PDF
+                        <Download className="h-4 w-4 mr-2" />
+                        Download
                       </Button>
                     </div>
                   </div>
@@ -538,99 +686,79 @@ export const Statements = () => {
         </CardContent>
       </Card>
 
-      {/* View Statement Dialog */}
+      {/* Statement View Dialog */}
       <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Vault className="h-5 w-5" />
-              Statement Details - {selectedStatement && accounts.find(acc => acc.id === selectedStatement.account_id)?.account_type.toUpperCase()} {selectedStatement && accounts.find(acc => acc.id === selectedStatement.account_id)?.account_number}
-            </DialogTitle>
+            <DialogTitle>Statement Details</DialogTitle>
             <DialogDescription>
               {selectedStatement && (
-                `${new Date(selectedStatement.statement_period_start).toLocaleDateString()} to ${new Date(selectedStatement.statement_period_end).toLocaleDateString()}`
+                <>
+                  Period: {new Date(selectedStatement.statement_period_start).toLocaleDateString()} - {new Date(selectedStatement.statement_period_end).toLocaleDateString()}
+                </>
               )}
             </DialogDescription>
           </DialogHeader>
           
           {selectedStatement && (
             <div className="space-y-6">
-              {/* Statement Summary */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Statement Summary</CardTitle>
-                </CardHeader>
-                <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Opening Balance</p>
-                    <p className="text-lg font-semibold">${formatAmount(selectedStatement.opening_balance)}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Closing Balance</p>
-                    <p className="text-lg font-semibold">${formatAmount(selectedStatement.closing_balance)}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Total Deposits</p>
-                    <p className="text-lg font-semibold text-green-600">${formatAmount(selectedStatement.total_deposits)}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Total Withdrawals</p>
-                    <p className="text-lg font-semibold text-red-600">${formatAmount(selectedStatement.total_withdrawals)}</p>
-                  </div>
-                </CardContent>
-              </Card>
+              {/* Summary */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="p-3 bg-muted rounded-lg">
+                  <p className="text-sm text-muted-foreground">Opening Balance</p>
+                  <p className="text-lg font-semibold">${formatAmount(selectedStatement.opening_balance)}</p>
+                </div>
+                <div className="p-3 bg-muted rounded-lg">
+                  <p className="text-sm text-muted-foreground">Closing Balance</p>
+                  <p className="text-lg font-semibold">${formatAmount(selectedStatement.closing_balance)}</p>
+                </div>
+                <div className="p-3 bg-green-50 dark:bg-green-950 rounded-lg">
+                  <p className="text-sm text-muted-foreground">Total Deposits</p>
+                  <p className="text-lg font-semibold text-green-600">${formatAmount(selectedStatement.total_deposits || 0)}</p>
+                </div>
+                <div className="p-3 bg-red-50 dark:bg-red-950 rounded-lg">
+                  <p className="text-sm text-muted-foreground">Total Withdrawals</p>
+                  <p className="text-lg font-semibold text-destructive">${formatAmount(selectedStatement.total_withdrawals || 0)}</p>
+                </div>
+              </div>
 
               {/* Transactions */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Transactions ({selectedStatement.transaction_count})</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {transactions.length === 0 ? (
-                    <p className="text-center text-muted-foreground py-4">No transactions found for this period</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {transactions.map((transaction) => (
-                        <div key={transaction.id} className="flex items-center justify-between p-3 border rounded-lg">
-                          <div>
-                            <p className="font-medium">{transaction.description}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {new Date(transaction.created_at).toLocaleDateString()} • {transaction.transaction_type.toUpperCase()}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className={`font-semibold ${transaction.transaction_type === 'deposit' ? 'text-green-600' : 'text-red-600'}`}>
-                              {transaction.transaction_type === 'deposit' ? '+' : '-'}${formatAmount(transaction.amount)}
-                            </p>
-                            <p className="text-sm text-muted-foreground">{transaction.status}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              <div className="flex justify-end space-x-2">
-                <Button variant="outline" onClick={() => setViewDialogOpen(false)}>
-                  Close
-                </Button>
-                <Button 
-                  onClick={async () => {
-                    const account = accounts.find(acc => acc.id === selectedStatement.account_id);
-                    if (account && selectedStatement) {
-                      await generatePDF(selectedStatement, account, transactions);
-                      toast({
-                        title: "PDF Downloaded",
-                        description: "Your statement has been downloaded as a PDF.",
-                      });
-                    }
-                  }} 
-                  className="flex items-center gap-2"
-                >
-                  <Download className="h-4 w-4" />
-                  Download PDF
-                </Button>
+              <div>
+                <h4 className="font-medium mb-3">Transactions ({transactions.length})</h4>
+                {transactions.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No transactions in this period.</p>
+                ) : (
+                  <div className="border rounded-lg overflow-hidden">
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted">
+                        <tr>
+                          <th className="text-left p-3">Date</th>
+                          <th className="text-left p-3">Description</th>
+                          <th className="text-left p-3">Type</th>
+                          <th className="text-right p-3">Amount</th>
+                          <th className="text-center p-3">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {transactions.map((t) => (
+                          <tr key={t.id} className="border-t">
+                            <td className="p-3">{new Date(t.created_at).toLocaleDateString()}</td>
+                            <td className="p-3">{t.description || '-'}</td>
+                            <td className="p-3 capitalize">{t.transaction_type}</td>
+                            <td className={`p-3 text-right ${t.transaction_type === 'deposit' ? 'text-green-600' : 'text-destructive'}`}>
+                              {t.transaction_type === 'deposit' ? '+' : '-'}${formatAmount(t.amount)}
+                            </td>
+                            <td className="p-3 text-center">
+                              <Badge variant={t.status === 'completed' ? 'default' : 'secondary'}>
+                                {t.status}
+                              </Badge>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -639,3 +767,5 @@ export const Statements = () => {
     </div>
   );
 };
+
+export default Statements;
