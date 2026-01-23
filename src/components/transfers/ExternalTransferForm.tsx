@@ -213,9 +213,12 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
         amount: amount,
         fromAccount: `${fromAccount?.account_type} - ${fromAccount?.account_number}`,
         recipientName: formData.recipientName,
+        recipientAccount: formData.recipientAccount,
         bankName: formData.bankName,
+        routingCode: formData.routingCode,
         timestamp: new Date().toLocaleString(),
         status: "pending",
+        description: formData.description || undefined,
         message: data.message || "Transfer submitted for admin approval",
       });
 
