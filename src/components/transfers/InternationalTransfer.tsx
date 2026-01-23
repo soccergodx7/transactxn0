@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Globe, Send, History, AlertCircle, Clock } from "lucide-react";
+import { Globe, Send, History, AlertCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -373,11 +373,18 @@ export const InternationalTransfer = () => {
 
   const handleProgressComplete = async () => {
     // Prevent double processing - only process if not already processed
-    if (hasProcessed) return;
+    if (hasProcessed) {
+      console.log('Transfer already processed, skipping duplicate call');
+      return;
+    }
     setHasProcessed(true);
     
     // Now actually process the transfer when progress animation completes
     await processTransfer();
+    
+    // After successful processing, move to confirmation step
+    // (processTransfer sets transferResult on success)
+    setTransferStep('confirmation');
   };
 
   const handleProgressCancel = () => {
