@@ -623,7 +623,7 @@ export const Support = () => {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  <p className="font-medium">support@guybank.com</p>
+                  <p className="font-medium">support@capitalinvbank.com</p>
                   <p className="text-sm text-muted-foreground">
                     Response within 24 hours
                   </p>

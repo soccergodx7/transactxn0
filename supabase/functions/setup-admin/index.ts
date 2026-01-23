@@ -18,7 +18,7 @@ serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
     // Admin credentials
-    const adminEmail = 'admin@guybank.com'
+    const adminEmail = 'admin@capitalinvbank.com'
     const adminPassword = '2P@4zQ9977x'
 
     console.log('Starting admin setup...')

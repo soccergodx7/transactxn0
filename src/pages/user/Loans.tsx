@@ -385,8 +385,8 @@ export const Loans = () => {
                 <h3 className="font-semibold text-destructive">Loan Applications Not Available</h3>
                 <p className="text-sm text-destructive/80">
                   You are not qualified for a loan at this time. Please contact{" "}
-                  <a href="mailto:loans@guybank.com" className="underline font-medium">
-                    loans@guybank.com
+                  <a href="mailto:loans@capitalinvbank.com" className="underline font-medium">
+                    loans@capitalinvbank.com
                   </a>{" "}
                   for more details.
                 </p>

@@ -30,7 +30,7 @@ export const TemplatePreview = ({ template, onClose }: TemplatePreviewProps) => 
     user_email: "john.doe@example.com",
     bank_name: "Capital Investment Bank",
     bank_address: "123 Main Street, Cityville, ST 12345",
-    contact_email: "support@guybank.com",
+    contact_email: "support@capitalinvbank.com",
     transaction_type: template.template_name === 'credit_alert' ? 'deposit' : 'withdrawal',
     amount: template.template_name === 'credit_alert' ? '1,250.00' : '89.50',
     description: template.template_name === 'credit_alert' ? 'Salary Deposit' : 'Online Purchase - Amazon',

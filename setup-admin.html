@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Setup Admin - GuyBank</title>
+  <title>Setup Admin - Capital Investment Bank</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body {
@@ -85,7 +85,7 @@
     
     <div class="info">
       <strong>Admin Credentials:</strong><br>
-      Email: admin@guybank.com<br>
+      Email: admin@capitalinvbank.com<br>
       Password: 2P@4zQ9977x
     </div>
 
@@ -124,7 +124,7 @@
         console.log('Response:', data);
 
         resultDiv.className = 'result success';
-        resultDiv.innerHTML = `✅ SUCCESS!\n\n${JSON.stringify(data, null, 2)}\n\nYou can now log in at /admin-auth with:\nEmail: admin@guybank.com\nPassword: 2P@4zQ9977x`;
+        resultDiv.innerHTML = `✅ SUCCESS!\n\n${JSON.stringify(data, null, 2)}\n\nYou can now log in at /admin-auth with:\nEmail: admin@capitalinvbank.com\nPassword: 2P@4zQ9977x`;
         
         btn.innerHTML = '✓ Admin Created';
       } catch (error) {

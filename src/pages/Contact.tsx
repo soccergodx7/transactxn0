@@ -104,7 +104,7 @@ const Contact = () => {
                   <div>
                     <h3 className="font-semibold text-primary mb-2">Customer Service</h3>
                     <p className="text-muted-foreground">Phone: {settings?.bankPhone || '(555) 123-4567'}</p>
-                    <p className="text-muted-foreground">Email: {settings?.contactEmail || 'support@guybank.com'}</p>
+                    <p className="text-muted-foreground">Email: {settings?.contactEmail || 'support@capitalinvbank.com'}</p>
                     <p className="text-muted-foreground">Hours: 24/7 Support Available</p>
                   </div>
                   
