@@ -254,7 +254,7 @@ export const Transactions = () => {
         {
           referenceNumber: transaction.reference_number,
           amount: Math.abs(transaction.amount),
-          fromAccount: `${transaction.account.account_type} - ****${transaction.account.account_number.slice(-4)}`,
+          fromAccount: `${formatAccountType(transaction.account.account_type)} - ****${transaction.account.account_number.slice(-4)}`,
           recipientName: transaction.recipient_name,
           recipientAccount: transaction.recipient_account,
           bankName: isInternational ? 'International Bank' : 'External Bank',

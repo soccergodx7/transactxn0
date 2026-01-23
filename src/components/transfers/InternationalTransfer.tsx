@@ -318,7 +318,7 @@ export const InternationalTransfer = () => {
       setTransferResult({
         referenceNumber: responseData.reference_number,
         amount: parseFloat(formData.amount),
-        fromAccount: `${fromAccount?.account_type} - ${fromAccount?.account_number}`,
+        fromAccount: `${capitalizeAccountType(fromAccount?.account_type || '')} - ${fromAccount?.account_number}`,
         recipientName: formData.recipientName,
         recipientAccount: formData.recipientAccountNumber,
         bankName: formData.bankName,
