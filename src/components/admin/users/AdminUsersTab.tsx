@@ -443,10 +443,13 @@ export const AdminUsersTab = () => {
     }
   };
 
-  const filteredUsers = users.filter(user =>
-    user.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // Filter out admin users - they should be managed in Admin Settings
+  const filteredUsers = users
+    .filter(user => user.role !== 'admin')
+    .filter(user =>
+      user.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      user.email.toLowerCase().includes(searchTerm.toLowerCase())
+    );
 
   return (
     <div className="space-y-6">
@@ -460,7 +463,7 @@ export const AdminUsersTab = () => {
               </CardDescription>
             </div>
             <Badge variant="secondary" className="text-sm">
-              {users.length} total users
+              {filteredUsers.length} users
             </Badge>
           </div>
         </CardHeader>

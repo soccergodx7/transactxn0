@@ -131,8 +131,14 @@ export const EmailTemplateManager = () => {
         return 'Debit Alert Template';
       case 'account_application_verification':
         return 'Account Application Verification';
+      case 'application_submitted':
+        return 'Application Submission Confirmation';
+      case 'application_approved':
+        return 'Application Approved Notification';
+      case 'application_rejected':
+        return 'Application Rejected Notification';
       default:
-        return templateName.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+        return templateName.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
     }
   };
 
@@ -144,6 +150,12 @@ export const EmailTemplateManager = () => {
         return 'Used for withdrawals, bill payments, and transfers';
       case 'account_application_verification':
         return 'Email verification code sent during account application process';
+      case 'application_submitted':
+        return 'Sent when a new account application is submitted for review';
+      case 'application_approved':
+        return 'Sent when an account application is approved with account details';
+      case 'application_rejected':
+        return 'Sent when an account application is rejected with reason';
       default:
         return 'Custom email template';
     }

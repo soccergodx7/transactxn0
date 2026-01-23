@@ -4,31 +4,57 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { Settings, User, Lock, UserPlus, Mail, Key, Camera, Upload, Trash2 } from "lucide-react";
+import { Settings, User, Lock, UserPlus, Mail, Key, Camera, Upload, Trash2, Shield, ShieldCheck, Edit } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
+const SUPER_ADMIN_EMAIL = 'superadmin@capinvbank.com';
+
+interface AdminUser {
+  id: string;
+  email: string;
+  full_name: string;
+  avatar_url: string | null;
+  email_2fa_enabled: boolean;
+}
 
 export const AdminSettingsPage = () => {
   const { toast } = useToast();
   const { user, profile, uploadAvatar } = useAuth();
   const [loading, setLoading] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [adminUsers, setAdminUsers] = useState<AdminUser[]>([]);
+  const [loadingAdmins, setLoadingAdmins] = useState(true);
   
-  // Change Email/Password states
-  const [showChangeEmailDialog, setShowChangeEmailDialog] = useState(false);
-  const [showChangePasswordDialog, setShowChangePasswordDialog] = useState(false);
-  const [newEmail, setNewEmail] = useState("");
+  // Edit dialog states
+  const [editingAdmin, setEditingAdmin] = useState<AdminUser | null>(null);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editForm, setEditForm] = useState({ full_name: '', email: '' });
+  
+  // Password change states
+  const [showPasswordDialog, setShowPasswordDialog] = useState(false);
+  const [passwordAdmin, setPasswordAdmin] = useState<AdminUser | null>(null);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   
-  // Multi-admin password reset states
-  const [adminUsers, setAdminUsers] = useState<{id: string, full_name: string, email: string}[]>([]);
-  const [selectedAdminId, setSelectedAdminId] = useState<string>('');
-  const [loadingAdmins, setLoadingAdmins] = useState(false);
+  // Default admin verification
+  const [showVerificationDialog, setShowVerificationDialog] = useState(false);
+  const [verificationCode, setVerificationCode] = useState("");
+  const [pendingAction, setPendingAction] = useState<'password' | 'profile' | null>(null);
   
   // Add Admin states
   const [showAddAdminDialog, setShowAddAdminDialog] = useState(false);
@@ -38,8 +64,11 @@ export const AdminSettingsPage = () => {
     password: "",
     confirmPassword: ""
   });
+  
+  // Delete confirmation
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [adminToDelete, setAdminToDelete] = useState<AdminUser | null>(null);
 
-  // Fetch all admin users on component mount
   useEffect(() => {
     fetchAdminUsers();
   }, []);
@@ -47,7 +76,6 @@ export const AdminSettingsPage = () => {
   const fetchAdminUsers = async () => {
     setLoadingAdmins(true);
     try {
-      // First get all admin user IDs from user_roles
       const { data: adminRoles, error: rolesError } = await supabase
         .from('user_roles')
         .select('user_id')
@@ -58,60 +86,122 @@ export const AdminSettingsPage = () => {
       if (adminRoles && adminRoles.length > 0) {
         const adminIds = adminRoles.map(r => r.user_id);
         
-        // Fetch profiles for these admins
         const { data: profiles, error: profilesError } = await supabase
           .from('profiles')
-          .select('id, full_name, email')
+          .select('id, full_name, email, avatar_url')
           .in('id', adminIds);
         
         if (profilesError) throw profilesError;
-        setAdminUsers(profiles || []);
+        
+        // Fetch security settings for 2FA status
+        const { data: securityData } = await supabase
+          .from('user_security')
+          .select('user_id, email_2fa_enabled')
+          .in('user_id', adminIds);
+        
+        const adminsWithSecurity = (profiles || []).map(p => ({
+          ...p,
+          email_2fa_enabled: securityData?.find(s => s.user_id === p.id)?.email_2fa_enabled || false
+        }));
+        
+        // Sort to put default admin first
+        adminsWithSecurity.sort((a, b) => {
+          if (a.email === SUPER_ADMIN_EMAIL) return -1;
+          if (b.email === SUPER_ADMIN_EMAIL) return 1;
+          return a.full_name.localeCompare(b.full_name);
+        });
+        
+        setAdminUsers(adminsWithSecurity);
       }
     } catch (error) {
       console.error('Error fetching admin users:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load administrator accounts",
+        variant: "destructive",
+      });
     } finally {
       setLoadingAdmins(false);
     }
   };
 
-  const handleChangeEmail = async () => {
-    if (!newEmail.trim()) {
+  const isDefaultAdmin = (email: string) => email === SUPER_ADMIN_EMAIL;
+  const isCurrentUser = (adminId: string) => adminId === user?.id;
+  const currentUserIsDefaultAdmin = profile?.email === SUPER_ADMIN_EMAIL;
+
+  const handleToggle2FA = async (admin: AdminUser, enabled: boolean) => {
+    try {
+      // Upsert security settings
+      const { error } = await supabase
+        .from('user_security')
+        .upsert({
+          user_id: admin.id,
+          email_2fa_enabled: enabled,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id' });
+
+      if (error) throw error;
+
+      toast({
+        title: enabled ? "2FA Enabled" : "2FA Disabled",
+        description: `Email 2FA has been ${enabled ? 'enabled' : 'disabled'} for ${admin.full_name}.`
+      });
+
+      fetchAdminUsers();
+    } catch (error) {
+      console.error('Error toggling 2FA:', error);
       toast({
         title: "Error",
-        description: "Please enter a valid email address.",
+        description: "Failed to update 2FA settings",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleEditAdmin = (admin: AdminUser) => {
+    // Check if trying to edit default admin and current user is not default admin
+    if (isDefaultAdmin(admin.email) && !currentUserIsDefaultAdmin) {
+      toast({
+        title: "Access Denied",
+        description: "Only the default administrator can edit their own profile.",
         variant: "destructive",
       });
       return;
     }
+    
+    setEditingAdmin(admin);
+    setEditForm({ full_name: admin.full_name, email: admin.email });
+    setShowEditDialog(true);
+  };
 
+  const handleSaveProfile = async () => {
+    if (!editingAdmin) return;
+    
     setLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({
-        email: newEmail
-      });
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          full_name: editForm.full_name,
+          email: editForm.email
+        })
+        .eq('id', editingAdmin.id);
 
       if (error) throw error;
 
-      // Also update the profiles table
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({ email: newEmail })
-        .eq('id', user?.id);
-
-      if (profileError) throw profileError;
-
       toast({
-        title: "Email Update Initiated",
-        description: "Please check your new email address for confirmation.",
+        title: "Profile Updated",
+        description: `Profile for ${editForm.full_name} has been updated.`
       });
 
-      setShowChangeEmailDialog(false);
-      setNewEmail("");
+      setShowEditDialog(false);
+      setEditingAdmin(null);
+      fetchAdminUsers();
     } catch (error) {
-      console.error('Error updating email:', error);
+      console.error('Error updating profile:', error);
       toast({
         title: "Error",
-        description: "Failed to update email. Please try again.",
+        description: "Failed to update profile",
         variant: "destructive",
       });
     } finally {
@@ -119,11 +209,30 @@ export const AdminSettingsPage = () => {
     }
   };
 
-  const handleChangePassword = async () => {
+  const handlePasswordChange = (admin: AdminUser) => {
+    // Check if trying to change default admin password and current user is not default admin
+    if (isDefaultAdmin(admin.email) && !currentUserIsDefaultAdmin) {
+      toast({
+        title: "Access Denied",
+        description: "Only the default administrator can change their own password.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setPasswordAdmin(admin);
+    setNewPassword("");
+    setConfirmPassword("");
+    setShowPasswordDialog(true);
+  };
+
+  const handleSavePassword = async () => {
+    if (!passwordAdmin) return;
+    
     if (newPassword !== confirmPassword) {
       toast({
         title: "Error",
-        description: "New passwords do not match.",
+        description: "Passwords do not match.",
         variant: "destructive",
       });
       return;
@@ -140,56 +249,71 @@ export const AdminSettingsPage = () => {
 
     setLoading(true);
     try {
-      if (adminUsers.length > 1) {
-        // Multi-admin scenario: Use admin-reset-password edge function
-        if (!selectedAdminId) {
-          toast({
-            title: "Error",
-            description: "Please select an administrator.",
-            variant: "destructive",
-          });
-          setLoading(false);
-          return;
-        }
-
+      // If changing own password, use updateUser
+      if (isCurrentUser(passwordAdmin.id)) {
+        const { error } = await supabase.auth.updateUser({
+          password: newPassword
+        });
+        if (error) throw error;
+      } else {
+        // Use admin reset password function for other admins
         const { data, error } = await supabase.functions.invoke('admin-reset-password', {
           body: {
-            user_id: selectedAdminId,
+            user_id: passwordAdmin.id,
             new_password: newPassword
           }
         });
 
         if (error) throw error;
         if (!data?.success) throw new Error(data?.error || 'Failed to reset password');
-
-        const selectedAdmin = adminUsers.find(a => a.id === selectedAdminId);
-        toast({
-          title: "Password Reset",
-          description: `Password for ${selectedAdmin?.full_name || 'administrator'} has been reset successfully.`,
-        });
-      } else {
-        // Single admin - use standard password update
-        const { error } = await supabase.auth.updateUser({
-          password: newPassword
-        });
-
-        if (error) throw error;
-
-        toast({
-          title: "Password Updated",
-          description: "Your password has been updated successfully.",
-        });
       }
 
-      setShowChangePasswordDialog(false);
+      toast({
+        title: "Password Updated",
+        description: `Password for ${passwordAdmin.full_name} has been updated successfully.`
+      });
+
+      setShowPasswordDialog(false);
+      setPasswordAdmin(null);
       setNewPassword("");
       setConfirmPassword("");
-      setSelectedAdminId("");
     } catch (error) {
       console.error('Error updating password:', error);
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to update password. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to update password",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteAdmin = async () => {
+    if (!adminToDelete) return;
+    
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('delete-user-completely', {
+        body: { userId: adminToDelete.id }
+      });
+
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || 'Failed to delete admin');
+
+      toast({
+        title: "Admin Deleted",
+        description: `Administrator ${adminToDelete.full_name} has been removed.`
+      });
+
+      setShowDeleteDialog(false);
+      setAdminToDelete(null);
+      fetchAdminUsers();
+    } catch (error) {
+      console.error('Error deleting admin:', error);
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to delete administrator",
         variant: "destructive",
       });
     } finally {
@@ -218,7 +342,6 @@ export const AdminSettingsPage = () => {
 
     setLoading(true);
     try {
-      // Call the edge function to create admin user
       const { data, error } = await supabase.functions.invoke('admin-create-user', {
         body: {
           email: adminForm.email,
@@ -229,28 +352,21 @@ export const AdminSettingsPage = () => {
       });
 
       if (error) throw error;
-
-      if (!data?.success) {
-        throw new Error(data?.error || 'Failed to create admin');
-      }
+      if (!data?.success) throw new Error(data?.error || 'Failed to create admin');
 
       toast({
         title: "Admin Created",
-        description: `Admin user ${adminForm.fullName} created successfully.`,
+        description: `Administrator ${adminForm.fullName} created successfully.`,
       });
 
       setShowAddAdminDialog(false);
-      setAdminForm({
-        email: "",
-        fullName: "",
-        password: "",
-        confirmPassword: ""
-      });
+      setAdminForm({ email: "", fullName: "", password: "", confirmPassword: "" });
+      fetchAdminUsers();
     } catch (error) {
       console.error('Error creating admin:', error);
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to create admin user. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to create administrator",
         variant: "destructive",
       });
     } finally {
@@ -258,11 +374,10 @@ export const AdminSettingsPage = () => {
     }
   };
 
-  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>, admin: AdminUser) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
     const allowedTypes = ['image/jpeg', 'image/png', 'image/gif'];
     if (!allowedTypes.includes(file.type)) {
       toast({
@@ -273,7 +388,6 @@ export const AdminSettingsPage = () => {
       return;
     }
 
-    // Validate file size (max 2MB)
     if (file.size > 2 * 1024 * 1024) {
       toast({
         title: "File too large",
@@ -283,50 +397,31 @@ export const AdminSettingsPage = () => {
       return;
     }
 
+    // Only allow current user to upload their own avatar
+    if (!isCurrentUser(admin.id)) {
+      toast({
+        title: "Access Denied",
+        description: "You can only change your own profile photo.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setUploadingPhoto(true);
     try {
       const { error } = await uploadAvatar(file);
-      
-      if (error) {
-        throw error;
-      }
+      if (error) throw error;
 
       toast({
         title: "Profile photo updated",
         description: "Your profile photo has been updated successfully.",
       });
+      fetchAdminUsers();
     } catch (error) {
       console.error('Error uploading avatar:', error);
       toast({
         title: "Upload failed",
-        description: "Failed to update profile photo. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setUploadingPhoto(false);
-    }
-  };
-
-  const handleDeleteAvatar = async () => {
-    setUploadingPhoto(true);
-    try {
-      // Update profile to remove avatar_url
-      const { error } = await supabase
-        .from('profiles')
-        .update({ avatar_url: null })
-        .eq('id', user?.id);
-
-      if (error) throw error;
-
-      toast({
-        title: "Profile photo removed",
-        description: "Your profile photo has been removed successfully.",
-      });
-    } catch (error) {
-      console.error('Error removing avatar:', error);
-      toast({
-        title: "Error",
-        description: "Failed to remove profile photo. Please try again.",
+        description: "Failed to update profile photo.",
         variant: "destructive",
       });
     } finally {
@@ -338,338 +433,308 @@ export const AdminSettingsPage = () => {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Settings className="h-5 w-5" />
-            Administrator Settings
-          </CardTitle>
-          <CardDescription>
-            Manage administrative account settings and create new admin users
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Settings className="h-5 w-5" />
+                Administrator Management
+              </CardTitle>
+              <CardDescription>
+                Manage administrator accounts, security settings, and access controls
+              </CardDescription>
+            </div>
+            <Dialog open={showAddAdminDialog} onOpenChange={setShowAddAdminDialog}>
+              <DialogTrigger asChild>
+                <Button>
+                  <UserPlus className="h-4 w-4 mr-2" />
+                  Add Administrator
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Create New Administrator</DialogTitle>
+                  <DialogDescription>
+                    Add a new administrator account with full system access.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="adminEmail">Email Address *</Label>
+                    <Input
+                      id="adminEmail"
+                      type="email"
+                      value={adminForm.email}
+                      onChange={(e) => setAdminForm(prev => ({ ...prev, email: e.target.value }))}
+                      placeholder="admin@example.com"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="adminFullName">Full Name *</Label>
+                    <Input
+                      id="adminFullName"
+                      value={adminForm.fullName}
+                      onChange={(e) => setAdminForm(prev => ({ ...prev, fullName: e.target.value }))}
+                      placeholder="John Doe"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="adminPassword">Password *</Label>
+                    <Input
+                      id="adminPassword"
+                      type="password"
+                      value={adminForm.password}
+                      onChange={(e) => setAdminForm(prev => ({ ...prev, password: e.target.value }))}
+                      placeholder="Enter password"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="adminConfirmPassword">Confirm Password *</Label>
+                    <Input
+                      id="adminConfirmPassword"
+                      type="password"
+                      value={adminForm.confirmPassword}
+                      onChange={(e) => setAdminForm(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                      placeholder="Confirm password"
+                    />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setShowAddAdminDialog(false)}>
+                    Cancel
+                  </Button>
+                  <Button 
+                    onClick={handleAddAdmin}
+                    disabled={loading || !adminForm.email || !adminForm.fullName || !adminForm.password}
+                  >
+                    {loading ? "Creating..." : "Create Admin"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="account" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="account">My Account</TabsTrigger>
-              <TabsTrigger value="admins">Admin Management</TabsTrigger>
-            </TabsList>
-            
-            <TabsContent value="account" className="space-y-4">
-              {/* Profile Photo Section */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-lg">
-                    <Camera className="h-4 w-4" />
-                    Profile Photo
-                  </CardTitle>
-                  <CardDescription>
-                    Upload a profile picture for your administrator account
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex items-center gap-6">
-                  <div className="relative">
-                    <Avatar className="h-20 w-20">
-                      <AvatarImage src={profile?.avatar_url || ""} alt="Profile" />
-                      <AvatarFallback className="text-lg">
-                        {profile?.full_name?.split(' ').map(n => n[0]).join('') || 'AD'}
-                      </AvatarFallback>
-                    </Avatar>
-                  </div>
-                  <div className="flex-1 space-y-3">
-                    <div className="flex gap-2">
-                      <div className="flex-1">
-                        <Input
-                          type="file"
-                          accept="image/jpeg,image/png,image/gif"
-                          onChange={handleAvatarUpload}
-                          disabled={uploadingPhoto}
-                          className="hidden"
-                          id="avatar-upload"
-                        />
-                        <Label htmlFor="avatar-upload" className="cursor-pointer">
-                          <Button
-                            variant="outline"
-                            disabled={uploadingPhoto}
-                            className="w-full"
-                            asChild
-                          >
-                            <div>
-                              {uploadingPhoto ? (
-                                <div className="flex items-center gap-2">
-                                  <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
-                                  Uploading...
-                                </div>
-                              ) : (
-                                <div className="flex items-center gap-2">
-                                  <Upload className="h-4 w-4" />
-                                  Upload Photo
-                                </div>
-                              )}
-                            </div>
-                          </Button>
-                        </Label>
-                      </div>
-                      {profile?.avatar_url && (
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          onClick={handleDeleteAvatar}
-                          disabled={uploadingPhoto}
-                          className="flex-shrink-0"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      JPG, PNG or GIF. Max size 2MB.
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-lg">
-                      <Mail className="h-4 w-4" />
-                      Email Settings
-                    </CardTitle>
-                    <CardDescription>
-                      Current email: {profile?.email}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Dialog open={showChangeEmailDialog} onOpenChange={setShowChangeEmailDialog}>
-                      <DialogTrigger asChild>
-                        <Button variant="outline" className="w-full">
-                          Change Email
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent>
-                        <DialogHeader>
-                          <DialogTitle>Change Email Address</DialogTitle>
-                          <DialogDescription>
-                            Enter your new email address. You'll need to confirm it.
-                          </DialogDescription>
-                        </DialogHeader>
-                        <div className="space-y-4">
-                          <div>
-                            <Label htmlFor="newEmail">New Email Address</Label>
-                            <Input
-                              id="newEmail"
-                              type="email"
-                              value={newEmail}
-                              onChange={(e) => setNewEmail(e.target.value)}
-                              placeholder="Enter new email address"
-                            />
-                          </div>
-                        </div>
-                        <DialogFooter>
-                          <Button 
-                            variant="outline" 
-                            onClick={() => setShowChangeEmailDialog(false)}
-                          >
-                            Cancel
-                          </Button>
-                          <Button 
-                            onClick={handleChangeEmail}
-                            disabled={loading || !newEmail.trim()}
-                          >
-                            {loading ? "Updating..." : "Update Email"}
-                          </Button>
-                        </DialogFooter>
-                      </DialogContent>
-                    </Dialog>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-lg">
-                      <Key className="h-4 w-4" />
-                      Password Settings
-                    </CardTitle>
-                    <CardDescription>
-                      {adminUsers.length > 1 
-                        ? "Reset password for an administrator account" 
-                        : "Change your account password"}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Dialog open={showChangePasswordDialog} onOpenChange={(open) => {
-                      setShowChangePasswordDialog(open);
-                      if (!open) {
-                        setSelectedAdminId('');
-                        setNewPassword('');
-                        setConfirmPassword('');
-                      }
-                    }}>
-                      <DialogTrigger asChild>
-                        <Button variant="outline" className="w-full">
-                          {adminUsers.length > 1 ? "Reset Admin Password" : "Change Password"}
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent>
-                        <DialogHeader>
-                          <DialogTitle>
-                            {adminUsers.length > 1 ? "Reset Administrator Password" : "Change Password"}
-                          </DialogTitle>
-                          <DialogDescription>
-                            {adminUsers.length > 1 
-                              ? "Select an administrator and enter a new password." 
-                              : "Enter your new password. Make sure it's secure."}
-                          </DialogDescription>
-                        </DialogHeader>
-                        <div className="space-y-4">
-                          {/* Admin Selection - only show if multiple admins */}
-                          {adminUsers.length > 1 && (
-                            <div>
-                              <Label htmlFor="selectAdmin">Select Administrator</Label>
-                              <Select value={selectedAdminId} onValueChange={setSelectedAdminId}>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Choose administrator" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {adminUsers.map((admin) => (
-                                    <SelectItem key={admin.id} value={admin.id}>
-                                      {admin.full_name} ({admin.email})
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
+          {loadingAdmins ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {adminUsers.map((admin) => (
+                <Card key={admin.id} className={isDefaultAdmin(admin.email) ? "border-amber-300 bg-amber-50/50 dark:bg-amber-950/20" : ""}>
+                  <CardContent className="p-6">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-center gap-4">
+                        <div className="relative">
+                          <Avatar className="h-16 w-16">
+                            <AvatarImage src={admin.avatar_url || ""} alt={admin.full_name} />
+                            <AvatarFallback className="text-lg bg-primary/10">
+                              {admin.full_name.split(' ').map(n => n[0]).join('')}
+                            </AvatarFallback>
+                          </Avatar>
+                          {isCurrentUser(admin.id) && (
+                            <label className="absolute -bottom-1 -right-1 cursor-pointer">
+                              <Input
+                                type="file"
+                                accept="image/jpeg,image/png,image/gif"
+                                onChange={(e) => handleAvatarUpload(e, admin)}
+                                disabled={uploadingPhoto}
+                                className="hidden"
+                              />
+                              <div className="bg-primary text-primary-foreground rounded-full p-1">
+                                <Camera className="h-3 w-3" />
+                              </div>
+                            </label>
                           )}
-                          <div>
-                            <Label htmlFor="newPassword">New Password</Label>
-                            <Input
-                              id="newPassword"
-                              type="password"
-                              value={newPassword}
-                              onChange={(e) => setNewPassword(e.target.value)}
-                              placeholder="Enter new password"
-                            />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-semibold text-lg">{admin.full_name}</h3>
+                            {isDefaultAdmin(admin.email) && (
+                              <Badge variant="outline" className="bg-amber-100 text-amber-800 border-amber-300">
+                                <ShieldCheck className="h-3 w-3 mr-1" />
+                                Default Admin
+                              </Badge>
+                            )}
+                            {isCurrentUser(admin.id) && (
+                              <Badge variant="secondary">You</Badge>
+                            )}
                           </div>
-                          <div>
-                            <Label htmlFor="confirmPassword">Confirm New Password</Label>
-                            <Input
-                              id="confirmPassword"
-                              type="password"
-                              value={confirmPassword}
-                              onChange={(e) => setConfirmPassword(e.target.value)}
-                              placeholder="Confirm new password"
-                            />
+                          <p className="text-sm text-muted-foreground">{admin.email}</p>
+                          <div className="flex items-center gap-4 mt-2">
+                            <div className="flex items-center gap-2">
+                              <Shield className={`h-4 w-4 ${admin.email_2fa_enabled ? 'text-green-600' : 'text-muted-foreground'}`} />
+                              <span className="text-sm">
+                                {admin.email_2fa_enabled ? '2FA Enabled' : '2FA Disabled'}
+                              </span>
+                            </div>
                           </div>
-                        </div>
-                        <DialogFooter>
-                          <Button 
-                            variant="outline" 
-                            onClick={() => setShowChangePasswordDialog(false)}
-                          >
-                            Cancel
-                          </Button>
-                          <Button 
-                            onClick={handleChangePassword}
-                            disabled={loading || !newPassword || !confirmPassword || (adminUsers.length > 1 && !selectedAdminId)}
-                          >
-                            {loading ? "Updating..." : (adminUsers.length > 1 ? "Reset Password" : "Update Password")}
-                          </Button>
-                        </DialogFooter>
-                      </DialogContent>
-                    </Dialog>
-                  </CardContent>
-                </Card>
-              </div>
-            </TabsContent>
-
-            <TabsContent value="admins" className="space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <UserPlus className="h-5 w-5" />
-                    Add New Administrator
-                  </CardTitle>
-                  <CardDescription>
-                    Create a new administrator account with full system access
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Dialog open={showAddAdminDialog} onOpenChange={setShowAddAdminDialog}>
-                    <DialogTrigger asChild>
-                      <Button className="w-full">
-                        <UserPlus className="h-4 w-4 mr-2" />
-                        Add New Admin
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>Create New Administrator</DialogTitle>
-                        <DialogDescription>
-                          Fill in the details for the new administrator account.
-                        </DialogDescription>
-                      </DialogHeader>
-                      <div className="space-y-4">
-                        <div>
-                          <Label htmlFor="adminEmail">Email Address</Label>
-                          <Input
-                            id="adminEmail"
-                            type="email"
-                            value={adminForm.email}
-                            onChange={(e) => setAdminForm(prev => ({ ...prev, email: e.target.value }))}
-                            placeholder="admin@example.com"
-                          />
-                        </div>
-                        <div>
-                          <Label htmlFor="adminFullName">Full Name</Label>
-                          <Input
-                            id="adminFullName"
-                            value={adminForm.fullName}
-                            onChange={(e) => setAdminForm(prev => ({ ...prev, fullName: e.target.value }))}
-                            placeholder="John Doe"
-                          />
-                        </div>
-                        <div>
-                          <Label htmlFor="adminPassword">Password</Label>
-                          <Input
-                            id="adminPassword"
-                            type="password"
-                            value={adminForm.password}
-                            onChange={(e) => setAdminForm(prev => ({ ...prev, password: e.target.value }))}
-                            placeholder="Enter password"
-                          />
-                        </div>
-                        <div>
-                          <Label htmlFor="adminConfirmPassword">Confirm Password</Label>
-                          <Input
-                            id="adminConfirmPassword"
-                            type="password"
-                            value={adminForm.confirmPassword}
-                            onChange={(e) => setAdminForm(prev => ({ ...prev, confirmPassword: e.target.value }))}
-                            placeholder="Confirm password"
-                          />
                         </div>
                       </div>
-                      <DialogFooter>
+                      
+                      <div className="flex flex-col gap-2 min-w-[200px]">
+                        {/* 2FA Toggle */}
+                        <div className="flex items-center justify-between p-2 rounded-md bg-muted/50">
+                          <Label htmlFor={`2fa-${admin.id}`} className="text-sm">Email 2FA</Label>
+                          <Switch
+                            id={`2fa-${admin.id}`}
+                            checked={admin.email_2fa_enabled}
+                            onCheckedChange={(enabled) => handleToggle2FA(admin, enabled)}
+                          />
+                        </div>
+                        
+                        {/* Edit Profile Button */}
                         <Button 
                           variant="outline" 
-                          onClick={() => setShowAddAdminDialog(false)}
+                          size="sm"
+                          onClick={() => handleEditAdmin(admin)}
+                          disabled={isDefaultAdmin(admin.email) && !currentUserIsDefaultAdmin}
                         >
-                          Cancel
+                          <Edit className="h-4 w-4 mr-2" />
+                          Edit Profile
                         </Button>
+                        
+                        {/* Change Password Button */}
                         <Button 
-                          onClick={handleAddAdmin}
-                          disabled={loading || !adminForm.email || !adminForm.fullName || !adminForm.password}
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => handlePasswordChange(admin)}
+                          disabled={isDefaultAdmin(admin.email) && !currentUserIsDefaultAdmin}
                         >
-                          {loading ? "Creating..." : "Create Admin"}
+                          <Key className="h-4 w-4 mr-2" />
+                          Change Password
                         </Button>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
-                </CardContent>
-              </Card>
-            </TabsContent>
-          </Tabs>
+                        
+                        {/* Delete Button - Not shown for default admin */}
+                        {!isDefaultAdmin(admin.email) && (
+                          <Button 
+                            variant="destructive" 
+                            size="sm"
+                            onClick={() => {
+                              setAdminToDelete(admin);
+                              setShowDeleteDialog(true);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
+
+      {/* Edit Profile Dialog */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Administrator Profile</DialogTitle>
+            <DialogDescription>
+              Update profile information for {editingAdmin?.full_name}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="editName">Full Name</Label>
+              <Input
+                id="editName"
+                value={editForm.full_name}
+                onChange={(e) => setEditForm(prev => ({ ...prev, full_name: e.target.value }))}
+              />
+            </div>
+            <div>
+              <Label htmlFor="editEmail">Email Address</Label>
+              <Input
+                id="editEmail"
+                type="email"
+                value={editForm.email}
+                onChange={(e) => setEditForm(prev => ({ ...prev, email: e.target.value }))}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveProfile} disabled={loading}>
+              {loading ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Password Change Dialog */}
+      <Dialog open={showPasswordDialog} onOpenChange={setShowPasswordDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change Password</DialogTitle>
+            <DialogDescription>
+              Set a new password for {passwordAdmin?.full_name}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="newPassword">New Password</Label>
+              <Input
+                id="newPassword"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Enter new password"
+              />
+            </div>
+            <div>
+              <Label htmlFor="confirmPassword">Confirm Password</Label>
+              <Input
+                id="confirmPassword"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Confirm new password"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowPasswordDialog(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSavePassword} 
+              disabled={loading || !newPassword || !confirmPassword}
+            >
+              {loading ? "Updating..." : "Update Password"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Administrator?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete {adminToDelete?.full_name}? This action cannot be undone.
+              All associated data will be permanently removed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={loading}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteAdmin}
+              disabled={loading}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {loading ? "Deleting..." : "Delete Administrator"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
