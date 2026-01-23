@@ -152,31 +152,13 @@ const Dashboard = () => {
             .in('account_id', (await supabase.from('accounts').select('id').eq('user_id', user.id).eq('hidden', false)).data?.map(acc => acc.id) || [])
             .order('created_at', { ascending: false })
             .limit(10),
-          // International transfers (foreign remittances) as transactions
-          // Only fetch pending ones (completed/approved already appear as transactions)
-          supabase
-            .from('foreign_remittances')
-            .select('*')
-            .eq('user_id', user.id)
-            .eq('status', 'pending')
-            .order('created_at', { ascending: false })
-            .limit(5)
-        ]).then(([transactionsResult, remittancesResult]) => {
+          // Note: International transfers already appear in transactions table
+          // (created by process_international_transfer function), so no need to fetch foreign_remittances
+        ]).then(([transactionsResult]) => {
           const transactions = transactionsResult.data || [];
-          const remittances = (remittancesResult.data || []).map((remittance: any) => ({
-            id: remittance.id,
-            account_id: remittance.from_account_id,
-            transaction_type: 'withdrawal',
-            amount: -remittance.amount,
-            description: `International Transfer to ${remittance.recipient_name}`,
-            reference_number: remittance.reference_number,
-            status: remittance.status,
-            created_at: remittance.created_at,
-            recipient_name: remittance.recipient_name
-          }));
           
-          // Combine and sort by date, then by transaction type (credit before debit for same timestamp)
-          const allTransactions = [...transactions, ...remittances]
+          // Sort by date, then by transaction type (credit before debit for same timestamp)
+          const allTransactions = [...transactions]
             .sort((a, b) => {
               const timeDiff = new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
               // If timestamps are the same, show credit (deposit) before debit (withdrawal)

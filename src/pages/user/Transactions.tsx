@@ -110,25 +110,11 @@ export const Transactions = () => {
 
       console.log('Found regular transactions:', transactionsData?.length || 0);
 
-      // Step 3: Fetch international transfers (foreign remittances) - only pending ones
-      // (completed/approved remittances already appear as transactions)
-      const { data: remittancesData, error: remittancesError } = await supabase
-        .from('foreign_remittances')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('status', 'pending')
-        .order('created_at', { ascending: false });
+      // Note: International transfers already appear in transactions table
+      // (created by process_international_transfer function), so no need to fetch foreign_remittances separately
 
-      if (remittancesError) {
-        console.error('Error fetching remittances:', remittancesError);
-        // Don't throw here, just log the error and continue without remittances
-        console.warn('Continuing without foreign remittances data');
-      }
-
-      console.log('Found foreign remittances:', remittancesData?.length || 0);
-
-      // Step 4: Format and combine transactions
-      const regularTransactions = (transactionsData || []).map(transaction => ({
+      // Step 3: Format transactions with account info
+      const allTransactions = (transactionsData || []).map(transaction => ({
         ...transaction,
         account: accountMap.get(transaction.account_id) || { 
           account_number: 'Unknown', 
@@ -136,33 +122,6 @@ export const Transactions = () => {
           currency: 'USD'
         }
       }));
-
-      const remittanceTransactions = (remittancesData || []).map(remittance => {
-        const account = accountMap.get((remittance as any).account_id) || { 
-          account_number: 'Unknown', 
-          account_type: 'Unknown',
-          currency: 'USD'
-        };
-        
-        return {
-          id: remittance.id,
-          account_id: (remittance as any).account_id,
-          transaction_type: 'withdrawal' as const,
-          amount: -remittance.amount,
-          description: `International Transfer to ${remittance.recipient_name}`,
-          reference_number: (remittance as any).reference_number || 'N/A',
-          status: remittance.status,
-          created_at: remittance.created_at,
-          updated_at: remittance.created_at,
-          recipient_name: remittance.recipient_name,
-          recipient_account: remittance.recipient_account || '',
-          account
-        };
-      });
-
-      // Step 5: Combine and sort by date
-      const allTransactions = [...regularTransactions, ...remittanceTransactions]
-        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
       console.log('Total transactions loaded:', allTransactions.length);
       setTransactions(allTransactions);
