@@ -90,6 +90,73 @@ serve(async (req) => {
 
     if (insertError) throw insertError;
 
+    // Fetch website settings for bank info
+    const { data: settingsData } = await supabaseAdmin.rpc('get_website_settings');
+    const settings = settingsData?.[0] || {};
+    
+    const bankName = settings.bank_name || 'Capital Investment Bank';
+    const bankEmail = settings.bank_email || settings.support_email || 'support@bank.com';
+    const bankPhone = settings.bank_phone || '';
+
+    // Fetch submission confirmation email template
+    const { data: templateData } = await supabaseAdmin
+      .from('email_templates')
+      .select('*')
+      .eq('template_name', 'application_submitted')
+      .eq('is_active', true)
+      .single();
+
+    if (templateData) {
+      const applicantName = `${applicationData.firstName} ${applicationData.lastName}`;
+      const applicationDate = new Date().toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+
+      let htmlContent = templateData.html_template;
+      let subjectContent = templateData.subject_template;
+
+      // Replace template variables
+      const replacements: Record<string, string> = {
+        '{{bank_name}}': bankName,
+        '{bank_name}': bankName,
+        '{{bank_email}}': bankEmail,
+        '{bank_email}': bankEmail,
+        '{{bank_phone}}': bankPhone,
+        '{bank_phone}': bankPhone,
+        '{{applicant_name}}': applicantName,
+        '{applicant_name}': applicantName,
+        '{{reference_number}}': application.reference_number,
+        '{reference_number}': application.reference_number,
+        '{{application_date}}': applicationDate,
+        '{application_date}': applicationDate,
+      };
+
+      for (const [key, value] of Object.entries(replacements)) {
+        htmlContent = htmlContent.split(key).join(value);
+        subjectContent = subjectContent.split(key).join(value);
+      }
+
+      // Send confirmation email
+      try {
+        await supabaseAdmin.functions.invoke('send-email-smtp', {
+          body: {
+            to: applicationData.email,
+            subject: subjectContent,
+            html: htmlContent,
+            from_name: bankName,
+          }
+        });
+        console.log('Application submission confirmation email sent to:', applicationData.email);
+      } catch (emailError) {
+        console.error('Error sending confirmation email:', emailError);
+        // Don't throw - application was created successfully
+      }
+    }
+
     return new Response(
       JSON.stringify({ success: true, referenceNumber: application.reference_number }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

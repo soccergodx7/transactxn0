@@ -56,9 +56,27 @@ export const ApplicationDetailsDialog = ({
 
       if (error) throw error;
 
+      // Send approval email notification
+      try {
+        const result = data as any;
+        await supabase.functions.invoke('send-application-decision', {
+          body: {
+            application_id: application.id,
+            decision: 'approved',
+            account_number: result?.account_number,
+            account_type: application.account_type,
+            username: application.desired_username,
+            admin_notes: adminNotes,
+          }
+        });
+      } catch (emailError) {
+        console.error('Error sending approval email:', emailError);
+        // Don't fail the approval if email fails
+      }
+
       toast({
         title: "Success",
-        description: "Application approved successfully",
+        description: "Application approved successfully and notification sent",
       });
 
       onUpdate();
@@ -96,9 +114,24 @@ export const ApplicationDetailsDialog = ({
 
       if (error) throw error;
 
+      // Send rejection email notification
+      try {
+        await supabase.functions.invoke('send-application-decision', {
+          body: {
+            application_id: application.id,
+            decision: 'rejected',
+            rejection_reason: rejectionReason,
+            admin_notes: adminNotes,
+          }
+        });
+      } catch (emailError) {
+        console.error('Error sending rejection email:', emailError);
+        // Don't fail the rejection if email fails
+      }
+
       toast({
         title: "Success",
-        description: "Application rejected successfully",
+        description: "Application rejected and notification sent",
       });
 
       onUpdate();
