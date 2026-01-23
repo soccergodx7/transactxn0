@@ -38,6 +38,10 @@ interface ForeignRemittance {
     full_name: string;
     email: string;
   } | null;
+  accounts?: {
+    account_type: string;
+    account_number: string;
+  } | null;
 }
 export const AdminForeignRemittances = () => {
   const {
@@ -65,8 +69,9 @@ export const AdminForeignRemittances = () => {
         return;
       }
       
-      // Get unique user IDs
+      // Get unique user IDs and account IDs
       const userIds = [...new Set(remittancesData.map(r => r.user_id))];
+      const accountIds = [...new Set(remittancesData.map(r => r.account_id))];
       
       // Fetch profiles for these users
       const { data: profilesData, error: profilesError } = await supabase
@@ -76,15 +81,28 @@ export const AdminForeignRemittances = () => {
       
       if (profilesError) throw profilesError;
       
-      // Create a map of profiles by user_id
+      // Fetch accounts for sender account info
+      const { data: accountsData, error: accountsError } = await supabase
+        .from('accounts')
+        .select('id, account_type, account_number')
+        .in('id', accountIds);
+      
+      if (accountsError) throw accountsError;
+      
+      // Create maps for quick lookup
       const profilesMap = new Map(
         (profilesData || []).map(p => [p.id, p])
+      );
+      
+      const accountsMap = new Map(
+        (accountsData || []).map(a => [a.id, a])
       );
       
       // Merge the data
       const mergedData = remittancesData.map(remittance => ({
         ...remittance,
-        profiles: profilesMap.get(remittance.user_id) || null
+        profiles: profilesMap.get(remittance.user_id) || null,
+        accounts: accountsMap.get(remittance.account_id) || null
       }));
       
       setRemittances(mergedData as any);
@@ -353,6 +371,14 @@ export const AdminForeignRemittances = () => {
                   </div>
                   
                   <div>
+                    <h4 className="font-semibold mb-2">Sender Account</h4>
+                    <p><strong>Account Type:</strong> {detailsDialogRemittance.accounts?.account_type 
+                      ? detailsDialogRemittance.accounts.account_type.charAt(0).toUpperCase() + detailsDialogRemittance.accounts.account_type.slice(1) 
+                      : 'Unknown'}</p>
+                    <p><strong>Account Number:</strong> {detailsDialogRemittance.accounts?.account_number || 'Unknown'}</p>
+                  </div>
+                  
+                  <div>
                     <h4 className="font-semibold mb-2">Transfer Details</h4>
                     <p><strong>Amount:</strong> {detailsDialogRemittance.currency} ${formatAmount(detailsDialogRemittance.amount)}</p>
                     <p><strong>Purpose:</strong> {detailsDialogRemittance.purpose_of_transfer || 'Not specified'}</p>
@@ -381,7 +407,6 @@ export const AdminForeignRemittances = () => {
                     <h4 className="font-semibold mb-2">Bank Information</h4>
                     <p><strong>Bank Name:</strong> {detailsDialogRemittance.bank_name}</p>
                     <p><strong>Bank Address:</strong> {detailsDialogRemittance.bank_address || 'Not provided'}</p>
-                    <p><strong>Country:</strong> {detailsDialogRemittance.recipient_country}</p>
                   </div>
                 </div>
               </div>
