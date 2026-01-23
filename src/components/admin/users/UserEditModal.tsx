@@ -8,7 +8,22 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { User, Contact, Users, Save, X, DollarSign, AlertCircle, Shield, Clock, AlertTriangle, Eye, EyeOff, Key, Mail } from "lucide-react";
+import {
+  User,
+  Contact,
+  Users,
+  Save,
+  X,
+  DollarSign,
+  AlertCircle,
+  Shield,
+  Clock,
+  AlertTriangle,
+  Eye,
+  EyeOff,
+  Key,
+  Mail,
+} from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 
 interface UserData {
@@ -58,7 +73,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     email: "",
   });
   const [loanApplicationsAllowed, setLoanApplicationsAllowed] = useState(true);
-  
+
   // Transfer codes state
   const [transferCodesData, setTransferCodesData] = useState({
     code1Enabled: false,
@@ -103,13 +118,13 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
         address: user.address || "",
         account_locked: user.account_locked || false,
       });
-      
+
       // Fetch loan applications allowed status
       fetchUserProfile(user.id);
-      
+
       // Fetch next of kin data
       fetchNextOfKin(user.id);
-      
+
       // Fetch security settings
       fetchSecuritySettings(user.id);
     }
@@ -118,8 +133,9 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
   const fetchUserProfile = async (userId: string) => {
     try {
       const { data, error } = await supabase
-        .from('profiles')
-        .select(`
+        .from("profiles")
+        .select(
+          `
           loan_applications_allowed,
           transfer_code_1_enabled,
           transfer_code_1_name,
@@ -130,14 +146,15 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
           transfer_code_3_enabled,
           transfer_code_3_name,
           transfer_code_3_value
-        `)
-        .eq('id', userId)
+        `,
+        )
+        .eq("id", userId)
         .single();
 
       if (error) throw error;
-      
+
       setLoanApplicationsAllowed(data.loan_applications_allowed ?? true);
-      
+
       // Set transfer codes data
       setTransferCodesData({
         code1Enabled: data.transfer_code_1_enabled ?? false,
@@ -151,19 +168,15 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
         code3Value: data.transfer_code_3_value ?? "",
       });
     } catch (error) {
-      console.error('Error fetching user profile:', error);
+      console.error("Error fetching user profile:", error);
     }
   };
 
   const fetchNextOfKin = async (userId: string) => {
     try {
-      const { data, error } = await supabase
-        .from('next_of_kin')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle();
+      const { data, error } = await supabase.from("next_of_kin").select("*").eq("user_id", userId).maybeSingle();
 
-      if (error && error.code !== 'PGRST116') {
+      if (error && error.code !== "PGRST116") {
         throw error;
       }
 
@@ -185,7 +198,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
         });
       }
     } catch (error) {
-      console.error('Error fetching next of kin:', error);
+      console.error("Error fetching next of kin:", error);
     }
   };
 
@@ -193,12 +206,14 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     setLoadingSecuritySettings(true);
     try {
       const { data, error } = await supabase
-        .from('user_security')
-        .select('security_code_enabled, email_2fa_enabled, account_locked_until, failed_verification_attempts, last_failed_attempt')
-        .eq('user_id', userId)
+        .from("user_security")
+        .select(
+          "security_code_enabled, email_2fa_enabled, account_locked_until, failed_verification_attempts, last_failed_attempt",
+        )
+        .eq("user_id", userId)
         .maybeSingle();
 
-      if (error && error.code !== 'PGRST116') {
+      if (error && error.code !== "PGRST116") {
         throw error;
       }
 
@@ -214,7 +229,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
         setSecuritySettings(null);
       }
     } catch (error) {
-      console.error('Error fetching security settings:', error);
+      console.error("Error fetching security settings:", error);
       setSecuritySettings(null);
     } finally {
       setLoadingSecuritySettings(false);
@@ -227,9 +242,9 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     setDisableEmail2FALoading(true);
     try {
       const { error } = await supabase
-        .from('user_security')
+        .from("user_security")
         .update({ email_2fa_enabled: false })
-        .eq('user_id', user.id);
+        .eq("user_id", user.id);
 
       if (error) throw error;
 
@@ -241,7 +256,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
       // Refresh security settings
       await fetchSecuritySettings(user.id);
     } catch (error) {
-      console.error('Error disabling Email 2FA:', error);
+      console.error("Error disabling Email 2FA:", error);
       toast({
         title: "Error",
         description: "Failed to disable Email 2FA. Please try again.",
@@ -253,23 +268,23 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
   };
 
   const handlePersonalInfoUpdate = (field: keyof UserData, value: string | boolean) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      [field]: value
+      [field]: value,
     }));
   };
 
   const handleNextOfKinUpdate = (field: keyof NextOfKinData, value: string) => {
-    setNextOfKinData(prev => ({
+    setNextOfKinData((prev) => ({
       ...prev,
-      [field]: value
+      [field]: value,
     }));
   };
 
   const handleTransferCodeUpdate = (field: keyof typeof transferCodesData, value: string | boolean) => {
-    setTransferCodesData(prev => ({
+    setTransferCodesData((prev) => ({
       ...prev,
-      [field]: value
+      [field]: value,
     }));
   };
 
@@ -278,8 +293,8 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
 
     setLoading(true);
     try {
-      const { data, error } = await supabase.rpc('admin_clear_security_lock', {
-        p_user_id: user.id
+      const { data, error } = await supabase.rpc("admin_clear_security_lock", {
+        p_user_id: user.id,
       });
 
       if (error) throw error;
@@ -292,7 +307,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
       // Refresh security settings
       await fetchSecuritySettings(user.id);
     } catch (error) {
-      console.error('Error clearing security lock:', error);
+      console.error("Error clearing security lock:", error);
       toast({
         title: "Error",
         description: "Failed to clear security lock. Please try again.",
@@ -308,21 +323,22 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
 
     setDisableSecurityCodeLoading(true);
     try {
-      const { data, error } = await supabase.rpc('admin_disable_security_code' as any, {
-        p_user_id: user.id
+      const { data, error } = await supabase.rpc("admin_disable_security_code" as any, {
+        p_user_id: user.id,
       });
 
       if (error) throw error;
 
       toast({
         title: "Security Code Disabled",
-        description: "Security code verification has been disabled for this user. They can re-enable it in their security settings.",
+        description:
+          "Security code verification has been disabled for this user. They can re-enable it in their security settings.",
       });
 
       // Refresh security settings
       await fetchSecuritySettings(user.id);
     } catch (error) {
-      console.error('Error disabling security code:', error);
+      console.error("Error disabling security code:", error);
       toast({
         title: "Error",
         description: "Failed to disable security code. Please try again.",
@@ -358,22 +374,22 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
 
     try {
       setResetPasswordLoading(true);
-      
-      const { data, error } = await supabase.functions.invoke('admin-reset-password', {
+
+      const { data, error } = await supabase.functions.invoke("admin-reset-password", {
         body: {
           user_id: formData.id,
-          new_password: newPassword
-        }
+          new_password: newPassword,
+        },
       });
 
       if (error) {
-        console.error('Function invocation error:', error);
+        console.error("Function invocation error:", error);
         throw error;
       }
 
       // Check the response data for errors
       if (data && !data.success && data.error) {
-        console.error('Password reset failed:', data.error);
+        console.error("Password reset failed:", data.error);
         throw new Error(data.error);
       }
 
@@ -388,7 +404,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
       setShowNewPassword(false);
       setShowConfirmPassword(false);
     } catch (error) {
-      console.error('Error resetting password:', error);
+      console.error("Error resetting password:", error);
       toast({
         title: "Error",
         description: "Failed to reset password",
@@ -406,7 +422,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     try {
       // Update profile including transfer codes
       const { error: profileError } = await supabase
-        .from('profiles')
+        .from("profiles")
         .update({
           email: formData.email,
           full_name: formData.full_name,
@@ -425,15 +441,15 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
           transfer_code_3_name: transferCodesData.code3Enabled ? transferCodesData.code3Name : null,
           transfer_code_3_value: transferCodesData.code3Enabled ? transferCodesData.code3Value : null,
         })
-        .eq('id', user.id);
+        .eq("id", user.id);
 
       if (profileError) throw profileError;
 
       // Update user role in user_roles table
       const { error: roleError } = await supabase
-        .from('user_roles')
-        .update({ role: formData.role as 'admin' | 'user' })
-        .eq('user_id', user.id);
+        .from("user_roles")
+        .update({ role: formData.role as "admin" | "user" })
+        .eq("user_id", user.id);
 
       if (roleError) throw roleError;
 
@@ -442,36 +458,31 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
         if (nextOfKinData.id) {
           // Update existing next of kin
           const { error: nokUpdateError } = await supabase
-            .from('next_of_kin')
+            .from("next_of_kin")
             .update({
               full_name: nextOfKinData.full_name,
               relationship: nextOfKinData.relationship || null,
               phone_number: nextOfKinData.phone_number || null,
               email: nextOfKinData.email || null,
             })
-            .eq('id', nextOfKinData.id);
+            .eq("id", nextOfKinData.id);
 
           if (nokUpdateError) throw nokUpdateError;
         } else {
           // Insert new next of kin
-          const { error: nokInsertError } = await supabase
-            .from('next_of_kin')
-            .insert({
-              user_id: user.id,
-              full_name: nextOfKinData.full_name,
-              relationship: nextOfKinData.relationship || null,
-              phone_number: nextOfKinData.phone_number || null,
-              email: nextOfKinData.email || null,
-            });
+          const { error: nokInsertError } = await supabase.from("next_of_kin").insert({
+            user_id: user.id,
+            full_name: nextOfKinData.full_name,
+            relationship: nextOfKinData.relationship || null,
+            phone_number: nextOfKinData.phone_number || null,
+            email: nextOfKinData.email || null,
+          });
 
           if (nokInsertError) throw nokInsertError;
         }
       } else if (nextOfKinData.id) {
         // Delete next of kin if name is empty but record exists
-        const { error: nokDeleteError } = await supabase
-          .from('next_of_kin')
-          .delete()
-          .eq('id', nextOfKinData.id);
+        const { error: nokDeleteError } = await supabase.from("next_of_kin").delete().eq("id", nextOfKinData.id);
 
         if (nokDeleteError) throw nokDeleteError;
       }
@@ -484,7 +495,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
       onUserUpdated();
       onOpenChange(false);
     } catch (error) {
-      console.error('Error updating user:', error);
+      console.error("Error updating user:", error);
       toast({
         title: "Error",
         description: "Failed to update user information. Please try again.",
@@ -525,9 +536,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                       <User className="h-4 w-4" />
                       Personal Details
                     </CardTitle>
-                    <CardDescription>
-                      Basic personal information and account settings
-                    </CardDescription>
+                    <CardDescription>Basic personal information and account settings</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div>
@@ -535,7 +544,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                       <Input
                         id="full_name"
                         value={formData.full_name}
-                        onChange={(e) => handlePersonalInfoUpdate('full_name', e.target.value)}
+                        onChange={(e) => handlePersonalInfoUpdate("full_name", e.target.value)}
                         placeholder="John Doe"
                       />
                     </div>
@@ -547,7 +556,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                           id="date_of_birth"
                           type="date"
                           value={formData.date_of_birth}
-                          onChange={(e) => handlePersonalInfoUpdate('date_of_birth', e.target.value)}
+                          onChange={(e) => handlePersonalInfoUpdate("date_of_birth", e.target.value)}
                         />
                       </div>
                       <div>
@@ -556,7 +565,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                           id="email"
                           type="email"
                           value={formData.email}
-                          onChange={(e) => handlePersonalInfoUpdate('email', e.target.value)}
+                          onChange={(e) => handlePersonalInfoUpdate("email", e.target.value)}
                           placeholder="user@example.com"
                         />
                       </div>
@@ -565,9 +574,9 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <Label htmlFor="role">Role</Label>
-                        <Select 
-                          value={formData.role} 
-                          onValueChange={(value) => handlePersonalInfoUpdate('role', value)}
+                        <Select
+                          value={formData.role}
+                          onValueChange={(value) => handlePersonalInfoUpdate("role", value)}
                         >
                           <SelectTrigger>
                             <SelectValue />
@@ -580,9 +589,9 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                       </div>
                       <div>
                         <Label htmlFor="account_status">Account Status</Label>
-                        <Select 
-                          value={formData.account_locked ? "locked" : "active"} 
-                          onValueChange={(value) => handlePersonalInfoUpdate('account_locked', value === "locked")}
+                        <Select
+                          value={formData.account_locked ? "locked" : "active"}
+                          onValueChange={(value) => handlePersonalInfoUpdate("account_locked", value === "locked")}
                         >
                           <SelectTrigger>
                             <SelectValue />
@@ -605,9 +614,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                       <Contact className="h-4 w-4" />
                       Contact Information
                     </CardTitle>
-                    <CardDescription>
-                      Phone number and address details
-                    </CardDescription>
+                    <CardDescription>Phone number and address details</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div>
@@ -616,7 +623,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                         id="phone"
                         type="tel"
                         value={formData.phone}
-                        onChange={(e) => handlePersonalInfoUpdate('phone', e.target.value)}
+                        onChange={(e) => handlePersonalInfoUpdate("phone", e.target.value)}
                         placeholder="+1 (555) 123-4567"
                       />
                       <p className="text-xs text-muted-foreground mt-1">
@@ -629,7 +636,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                       <Input
                         id="address"
                         value={formData.address}
-                        onChange={(e) => handlePersonalInfoUpdate('address', e.target.value)}
+                        onChange={(e) => handlePersonalInfoUpdate("address", e.target.value)}
                         placeholder="123 Main St, City, State 12345, Country"
                       />
                     </div>
@@ -644,9 +651,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                       <Users className="h-4 w-4" />
                       Next of Kin
                     </CardTitle>
-                    <CardDescription>
-                      Emergency contact information
-                    </CardDescription>
+                    <CardDescription>Emergency contact information</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
@@ -655,15 +660,15 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                         <Input
                           id="nok_full_name"
                           value={nextOfKinData.full_name}
-                          onChange={(e) => handleNextOfKinUpdate('full_name', e.target.value)}
+                          onChange={(e) => handleNextOfKinUpdate("full_name", e.target.value)}
                           placeholder="Emergency contact name"
                         />
                       </div>
                       <div>
                         <Label htmlFor="nok_relationship">Relationship</Label>
-                        <Select 
-                          value={nextOfKinData.relationship || ""} 
-                          onValueChange={(value) => handleNextOfKinUpdate('relationship', value)}
+                        <Select
+                          value={nextOfKinData.relationship || ""}
+                          onValueChange={(value) => handleNextOfKinUpdate("relationship", value)}
                         >
                           <SelectTrigger>
                             <SelectValue placeholder="Select relationship" />
@@ -686,7 +691,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                         <Input
                           id="nok_phone"
                           value={nextOfKinData.phone_number}
-                          onChange={(e) => handleNextOfKinUpdate('phone_number', e.target.value)}
+                          onChange={(e) => handleNextOfKinUpdate("phone_number", e.target.value)}
                           placeholder="+1 (555) 123-4567"
                         />
                       </div>
@@ -696,7 +701,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                           id="nok_email"
                           type="email"
                           value={nextOfKinData.email}
-                          onChange={(e) => handleNextOfKinUpdate('email', e.target.value)}
+                          onChange={(e) => handleNextOfKinUpdate("email", e.target.value)}
                           placeholder="contact@example.com"
                         />
                       </div>
@@ -712,25 +717,24 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                       <DollarSign className="h-4 w-4" />
                       Loan Settings
                     </CardTitle>
-                    <CardDescription>
-                      Configure loan application eligibility for this user
-                    </CardDescription>
+                    <CardDescription>Configure loan application eligibility for this user</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div className="flex items-center justify-between">
                       <div className="space-y-0.5">
                         <Label htmlFor="loan-applications-toggle">Allow Loan Applications</Label>
                         <p className="text-sm text-muted-foreground">
-                          When enabled, this user can apply for loans. When disabled, they will see a message directing them to contact support.
+                          When enabled, this user can apply for loans. When disabled, they will see a message directing
+                          them to contact support.
                         </p>
                       </div>
-                      <Switch 
+                      <Switch
                         id="loan-applications-toggle"
                         checked={loanApplicationsAllowed}
                         onCheckedChange={setLoanApplicationsAllowed}
                       />
                     </div>
-                    
+
                     {!loanApplicationsAllowed && (
                       <Card className="bg-muted/50 border-muted">
                         <CardContent className="p-4">
@@ -739,7 +743,8 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                             <div className="space-y-1">
                               <p className="text-sm font-medium">Loan applications disabled</p>
                               <p className="text-sm text-muted-foreground">
-                                This user will see: "You are not qualified for a loan at this time. Please contact loans@guybank.com for more details."
+                                This user will see: "You are not qualified for a loan at this time. Please contact
+                                loans@capitalinvbank.com for more details."
                               </p>
                             </div>
                           </div>
@@ -748,7 +753,6 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                     )}
                   </CardContent>
                 </Card>
-
               </TabsContent>
 
               <TabsContent value="transfercodes" className="space-y-4 mt-0">
@@ -758,9 +762,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                       <Shield className="h-4 w-4" />
                       Transfer Codes
                     </CardTitle>
-                    <CardDescription>
-                      Configure transfer verification codes for international transfers
-                    </CardDescription>
+                    <CardDescription>Configure transfer verification codes for international transfers</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-6">
                     {/* Code 1 */}
@@ -772,13 +774,13 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                             Enable first verification code for international transfers
                           </p>
                         </div>
-                        <Switch 
+                        <Switch
                           id="code1-toggle"
                           checked={transferCodesData.code1Enabled}
-                          onCheckedChange={(checked) => handleTransferCodeUpdate('code1Enabled', checked)}
+                          onCheckedChange={(checked) => handleTransferCodeUpdate("code1Enabled", checked)}
                         />
                       </div>
-                      
+
                       {transferCodesData.code1Enabled && (
                         <div className="grid grid-cols-2 gap-4 pl-4 border-l-2 border-primary/20">
                           <div>
@@ -786,7 +788,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                             <Input
                               id="code1-name"
                               value={transferCodesData.code1Name}
-                              onChange={(e) => handleTransferCodeUpdate('code1Name', e.target.value.slice(0, 100))}
+                              onChange={(e) => handleTransferCodeUpdate("code1Name", e.target.value.slice(0, 100))}
                               placeholder="e.g., Transfer Security PIN"
                               maxLength={100}
                             />
@@ -796,7 +798,15 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                             <Input
                               id="code1-value"
                               value={transferCodesData.code1Value}
-                              onChange={(e) => handleTransferCodeUpdate('code1Value', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                              onChange={(e) =>
+                                handleTransferCodeUpdate(
+                                  "code1Value",
+                                  e.target.value
+                                    .toUpperCase()
+                                    .replace(/[^A-Z0-9]/g, "")
+                                    .slice(0, 10),
+                                )
+                              }
                               placeholder="ABC1234567"
                               maxLength={10}
                               className="font-mono"
@@ -815,13 +825,13 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                             Enable second verification code for international transfers
                           </p>
                         </div>
-                        <Switch 
+                        <Switch
                           id="code2-toggle"
                           checked={transferCodesData.code2Enabled}
-                          onCheckedChange={(checked) => handleTransferCodeUpdate('code2Enabled', checked)}
+                          onCheckedChange={(checked) => handleTransferCodeUpdate("code2Enabled", checked)}
                         />
                       </div>
-                      
+
                       {transferCodesData.code2Enabled && (
                         <div className="grid grid-cols-2 gap-4 pl-4 border-l-2 border-primary/20">
                           <div>
@@ -829,7 +839,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                             <Input
                               id="code2-name"
                               value={transferCodesData.code2Name}
-                              onChange={(e) => handleTransferCodeUpdate('code2Name', e.target.value.slice(0, 100))}
+                              onChange={(e) => handleTransferCodeUpdate("code2Name", e.target.value.slice(0, 100))}
                               placeholder="e.g., Anti-Fraud Code"
                               maxLength={100}
                             />
@@ -839,7 +849,15 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                             <Input
                               id="code2-value"
                               value={transferCodesData.code2Value}
-                              onChange={(e) => handleTransferCodeUpdate('code2Value', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                              onChange={(e) =>
+                                handleTransferCodeUpdate(
+                                  "code2Value",
+                                  e.target.value
+                                    .toUpperCase()
+                                    .replace(/[^A-Z0-9]/g, "")
+                                    .slice(0, 10),
+                                )
+                              }
                               placeholder="XYZ9876543"
                               maxLength={10}
                               className="font-mono"
@@ -858,14 +876,14 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                             Enable third verification code for international transfers
                           </p>
                         </div>
-                        <Switch 
+                        <Switch
                           id="code3-toggle"
                           checked={transferCodesData.code3Enabled}
-                          onCheckedChange={(checked) => handleTransferCodeUpdate('code3Enabled', checked)}
+                          onCheckedChange={(checked) => handleTransferCodeUpdate("code3Enabled", checked)}
                           disabled={true}
                         />
                       </div>
-                      
+
                       {transferCodesData.code3Enabled && (
                         <div className="grid grid-cols-2 gap-4 pl-4 border-l-2 border-primary/20">
                           <div>
@@ -873,7 +891,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                             <Input
                               id="code3-name"
                               value={transferCodesData.code3Name}
-                              onChange={(e) => handleTransferCodeUpdate('code3Name', e.target.value.slice(0, 100))}
+                              onChange={(e) => handleTransferCodeUpdate("code3Name", e.target.value.slice(0, 100))}
                               placeholder="e.g., Authorization Code"
                               maxLength={100}
                             />
@@ -883,7 +901,15 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                             <Input
                               id="code3-value"
                               value={transferCodesData.code3Value}
-                              onChange={(e) => handleTransferCodeUpdate('code3Value', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                              onChange={(e) =>
+                                handleTransferCodeUpdate(
+                                  "code3Value",
+                                  e.target.value
+                                    .toUpperCase()
+                                    .replace(/[^A-Z0-9]/g, "")
+                                    .slice(0, 10),
+                                )
+                              }
                               placeholder="DEF1122334"
                               maxLength={10}
                               className="font-mono"
@@ -903,15 +929,11 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                       <Shield className="h-4 w-4" />
                       Security Code Settings
                     </CardTitle>
-                    <CardDescription>
-                      View and manage security code lock status
-                    </CardDescription>
+                    <CardDescription>View and manage security code lock status</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     {loadingSecuritySettings ? (
-                      <div className="text-center py-8 text-muted-foreground">
-                        Loading security settings...
-                      </div>
+                      <div className="text-center py-8 text-muted-foreground">Loading security settings...</div>
                     ) : !securitySettings ? (
                       <Card className="bg-muted/50 border-muted">
                         <CardContent className="p-4">
@@ -945,11 +967,12 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                               )}
                             </div>
                           </div>
-                          
+
                           <div>
                             <Label className="text-muted-foreground">Account Lock Status</Label>
                             <div className="flex items-center gap-2 mt-1">
-                              {securitySettings.account_locked_until && new Date(securitySettings.account_locked_until) > new Date() ? (
+                              {securitySettings.account_locked_until &&
+                              new Date(securitySettings.account_locked_until) > new Date() ? (
                                 <>
                                   <AlertTriangle className="h-4 w-4 text-destructive" />
                                   <span className="text-sm font-medium text-destructive">Locked</span>
@@ -971,20 +994,18 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                               <div className="flex items-center gap-2 mt-1">
                                 <Clock className="h-4 w-4 text-muted-foreground" />
                                 <span className="text-sm">
-                                  {new Date(securitySettings.account_locked_until) > new Date() 
+                                  {new Date(securitySettings.account_locked_until) > new Date()
                                     ? new Date(securitySettings.account_locked_until).toLocaleString()
-                                    : 'Expired'}
+                                    : "Expired"}
                                 </span>
                               </div>
                             </div>
-                            
+
                             <div>
                               <Label className="text-muted-foreground">Failed Attempts</Label>
                               <div className="flex items-center gap-2 mt-1">
                                 <AlertCircle className="h-4 w-4 text-muted-foreground" />
-                                <span className="text-sm">
-                                  {securitySettings.failed_verification_attempts || 0}
-                                </span>
+                                <span className="text-sm">{securitySettings.failed_verification_attempts || 0}</span>
                               </div>
                             </div>
                           </div>
@@ -1008,13 +1029,13 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                                   <div className="space-y-1">
                                     <p className="text-sm font-medium">Temporary Security Lock Active</p>
                                     <p className="text-sm text-muted-foreground">
-                                      This user has been temporarily locked due to multiple failed security code attempts. 
-                                      You can clear this lock to allow immediate access.
+                                      This user has been temporarily locked due to multiple failed security code
+                                      attempts. You can clear this lock to allow immediate access.
                                     </p>
                                   </div>
                                 </div>
-                                <Button 
-                                  onClick={handleClearSecurityLock} 
+                                <Button
+                                  onClick={handleClearSecurityLock}
                                   disabled={loading}
                                   variant="destructive"
                                   size="sm"
@@ -1038,13 +1059,14 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                                   <div className="space-y-1">
                                     <p className="text-sm font-medium">Admin Override</p>
                                     <p className="text-sm text-muted-foreground">
-                                      Security code verification is currently enabled for this user. 
-                                      You can disable it if necessary. The user will be able to re-enable it later in their security settings.
+                                      Security code verification is currently enabled for this user. You can disable it
+                                      if necessary. The user will be able to re-enable it later in their security
+                                      settings.
                                     </p>
                                   </div>
                                 </div>
-                                <Button 
-                                  onClick={handleDisableSecurityCode} 
+                                <Button
+                                  onClick={handleDisableSecurityCode}
                                   disabled={disableSecurityCodeLoading}
                                   variant="outline"
                                   size="sm"
@@ -1069,15 +1091,11 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                       <Mail className="h-4 w-4" />
                       Email Two-Factor Authentication
                     </CardTitle>
-                    <CardDescription>
-                      View and manage email-based 2FA status
-                    </CardDescription>
+                    <CardDescription>View and manage email-based 2FA status</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     {loadingSecuritySettings ? (
-                      <div className="text-center py-8 text-muted-foreground">
-                        Loading security settings...
-                      </div>
+                      <div className="text-center py-8 text-muted-foreground">Loading security settings...</div>
                     ) : !securitySettings ? (
                       <Card className="bg-muted/50 border-muted">
                         <CardContent className="p-4">
@@ -1110,7 +1128,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                             )}
                           </div>
                         </div>
-                        
+
                         {securitySettings.email_2fa_enabled && (
                           <Card className="bg-amber-50 border-amber-200 dark:bg-amber-950/20 dark:border-amber-900/50">
                             <CardContent className="p-4">
@@ -1120,13 +1138,13 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                                   <div className="space-y-1">
                                     <p className="text-sm font-medium">Admin Override</p>
                                     <p className="text-sm text-muted-foreground">
-                                      Email 2FA is currently enabled for this user. 
-                                      You can disable it if necessary. The user will need to re-enable it from their security settings.
+                                      Email 2FA is currently enabled for this user. You can disable it if necessary. The
+                                      user will need to re-enable it from their security settings.
                                     </p>
                                   </div>
                                 </div>
-                                <Button 
-                                  onClick={handleDisableEmail2FA} 
+                                <Button
+                                  onClick={handleDisableEmail2FA}
                                   disabled={disableEmail2FALoading}
                                   variant="outline"
                                   size="sm"
@@ -1143,7 +1161,6 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                     )}
                   </CardContent>
                 </Card>
-
               </TabsContent>
 
               <TabsContent value="pwdres" className="space-y-4 mt-0">
@@ -1154,7 +1171,8 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                       Reset User Password
                     </CardTitle>
                     <CardDescription>
-                      Set a new password for this user. The user will be able to log in with this new password immediately.
+                      Set a new password for this user. The user will be able to log in with this new password
+                      immediately.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
@@ -1214,18 +1232,16 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                         </Button>
                       </div>
                       {confirmPassword && confirmPassword !== newPassword && (
-                        <p className="text-xs text-destructive mt-1">
-                          Passwords do not match
-                        </p>
+                        <p className="text-xs text-destructive mt-1">Passwords do not match</p>
                       )}
                     </div>
 
                     <Button
                       onClick={handleResetPassword}
                       disabled={
-                        resetPasswordLoading || 
-                        !newPassword || 
-                        !confirmPassword || 
+                        resetPasswordLoading ||
+                        !newPassword ||
+                        !confirmPassword ||
                         newPassword !== confirmPassword ||
                         newPassword.length < 8
                       }
