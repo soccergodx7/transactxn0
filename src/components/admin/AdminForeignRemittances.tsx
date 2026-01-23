@@ -5,10 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Globe, Check, X, Eye, Clock, AlertTriangle } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Globe, Check, X, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { formatAmount } from "@/lib/utils";
 import { AdminPendingExternalTransfers } from "./AdminPendingExternalTransfers";
@@ -19,10 +18,16 @@ interface ForeignRemittance {
   recipient_name: string;
   recipient_account: string;
   bank_name: string;
+  bank_address?: string;
   recipient_country: string;
+  recipient_address?: string;
   amount: number;
   currency: string;
-  purpose?: string;
+  purpose_of_transfer?: string;
+  swift_code?: string;
+  iban?: string;
+  correspondent_bank?: string;
+  priority?: string;
   status: string;
   created_at: string;
   reviewed_by?: string;
@@ -36,14 +41,10 @@ interface ForeignRemittance {
 }
 export const AdminForeignRemittances = () => {
   const {
-    user
-  } = useAuth();
-  const {
     toast
   } = useToast();
   const [remittances, setRemittances] = useState<ForeignRemittance[]>([]);
   const [loading, setLoading] = useState(false);
-  const [selectedRemittance, setSelectedRemittance] = useState<ForeignRemittance | null>(null);
   const [adminNotes, setAdminNotes] = useState("");
   const [detailsDialogRemittance, setDetailsDialogRemittance] = useState<ForeignRemittance | null>(null);
   useEffect(() => {
@@ -124,7 +125,6 @@ export const AdminForeignRemittances = () => {
           description: result.message || `Foreign remittance has been ${action} successfully.`
         });
         setAdminNotes("");
-        setSelectedRemittance(null);
         
         // Close dialog if requested (from dialog buttons, not quick action buttons)
         if (closeDialog) {
@@ -233,7 +233,6 @@ export const AdminForeignRemittances = () => {
                 <Button 
                   size="sm" 
                   onClick={() => {
-                    setSelectedRemittance(remittance);
                     setAdminNotes("");
                     handleApproval(remittance.id, 'approved');
                   }}
@@ -245,7 +244,6 @@ export const AdminForeignRemittances = () => {
                   variant="destructive" 
                   size="sm" 
                   onClick={() => {
-                    setSelectedRemittance(remittance);
                     setAdminNotes("");
                     handleApproval(remittance.id, 'rejected');
                   }}
@@ -357,8 +355,17 @@ export const AdminForeignRemittances = () => {
                   <div>
                     <h4 className="font-semibold mb-2">Transfer Details</h4>
                     <p><strong>Amount:</strong> {detailsDialogRemittance.currency} ${formatAmount(detailsDialogRemittance.amount)}</p>
-                    <p><strong>Purpose:</strong> {detailsDialogRemittance.purpose || 'Not specified'}</p>
-                    <p><strong>Country:</strong> {detailsDialogRemittance.recipient_country}</p>
+                    <p><strong>Purpose:</strong> {detailsDialogRemittance.purpose_of_transfer || 'Not specified'}</p>
+                    <p><strong>Priority:</strong> {detailsDialogRemittance.priority ? detailsDialogRemittance.priority.charAt(0).toUpperCase() + detailsDialogRemittance.priority.slice(1) : 'Normal'}</p>
+                  </div>
+
+                  <div>
+                    <h4 className="font-semibold mb-2">Banking Details</h4>
+                    <p><strong>SWIFT/BIC:</strong> {detailsDialogRemittance.swift_code || 'Not provided'}</p>
+                    <p><strong>IBAN:</strong> {detailsDialogRemittance.iban || 'Not applicable'}</p>
+                    {detailsDialogRemittance.correspondent_bank && (
+                      <p><strong>Correspondent Bank:</strong> {detailsDialogRemittance.correspondent_bank}</p>
+                    )}
                   </div>
                 </div>
                 
@@ -367,7 +374,13 @@ export const AdminForeignRemittances = () => {
                     <h4 className="font-semibold mb-2">Recipient Information</h4>
                     <p><strong>Name:</strong> {detailsDialogRemittance.recipient_name}</p>
                     <p><strong>Account:</strong> {detailsDialogRemittance.recipient_account}</p>
-                    <p><strong>Bank:</strong> {detailsDialogRemittance.bank_name}</p>
+                    <p><strong>Address:</strong> {detailsDialogRemittance.recipient_address || 'Not provided'}</p>
+                  </div>
+
+                  <div>
+                    <h4 className="font-semibold mb-2">Bank Information</h4>
+                    <p><strong>Bank Name:</strong> {detailsDialogRemittance.bank_name}</p>
+                    <p><strong>Bank Address:</strong> {detailsDialogRemittance.bank_address || 'Not provided'}</p>
                     <p><strong>Country:</strong> {detailsDialogRemittance.recipient_country}</p>
                   </div>
                 </div>
