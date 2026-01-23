@@ -189,6 +189,7 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
         p_recipient_name: formData.recipientName,
         p_recipient_account: formData.recipientAccount,
         p_recipient_bank: formData.bankName,
+        p_routing_code: formData.routingCode,
         p_description: formData.description || `External transfer to ${formData.recipientName}`,
       });
 
@@ -217,6 +218,15 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
         status: "pending",
         message: data.message || "Transfer submitted for admin approval",
       });
+
+      // Show account debit toast notification
+      toast({
+        title: "Account Debited",
+        description: `$${formatAmount(amount)} has been debited from your account pending admin approval.`,
+      });
+
+      // Transition to confirmation page
+      setTransferStep("confirmation");
     } catch (error) {
       console.error("Error processing external transfer:", error);
       toast({

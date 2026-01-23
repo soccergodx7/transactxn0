@@ -1255,6 +1255,7 @@ export type Database = {
           account_id: string
           amount: number
           balance_after: number | null
+          bank_name: string | null
           completed_at: string | null
           created_at: string
           created_by: string | null
@@ -1265,6 +1266,7 @@ export type Database = {
           reference_number: string | null
           reviewed_at: string | null
           reviewed_by: string | null
+          routing_code: string | null
           status: Database["public"]["Enums"]["transaction_status"]
           transaction_type: Database["public"]["Enums"]["transaction_type"]
         }
@@ -1272,6 +1274,7 @@ export type Database = {
           account_id: string
           amount: number
           balance_after?: number | null
+          bank_name?: string | null
           completed_at?: string | null
           created_at?: string
           created_by?: string | null
@@ -1282,6 +1285,7 @@ export type Database = {
           reference_number?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
+          routing_code?: string | null
           status?: Database["public"]["Enums"]["transaction_status"]
           transaction_type: Database["public"]["Enums"]["transaction_type"]
         }
@@ -1289,6 +1293,7 @@ export type Database = {
           account_id?: string
           amount?: number
           balance_after?: number | null
+          bank_name?: string | null
           completed_at?: string | null
           created_at?: string
           created_by?: string | null
@@ -1299,6 +1304,7 @@ export type Database = {
           reference_number?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
+          routing_code?: string | null
           status?: Database["public"]["Enums"]["transaction_status"]
           transaction_type?: Database["public"]["Enums"]["transaction_type"]
         }
@@ -1842,17 +1848,30 @@ export type Database = {
         }
         Returns: Json
       }
-      process_external_transfer: {
-        Args: {
-          p_amount: number
-          p_description?: string
-          p_from_account_id: string
-          p_recipient_account: string
-          p_recipient_bank: string
-          p_recipient_name: string
-        }
-        Returns: Json
-      }
+      process_external_transfer:
+        | {
+            Args: {
+              p_amount: number
+              p_description?: string
+              p_from_account_id: string
+              p_recipient_account: string
+              p_recipient_bank: string
+              p_recipient_name: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_amount: number
+              p_description?: string
+              p_from_account_id: string
+              p_recipient_account: string
+              p_recipient_bank: string
+              p_recipient_name: string
+              p_routing_code?: string
+            }
+            Returns: Json
+          }
       process_internal_transfer: {
         Args: {
           p_amount: number
