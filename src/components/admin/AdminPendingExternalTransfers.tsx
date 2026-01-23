@@ -24,6 +24,8 @@ interface PendingTransfer {
   user_email?: string;
   account_number?: string;
   account_type?: string;
+  bank_name?: string;
+  routing_code?: string;
 }
 
 export const AdminPendingExternalTransfers = () => {
@@ -74,7 +76,9 @@ export const AdminPendingExternalTransfers = () => {
           user_name: profiles?.full_name || 'Unknown',
           user_email: profiles?.email || '',
           account_number: accounts?.account_number || 'N/A',
-          account_type: accounts?.account_type || 'Unknown'
+          account_type: accounts?.account_type || 'Unknown',
+          bank_name: t.bank_name || 'N/A',
+          routing_code: t.routing_code || 'N/A'
         };
       });
 
@@ -270,6 +274,14 @@ export const AdminPendingExternalTransfers = () => {
                     <p><strong>Amount:</strong> ${formatAmount(selectedTransfer.amount)}</p>
                     <p><strong>Recipient:</strong> {selectedTransfer.recipient_name}</p>
                     <p><strong>Account:</strong> {selectedTransfer.recipient_account}</p>
+                  </div>
+                  
+                  <div className="col-span-2">
+                    <h4 className="font-semibold mb-2">Recipient Bank Details</h4>
+                    <div className="grid grid-cols-2 gap-2">
+                      <p><strong>Bank Name:</strong> {selectedTransfer.bank_name}</p>
+                      <p><strong>Routing/Sort Code:</strong> {selectedTransfer.routing_code}</p>
+                    </div>
                   </div>
                 </div>
                 
