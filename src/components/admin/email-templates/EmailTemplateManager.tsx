@@ -129,6 +129,8 @@ export const EmailTemplateManager = () => {
         return 'Credit Alert Template';
       case 'debit_alert':
         return 'Debit Alert Template';
+      case 'account_application_verification':
+        return 'Account Application Verification';
       default:
         return templateName.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
     }
@@ -140,6 +142,8 @@ export const EmailTemplateManager = () => {
         return 'Used for deposits, loan disbursements, and refunds';
       case 'debit_alert':
         return 'Used for withdrawals, bill payments, and transfers';
+      case 'account_application_verification':
+        return 'Email verification code sent during account application process';
       default:
         return 'Custom email template';
     }
@@ -288,6 +292,23 @@ export const EmailTemplateManager = () => {
                   <div className="space-y-1 text-sm">
                     <div><code className="bg-muted px-1 rounded">{"{account_number}"}</code> - Account number</div>
                     <div><code className="bg-muted px-1 rounded">{"{new_balance}"}</code> - Balance after transaction</div>
+                  </div>
+                </div>
+                <div>
+                  <h4 className="font-medium mb-3 text-foreground">2FA Variables</h4>
+                  <div className="space-y-1 text-sm">
+                    <div><code className="bg-muted px-1 rounded">{"{verification_code}"}</code> - The 6-digit verification code</div>
+                    <div><code className="bg-muted px-1 rounded">{"{login_ip}"}</code> - IP address of login attempt</div>
+                    <div><code className="bg-muted px-1 rounded">{"{login_location}"}</code> - Approximate location</div>
+                    <div><code className="bg-muted px-1 rounded">{"{login_time}"}</code> - Time of login attempt</div>
+                  </div>
+                </div>
+                <div>
+                  <h4 className="font-medium mb-3 text-foreground">Application Variables</h4>
+                  <div className="space-y-1 text-sm">
+                    <div><code className="bg-muted px-1 rounded">{"{verification_code}"}</code> - 6-digit verification code</div>
+                    <div><code className="bg-muted px-1 rounded">{"{expiry_time}"}</code> - Code expiry time (e.g., "15 minutes")</div>
+                    <div><code className="bg-muted px-1 rounded">{"{applicant_email}"}</code> - Applicant's email address</div>
                   </div>
                 </div>
               </div>
