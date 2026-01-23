@@ -422,7 +422,16 @@ export const InternationalTransfer = () => {
         </div>
       </div>
 
-      <Tabs defaultValue="create" className="space-y-6">
+      {/* Conditionally render: Form/History Tabs OR Confirmation */}
+      {transferStep === 'confirmation' && transferResult ? (
+        <TransferConfirmation
+          transferType="international"
+          transferData={transferResult}
+          onReturnToTransfers={resetForm}
+          onReturnToDashboard={() => window.location.href = '/dashboard'}
+        />
+      ) : (
+        <Tabs defaultValue="create" className="space-y-6">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="create" className="flex items-center gap-2">
             <Send className="h-4 w-4" />
@@ -732,7 +741,8 @@ export const InternationalTransfer = () => {
             </CardContent>
           </Card>
         </TabsContent>
-      </Tabs>
+        </Tabs>
+      )}
 
       {/* Review Modal */}
       <TransferReviewModal
@@ -783,16 +793,6 @@ export const InternationalTransfer = () => {
         }}
         userId={user?.id}
       />
-
-      {/* Confirmation Page */}
-      {transferStep === 'confirmation' && transferResult && (
-        <TransferConfirmation
-          transferType="international"
-          transferData={transferResult}
-          onReturnToTransfers={resetForm}
-          onReturnToDashboard={resetForm}
-        />
-      )}
 
       {/* Transfer Limit Exceeded Modal */}
       {limitExceededData && (
