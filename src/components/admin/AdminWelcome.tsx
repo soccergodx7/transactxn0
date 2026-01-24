@@ -43,7 +43,7 @@ export const AdminWelcome = ({ admin, onLogout, isLoggingOut, onSettingsClick }:
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-primary flex items-center space-x-1 sm:space-x-2">
               <Shield className="h-6 w-6 sm:h-8 sm:w-8 flex-shrink-0" />
-              <span className="truncate">Admin Console</span>
+              <span className="truncate">{admin.name}</span>
             </h1>
             <p className="text-sm sm:text-base text-muted-foreground truncate">{admin.email}</p>
             <Badge variant="secondary" className="mt-1">

@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Monitor, Smartphone, Send } from "lucide-react";
+import { ArrowLeft, Monitor, Smartphone, Send, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 interface EmailTemplate {
   id: string;
@@ -23,6 +26,9 @@ interface TemplatePreviewProps {
 
 export const TemplatePreview = ({ template, onClose }: TemplatePreviewProps) => {
   const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("desktop");
+  const [testEmail, setTestEmail] = useState("");
+  const [sendingTest, setSendingTest] = useState(false);
+  const { toast } = useToast();
 
   // Sample data for preview
   const sampleData = {
@@ -58,8 +64,63 @@ export const TemplatePreview = ({ template, onClose }: TemplatePreviewProps) => 
         return 'Credit Alert Template';
       case 'debit_alert':
         return 'Debit Alert Template';
+      case 'crypto_deposit_pending':
+        return 'Crypto Deposit Pending Template';
+      case 'crypto_deposit_approved':
+        return 'Crypto Deposit Approved Template';
       default:
         return templateName.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    if (!testEmail) {
+      toast({ 
+        title: "Error", 
+        description: "Please enter an email address",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(testEmail)) {
+      toast({ 
+        title: "Error", 
+        description: "Please enter a valid email address",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setSendingTest(true);
+    try {
+      const { error } = await supabase.functions.invoke('send-email-smtp', {
+        body: {
+          to: testEmail,
+          subject: `[TEST] ${processedSubject}`,
+          html: processedHtml,
+          from_name: sampleData.bank_name
+        }
+      });
+
+      if (error) throw error;
+
+      toast({ 
+        title: "Success", 
+        description: `Test email sent successfully to ${testEmail}` 
+      });
+      setTestEmail("");
+    } catch (error: any) {
+      console.error('Failed to send test email:', error);
+      toast({ 
+        title: "Error", 
+        description: error?.message || "Failed to send test email. Please check your email settings.",
+        variant: "destructive"
+      });
+    } finally {
+      setSendingTest(false);
     }
   };
 
@@ -197,13 +258,37 @@ export const TemplatePreview = ({ template, onClose }: TemplatePreviewProps) => 
               <CardTitle>Test Email</CardTitle>
               <CardDescription>Send a test email to verify the template</CardDescription>
             </CardHeader>
-            <CardContent>
-              <Button className="w-full flex items-center gap-1" disabled>
-                <Send className="w-4 h-4" />
-                Send Test Email
+            <CardContent className="space-y-3">
+              <Input
+                type="email"
+                placeholder="Enter email address"
+                value={testEmail}
+                onChange={(e) => setTestEmail(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !sendingTest && testEmail) {
+                    handleSendTestEmail();
+                  }
+                }}
+              />
+              <Button 
+                className="w-full flex items-center gap-2" 
+                onClick={handleSendTestEmail}
+                disabled={sendingTest || !testEmail}
+              >
+                {sendingTest ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Sending...
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4" />
+                    Send Test Email
+                  </>
+                )}
               </Button>
-              <p className="text-xs text-muted-foreground mt-2">
-                Test email functionality coming soon
+              <p className="text-xs text-muted-foreground">
+                The test email will be sent with sample data
               </p>
             </CardContent>
           </Card>

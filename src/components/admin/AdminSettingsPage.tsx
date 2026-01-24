@@ -443,13 +443,14 @@ export const AdminSettingsPage = () => {
                 Manage administrator accounts, security settings, and access controls
               </CardDescription>
             </div>
-            <Dialog open={showAddAdminDialog} onOpenChange={setShowAddAdminDialog}>
-              <DialogTrigger asChild>
-                <Button>
-                  <UserPlus className="h-4 w-4 mr-2" />
-                  Add Administrator
-                </Button>
-              </DialogTrigger>
+            {currentUserIsDefaultAdmin && (
+              <Dialog open={showAddAdminDialog} onOpenChange={setShowAddAdminDialog}>
+                <DialogTrigger asChild>
+                  <Button>
+                    <UserPlus className="h-4 w-4 mr-2" />
+                    Add Administrator
+                  </Button>
+                </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Create New Administrator</DialogTitle>
@@ -511,6 +512,7 @@ export const AdminSettingsPage = () => {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+            )}
           </div>
         </CardHeader>
         <CardContent>
