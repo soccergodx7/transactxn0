@@ -137,6 +137,10 @@ export const EmailTemplateManager = () => {
         return 'Application Approved Notification';
       case 'application_rejected':
         return 'Application Rejected Notification';
+      case 'crypto_deposit_pending':
+        return 'Crypto Deposit Pending Confirmation';
+      case 'crypto_deposit_approved':
+        return 'Crypto Deposit Approved Notification';
       default:
         return templateName.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
     }
@@ -156,6 +160,10 @@ export const EmailTemplateManager = () => {
         return 'Sent when an account application is approved with account details';
       case 'application_rejected':
         return 'Sent when an account application is rejected with reason';
+      case 'crypto_deposit_pending':
+        return 'Sent when a user submits a crypto deposit for approval';
+      case 'crypto_deposit_approved':
+        return 'Sent when a crypto deposit is approved by admin with balance';
       default:
         return 'Custom email template';
     }

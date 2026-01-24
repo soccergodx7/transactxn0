@@ -343,6 +343,21 @@ export const Deposits = () => {
 
       if (error) throw error;
 
+      // Send pending confirmation email
+      try {
+        if (depositData?.id) {
+          await supabase.functions.invoke('send-crypto-deposit-email', {
+            body: {
+              deposit_id: depositData.id,
+              email_type: 'pending'
+            }
+          });
+        }
+      } catch (emailError) {
+        console.error('Failed to send crypto deposit pending email:', emailError);
+        // Don't fail the deposit submission if email fails
+      }
+
       toast({ title: "Success", description: "Crypto deposit recorded successfully. Awaiting admin approval." });
       setCryptoForm({ account_id: "", crypto_type: "", amount: "", transaction_hash: "" });
       fetchCryptoDepositsHistory();

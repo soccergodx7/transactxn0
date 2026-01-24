@@ -302,6 +302,22 @@ export const AdminDeposits = () => {
         throw new Error(result.error);
       }
 
+      // Send approval confirmation email
+      if (status === 'approved') {
+        try {
+          await supabase.functions.invoke('send-crypto-deposit-email', {
+            body: {
+              deposit_id: depositId,
+              email_type: 'approved'
+            }
+          });
+          console.log('Crypto deposit approval email sent');
+        } catch (emailError) {
+          console.error('Failed to send crypto deposit approval email:', emailError);
+          // Don't fail the approval if email fails
+        }
+      }
+
       toast({ title: "Success", description: "Crypto deposit status updated successfully" });
       fetchCryptoDeposits();
     } catch (error) {
