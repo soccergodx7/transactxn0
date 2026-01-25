@@ -47,6 +47,7 @@ export type Database = {
           next_of_kin_name: string
           next_of_kin_phone: string
           next_of_kin_relationship: string
+          password_hash: string | null
           phone_number: string
           postal_code: string
           proof_of_address_date: string | null
@@ -98,6 +99,7 @@ export type Database = {
           next_of_kin_name: string
           next_of_kin_phone: string
           next_of_kin_relationship: string
+          password_hash?: string | null
           phone_number: string
           postal_code: string
           proof_of_address_date?: string | null
@@ -149,6 +151,7 @@ export type Database = {
           next_of_kin_name?: string
           next_of_kin_phone?: string
           next_of_kin_relationship?: string
+          password_hash?: string | null
           phone_number?: string
           postal_code?: string
           proof_of_address_date?: string | null

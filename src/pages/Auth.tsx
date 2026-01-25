@@ -384,7 +384,10 @@ const Auth = () => {
         setEmail2FAAttempts(0);
         setTempUserId(null);
         setValidatedCredentials(null);
-        // Navigation will happen automatically via useAuth
+        
+        // Navigate directly to dashboard after successful 2FA verification
+        // Don't rely on useEffect as it may not trigger immediately
+        navigate("/dashboard");
       } else {
         setErrors([signInError.message]);
       }

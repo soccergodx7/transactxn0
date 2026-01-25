@@ -420,27 +420,52 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
 
     setLoading(true);
     try {
-      // Update profile including transfer codes
+      // Check if email has changed - if so, use the edge function to update both auth and profile
+      const emailChanged = formData.email !== user.email;
+      
+      if (emailChanged) {
+        const { data: emailUpdateResult, error: emailUpdateError } = await supabase.functions.invoke(
+          'admin-update-user-email',
+          {
+            body: {
+              user_id: user.id,
+              new_email: formData.email
+            }
+          }
+        );
+
+        if (emailUpdateError || !emailUpdateResult?.success) {
+          throw new Error(emailUpdateResult?.error || 'Failed to update email');
+        }
+      }
+
+      // Update profile (excluding email if it was already updated via edge function)
+      const profileUpdate: Record<string, any> = {
+        full_name: formData.full_name,
+        phone: formData.phone || null,
+        date_of_birth: formData.date_of_birth || null,
+        address: formData.address || null,
+        account_locked: formData.account_locked,
+        loan_applications_allowed: loanApplicationsAllowed,
+        transfer_code_1_enabled: transferCodesData.code1Enabled,
+        transfer_code_1_name: transferCodesData.code1Enabled ? transferCodesData.code1Name : null,
+        transfer_code_1_value: transferCodesData.code1Enabled ? transferCodesData.code1Value : null,
+        transfer_code_2_enabled: transferCodesData.code2Enabled,
+        transfer_code_2_name: transferCodesData.code2Enabled ? transferCodesData.code2Name : null,
+        transfer_code_2_value: transferCodesData.code2Enabled ? transferCodesData.code2Value : null,
+        transfer_code_3_enabled: transferCodesData.code3Enabled,
+        transfer_code_3_name: transferCodesData.code3Enabled ? transferCodesData.code3Name : null,
+        transfer_code_3_value: transferCodesData.code3Enabled ? transferCodesData.code3Value : null,
+      };
+
+      // Only include email in profile update if it wasn't changed (edge function handles it)
+      if (!emailChanged) {
+        profileUpdate.email = formData.email;
+      }
+
       const { error: profileError } = await supabase
         .from("profiles")
-        .update({
-          email: formData.email,
-          full_name: formData.full_name,
-          phone: formData.phone || null,
-          date_of_birth: formData.date_of_birth || null,
-          address: formData.address || null,
-          account_locked: formData.account_locked,
-          loan_applications_allowed: loanApplicationsAllowed,
-          transfer_code_1_enabled: transferCodesData.code1Enabled,
-          transfer_code_1_name: transferCodesData.code1Enabled ? transferCodesData.code1Name : null,
-          transfer_code_1_value: transferCodesData.code1Enabled ? transferCodesData.code1Value : null,
-          transfer_code_2_enabled: transferCodesData.code2Enabled,
-          transfer_code_2_name: transferCodesData.code2Enabled ? transferCodesData.code2Name : null,
-          transfer_code_2_value: transferCodesData.code2Enabled ? transferCodesData.code2Value : null,
-          transfer_code_3_enabled: transferCodesData.code3Enabled,
-          transfer_code_3_name: transferCodesData.code3Enabled ? transferCodesData.code3Name : null,
-          transfer_code_3_value: transferCodesData.code3Enabled ? transferCodesData.code3Value : null,
-        })
+        .update(profileUpdate)
         .eq("id", user.id);
 
       if (profileError) throw profileError;
@@ -489,16 +514,18 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
 
       toast({
         title: "User Updated",
-        description: "User information has been updated successfully.",
+        description: emailChanged 
+          ? "User information and email updated successfully. The user can now login with their new email."
+          : "User information has been updated successfully.",
       });
 
       onUserUpdated();
       onOpenChange(false);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error updating user:", error);
       toast({
         title: "Error",
-        description: "Failed to update user information. Please try again.",
+        description: error?.message || "Failed to update user information. Please try again.",
         variant: "destructive",
       });
     } finally {
