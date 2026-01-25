@@ -83,12 +83,15 @@ const handler = async (req: Request): Promise<Response> => {
         const senderEmail = from_email || settings.smtp_from_email || settings.smtp_username!;
         const senderName = from_name || settings.smtp_from_name || bankName;
 
+        // Minify HTML to prevent Quoted-Printable encoding issues (=20 artifacts)
+        const minifiedHtml = html.replace(/\n/g, '').replace(/\s{2,}/g, ' ').trim();
+
         await client.send({
           from: `${senderName} <${senderEmail}>`,
           to: toAddresses,
           subject: subject,
           content: text || "Please view this email in an HTML-capable client.",
-          html: html,
+          html: minifiedHtml,
         });
 
         await client.close();

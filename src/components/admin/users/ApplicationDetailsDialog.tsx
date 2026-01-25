@@ -49,23 +49,31 @@ export const ApplicationDetailsDialog = ({
   const handleApprove = async () => {
     try {
       setProcessing(true);
-      const { data, error } = await supabase.rpc('approve_account_application', {
-        p_application_id: application.id,
-        p_admin_notes: adminNotes || null,
+      
+      // Use the new edge function that creates user account automatically
+      const { data, error } = await supabase.functions.invoke('approve-account-application', {
+        body: {
+          application_id: application.id,
+          admin_notes: adminNotes || null,
+        }
       });
 
       if (error) throw error;
+      
+      if (!data?.success) {
+        throw new Error(data?.error || 'Failed to approve application');
+      }
 
-      // Send approval email notification
+      // Send approval email notification with account details
       try {
-        const result = data as any;
         await supabase.functions.invoke('send-application-decision', {
           body: {
             application_id: application.id,
             decision: 'approved',
-            account_number: result?.account_number,
+            account_number: data.account_number,
             account_type: application.account_type,
             username: application.desired_username,
+            temporary_password: data.temporary_password,
             admin_notes: adminNotes,
           }
         });
@@ -76,7 +84,7 @@ export const ApplicationDetailsDialog = ({
 
       toast({
         title: "Success",
-        description: "Application approved successfully and notification sent",
+        description: `Application approved! Account ${data.account_number} created. User can login with their email.`,
       });
 
       onUpdate();

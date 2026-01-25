@@ -30,8 +30,7 @@ const handler = async (req: Request): Promise<Response> => {
       .from('crypto_deposits')
       .select(`
         *,
-        profiles:user_id (full_name, email),
-        accounts:account_id (account_number, account_type, balance)
+        accounts:account_id (account_number, account_type, balance, user_id)
       `)
       .eq('id', deposit_id)
       .single();
@@ -41,10 +40,23 @@ const handler = async (req: Request): Promise<Response> => {
       throw new Error('Deposit not found');
     }
 
-    const userEmail = deposit.profiles?.email;
-    const userName = deposit.profiles?.full_name || 'Valued Customer';
+    // Get user profile separately using the account's user_id
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from('profiles')
+      .select('full_name, email')
+      .eq('id', deposit.accounts?.user_id || deposit.user_id)
+      .single();
+
+    if (profileError) {
+      console.error('Error fetching profile:', profileError);
+    }
+
+    const userEmail = profile?.email;
+    const userName = profile?.full_name || 'Valued Customer';
+
     
     if (!userEmail) {
+      console.error('User email not found for deposit:', deposit_id);
       throw new Error('User email not found');
     }
 
