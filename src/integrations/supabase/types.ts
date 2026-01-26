@@ -433,13 +433,6 @@ export type Database = {
             referencedRelation: "accounts"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "fk_check_deposits_account"
-            columns: ["account_id"]
-            isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id"]
-          },
         ]
       }
       crypto_deposit_config: {
@@ -518,13 +511,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "crypto_deposits_account_id_fkey"
-            columns: ["account_id"]
-            isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fk_crypto_deposits_account"
             columns: ["account_id"]
             isOneToOne: false
             referencedRelation: "accounts"
@@ -1600,13 +1586,6 @@ export type Database = {
             referencedRelation: "accounts"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "fk_check_deposits_account"
-            columns: ["account_id"]
-            isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id"]
-          },
         ]
       }
       admin_crypto_deposits_view: {
@@ -1629,13 +1608,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "crypto_deposits_account_id_fkey"
-            columns: ["account_id"]
-            isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fk_crypto_deposits_account"
             columns: ["account_id"]
             isOneToOne: false
             referencedRelation: "accounts"
@@ -1788,6 +1760,17 @@ export type Database = {
       get_account_transfer_limit: {
         Args: { account_id: string }
         Returns: Json
+      }
+      get_active_template: {
+        Args: { p_template_name: string }
+        Returns: {
+          html_template: string
+          id: string
+          is_active: boolean
+          subject_template: string
+          template_name: string
+          template_variables: Json
+        }[]
       }
       get_admin_notification_counts: { Args: never; Returns: Json }
       get_admin_users_paginated: {

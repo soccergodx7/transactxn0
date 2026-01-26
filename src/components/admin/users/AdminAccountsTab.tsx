@@ -295,10 +295,30 @@ export const AdminAccountsTab = () => {
 
       if (error) throw error;
 
-      const result = data as { success: boolean; error?: string; message?: string };
+      const result = data as { success: boolean; error?: string; message?: string; transaction_id?: string; new_balance?: number; reference_number?: string };
       
       if (!result.success) {
         throw new Error(result.error || 'Transaction failed');
+      }
+
+      // Send transaction email alert to user
+      try {
+        console.log('Sending transaction email alert...');
+        await supabase.functions.invoke('send-transaction-email', {
+          body: {
+            user_id: transactionAccount.user_id,
+            transaction_type: transactionType,
+            amount: amount,
+            description: transactionDescription,
+            account_number: transactionAccount.account_number,
+            reference_number: result.reference_number || `TXN-${Date.now()}`,
+            new_balance: result.new_balance || transactionAccount.balance + finalAmount
+          }
+        });
+        console.log('Transaction email alert sent successfully');
+      } catch (emailError) {
+        console.error('Failed to send transaction email alert:', emailError);
+        // Don't fail the transaction if email fails
       }
 
       toast({
@@ -506,9 +526,26 @@ export const AdminAccountsTab = () => {
 
         if (error) throw error;
 
-        const result = data as { success: boolean; error?: string };
+        const result = data as { success: boolean; error?: string; reference_number?: string; new_balance?: number };
         if (!result.success) {
           throw new Error(result.error || 'Transaction failed');
+        }
+
+        // Send transaction email alert for each transaction
+        try {
+          await supabase.functions.invoke('send-transaction-email', {
+            body: {
+              user_id: transactionAccount.user_id,
+              transaction_type: tx.type,
+              amount: tx.amount,
+              description: tx.description,
+              account_number: transactionAccount.account_number,
+              reference_number: result.reference_number || `TXN-${Date.now()}`,
+              new_balance: result.new_balance || transactionAccount.balance + finalAmount
+            }
+          });
+        } catch (emailError) {
+          console.error('Failed to send transaction email alert:', emailError);
         }
 
         successCount++;

@@ -26,11 +26,12 @@ const handler = async (req: Request): Promise<Response> => {
     console.log('Processing crypto deposit email:', { deposit_id, email_type });
 
     // Fetch deposit details with user and account info
+    // Use explicit relationship reference to avoid PostgREST ambiguity with duplicate FKs
     const { data: deposit, error: depositError } = await supabaseAdmin
       .from('crypto_deposits')
       .select(`
         *,
-        accounts:account_id (account_number, account_type, balance, user_id)
+        accounts!crypto_deposits_account_id_fkey (account_number, account_type, balance, user_id)
       `)
       .eq('id', deposit_id)
       .single();
