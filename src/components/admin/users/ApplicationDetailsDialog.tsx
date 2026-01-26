@@ -24,7 +24,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { CheckCircle, XCircle, ExternalLink, User, Building, Shield, DollarSign, FileText, Users } from "lucide-react";
+import { CheckCircle, XCircle, ExternalLink, User, Building, Shield, DollarSign, FileText, Users, Download, Eye } from "lucide-react";
 
 interface ApplicationDetailsDialogProps {
   application: any;
@@ -284,38 +284,125 @@ export const ApplicationDetailsDialog = ({
                     Identity Verification
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-2">
+                <CardContent className="space-y-4">
                   <InfoRow label="ID Type" value={application.id_type} />
                   <InfoRow label="ID Number" value={application.id_number} />
                   <InfoRow label="Full Name on ID" value={application.id_full_name} />
-                  <div className="py-2 border-b">
-                    <div className="text-sm font-medium text-muted-foreground mb-2">ID Document</div>
+                  
+                  {/* ID Document Preview */}
+                  <div className="py-3 border-b">
+                    <div className="text-sm font-medium text-muted-foreground mb-3">ID Document</div>
                     {application.id_document_url ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => window.open(application.id_document_url, '_blank')}
-                      >
-                        <ExternalLink className="h-4 w-4 mr-2" />
-                        View ID Document
-                      </Button>
+                      <div className="space-y-3">
+                        {/* Image Preview */}
+                        <div className="relative w-full max-w-sm bg-muted rounded-lg overflow-hidden border">
+                          <img
+                            src={application.id_document_url}
+                            alt="ID Document"
+                            className="w-full h-40 object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                            onClick={() => window.open(application.id_document_url, '_blank')}
+                            onError={(e) => {
+                              // If image fails to load, show placeholder
+                              (e.target as HTMLImageElement).style.display = 'none';
+                              (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
+                            }}
+                          />
+                          <div className="hidden w-full h-40 flex items-center justify-center text-muted-foreground text-sm">
+                            Preview not available
+                          </div>
+                          <div className="absolute top-2 right-2 bg-black/50 text-white text-xs px-2 py-1 rounded">
+                            Click to view
+                          </div>
+                        </div>
+                        {/* Action Buttons */}
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => window.open(application.id_document_url, '_blank')}
+                          >
+                            <Eye className="h-4 w-4 mr-2" />
+                            View Full Size
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              const link = document.createElement('a');
+                              link.href = application.id_document_url;
+                              link.download = `id-document-${application.reference_number}`;
+                              link.target = '_blank';
+                              document.body.appendChild(link);
+                              link.click();
+                              document.body.removeChild(link);
+                            }}
+                          >
+                            <Download className="h-4 w-4 mr-2" />
+                            Download
+                          </Button>
+                        </div>
+                      </div>
                     ) : (
                       <span className="text-sm text-muted-foreground">Not uploaded</span>
                     )}
                   </div>
+
                   <InfoRow label="Proof of Address Type" value={application.proof_of_address_type} />
                   <InfoRow label="Proof of Address Date" value={application.proof_of_address_date} />
-                  <div className="py-2">
-                    <div className="text-sm font-medium text-muted-foreground mb-2">Proof of Address</div>
+                  
+                  {/* Proof of Address Preview */}
+                  <div className="py-3">
+                    <div className="text-sm font-medium text-muted-foreground mb-3">Proof of Address</div>
                     {application.proof_of_address_url ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => window.open(application.proof_of_address_url, '_blank')}
-                      >
-                        <ExternalLink className="h-4 w-4 mr-2" />
-                        View Address Proof
-                      </Button>
+                      <div className="space-y-3">
+                        {/* Image Preview */}
+                        <div className="relative w-full max-w-sm bg-muted rounded-lg overflow-hidden border">
+                          <img
+                            src={application.proof_of_address_url}
+                            alt="Proof of Address"
+                            className="w-full h-40 object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                            onClick={() => window.open(application.proof_of_address_url, '_blank')}
+                            onError={(e) => {
+                              // If image fails to load, show placeholder
+                              (e.target as HTMLImageElement).style.display = 'none';
+                              (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
+                            }}
+                          />
+                          <div className="hidden w-full h-40 flex items-center justify-center text-muted-foreground text-sm">
+                            Preview not available
+                          </div>
+                          <div className="absolute top-2 right-2 bg-black/50 text-white text-xs px-2 py-1 rounded">
+                            Click to view
+                          </div>
+                        </div>
+                        {/* Action Buttons */}
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => window.open(application.proof_of_address_url, '_blank')}
+                          >
+                            <Eye className="h-4 w-4 mr-2" />
+                            View Full Size
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              const link = document.createElement('a');
+                              link.href = application.proof_of_address_url;
+                              link.download = `proof-of-address-${application.reference_number}`;
+                              link.target = '_blank';
+                              document.body.appendChild(link);
+                              link.click();
+                              document.body.removeChild(link);
+                            }}
+                          >
+                            <Download className="h-4 w-4 mr-2" />
+                            Download
+                          </Button>
+                        </div>
+                      </div>
                     ) : (
                       <span className="text-sm text-muted-foreground">Not uploaded</span>
                     )}

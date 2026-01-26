@@ -41,6 +41,7 @@ const Auth = () => {
   const [successMessage, setSuccessMessage] = useState("");
   const [showFrozenAccountDialog, setShowFrozenAccountDialog] = useState(false);
   const [isAccountLocked, setIsAccountLocked] = useState(false);
+  const [loginAttemptWarning, setLoginAttemptWarning] = useState<string | null>(null);
 
   // Security Code states
   const [requiresSecurityCode, setRequiresSecurityCode] = useState(false);
@@ -111,6 +112,7 @@ const Auth = () => {
     e.preventDefault();
     setErrors([]);
     setSuccessMessage("");
+    setLoginAttemptWarning(null);
     const validationErrors = validateForm();
     if (validationErrors.length > 0) {
       setErrors(validationErrors);
@@ -127,8 +129,33 @@ const Auth = () => {
       if (signInError) {
         console.error('Sign in error:', signInError);
         
-        // After failed login, check if it's due to account being locked
+        // Track failed login attempt
         if (signInError.message.includes('Invalid login credentials')) {
+          try {
+            const { data: failedLoginData } = await supabase.functions.invoke(
+              'track-failed-login',
+              { body: { email: formData.email } }
+            );
+            
+            console.log('Failed login tracking result:', failedLoginData);
+            
+            // Check if account is now locked
+            if (failedLoginData?.locked) {
+              const lockedUntil = new Date(failedLoginData.locked_until);
+              setErrors([`Your account has been temporarily locked due to multiple failed login attempts. Please try again after ${lockedUntil.toLocaleString()}.`]);
+              setValidatingSecurityCodeFlow(false);
+              setIsLoading(false);
+              return;
+            }
+            
+            // Show warning on 2nd failed attempt
+            if (failedLoginData?.warning_shown) {
+              setLoginAttemptWarning('Warning: One more failed attempt will lock your account for 30 minutes.');
+            }
+          } catch (trackError) {
+            console.error('Error tracking failed login:', trackError);
+          }
+          
           // Check account status after authentication failure
           const { data: statusData } = await supabase.functions.invoke(
             'check-account-status',
@@ -157,6 +184,24 @@ const Auth = () => {
           setErrors([signInError.message]);
         }
         return;
+      }
+      
+      // Successful login - reset any failed attempt counters
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData?.session?.user?.id) {
+          // Reset login attempts on successful login
+          await supabase
+            .from('user_security')
+            .update({ 
+              login_attempts: 0, 
+              account_locked_until: null,
+              updated_at: new Date().toISOString()
+            })
+            .eq('user_id', sessionData.session.user.id);
+        }
+      } catch (resetError) {
+        console.error('Error resetting login attempts:', resetError);
       }
       
       // After successful authentication, check if security code or email 2FA is required
@@ -683,6 +728,14 @@ const Auth = () => {
                           <ul className="list-disc pl-4 space-y-1">
                             {errors.map((error, index) => <li key={index}>{error}</li>)}
                           </ul>
+                        </AlertDescription>
+                      </Alert>}
+
+                    {/* Login Attempt Warning */}
+                    {loginAttemptWarning && <Alert className="mb-4 border-yellow-300 bg-yellow-50">
+                        <AlertCircle className="h-4 w-4 text-yellow-600" />
+                        <AlertDescription className="text-yellow-700 font-medium">
+                          {loginAttemptWarning}
                         </AlertDescription>
                       </Alert>}
 
