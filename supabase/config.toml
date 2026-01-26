@@ -38,3 +38,6 @@ verify_jwt = false
 
 [functions.process-account-application]
 verify_jwt = false
+
+[functions.send-transaction-email]
+verify_jwt = false
