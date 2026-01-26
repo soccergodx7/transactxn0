@@ -1,5 +1,8 @@
 project_id = "odrcmvvkpxhevulxcrcj"
 
+[functions.track-failed-login]
+verify_jwt = false
+
 [functions.send-crypto-deposit-email]
 verify_jwt = false
 

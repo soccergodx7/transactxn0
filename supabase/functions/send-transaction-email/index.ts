@@ -207,90 +207,113 @@ const handler = async (req: Request): Promise<Response> => {
   }
 };
 
-// Default template fallback function
+// Default template fallback function - styled to match crypto deposit alerts
 function getDefaultTemplate(isCredit: boolean): string {
   const alertType = isCredit ? 'Credit' : 'Debit';
-  const alertIcon = isCredit ? '✓' : '⚠';
-  const transactionColor = isCredit ? '#10b981' : '#ef4444';
+  const alertIcon = isCredit ? '✓' : '↓';
+  const headerGradient = isCredit 
+    ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' 
+    : 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)';
+  const accentColor = isCredit ? '#10b981' : '#f59e0b';
+  const bgColor = isCredit ? '#f0fdf4' : '#fffbeb';
+  const borderColor = isCredit ? '#10b981' : '#f59e0b';
+  const textColor = isCredit ? '#065f46' : '#92400e';
   const transactionSign = isCredit ? '+' : '-';
   
-  return `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>${alertType} Alert</title>
-      <style>
-        @media only screen and (max-width: 600px) {
-          .container { width: 100% !important; padding: 10px !important; }
-          .content { padding: 15px !important; }
-          .amount { font-size: 24px !important; }
-        }
-      </style>
-    </head>
-    <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f5f5f5;">
-      <div class="container" style="max-width: 600px; margin: 0 auto; background-color: #ffffff;">
-        <div style="background-color: ${transactionColor}; padding: 30px; text-align: center;">
-          <h1 style="color: white; margin: 0; font-size: 28px;">${alertIcon} ${alertType} Alert</h1>
-        </div>
-        <div class="content" style="padding: 30px;">
-          <p style="font-size: 16px; color: #333; margin-bottom: 20px;">Dear {user_name},</p>
-          <p style="font-size: 16px; color: #333; margin-bottom: 25px;">Your account has been ${isCredit ? 'credited' : 'debited'} with the following transaction:</p>
-          
-          <div style="background-color: ${isCredit ? '#f0fdf4' : '#fef2f2'}; border: 2px solid ${transactionColor}; border-radius: 8px; padding: 20px; margin-bottom: 25px;">
-            <div class="amount" style="font-size: 32px; font-weight: bold; color: ${transactionColor}; text-align: center; margin-bottom: 15px;">
-              ${transactionSign}${'{amount}'}
-            </div>
-            <table style="width: 100%; border-collapse: collapse;">
-              <tr>
-                <td style="padding: 8px 0; font-weight: bold; color: #374151;">Transaction Type:</td>
-                <td style="padding: 8px 0; color: #6b7280; text-align: right;">{transaction_type}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; font-weight: bold; color: #374151;">Description:</td>
-                <td style="padding: 8px 0; color: #6b7280; text-align: right;">{description}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; font-weight: bold; color: #374151;">Account Number:</td>
-                <td style="padding: 8px 0; color: #6b7280; text-align: right;">{account_number}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; font-weight: bold; color: #374151;">Reference:</td>
-                <td style="padding: 8px 0; color: #6b7280; text-align: right;">{reference_number}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; font-weight: bold; color: #374151;">New Balance:</td>
-                <td style="padding: 8px 0; color: #059669; font-weight: bold; text-align: right;">${'{new_balance}'}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; font-weight: bold; color: #374151;">Date & Time:</td>
-                <td style="padding: 8px 0; color: #6b7280; text-align: right;">{transaction_date}</td>
-              </tr>
-            </table>
-          </div>
-          
-          ${!isCredit ? `
-            <div style="background-color: #fefbf3; border: 1px solid #f59e0b; border-radius: 6px; padding: 15px; margin-bottom: 20px;">
-              <p style="font-size: 14px; color: #92400e; margin: 0;">
-                <strong>Security Notice:</strong> If you did not authorize this transaction, please contact us immediately at {contact_email} or call our 24/7 helpline.
-              </p>
-            </div>
-          ` : ''}
-          
-          <p style="font-size: 14px; color: #6b7280; margin-bottom: 20px;">
-            If you have any questions about this transaction, please contact us at {contact_email} or visit your nearest branch.
-          </p>
-          
-          <div style="border-top: 1px solid #e5e7eb; padding-top: 20px; text-align: center;">
-            <p style="font-size: 16px; font-weight: bold; color: #374151; margin-bottom: 5px;">{bank_name}</p>
-            <p style="font-size: 14px; color: #6b7280; margin: 0;">{bank_address}</p>
-          </div>
-        </div>
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${alertType} Alert</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; background-color: #f5f5f5;">
+  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+    <!-- Header with gradient -->
+    <div style="background: ${headerGradient}; padding: 40px 30px; text-align: center;">
+      <div style="width: 60px; height: 60px; background: rgba(255,255,255,0.2); border-radius: 50%; margin: 0 auto 15px; display: flex; align-items: center; justify-content: center;">
+        <span style="font-size: 28px; color: white;">${alertIcon}</span>
       </div>
-    </body>
-    </html>
-  `;
+      <h1 style="color: white; margin: 0; font-size: 26px; font-weight: 600;">${alertType} Alert</h1>
+      <p style="color: rgba(255,255,255,0.9); margin: 8px 0 0; font-size: 14px;">Transaction Notification</p>
+    </div>
+    
+    <!-- Content -->
+    <div style="padding: 35px;">
+      <p style="font-size: 16px; color: #374151; margin-bottom: 25px;">Dear <strong>{user_name}</strong>,</p>
+      <p style="font-size: 15px; color: #4b5563; margin-bottom: 30px; line-height: 1.6;">
+        Your account has been ${isCredit ? 'credited' : 'debited'} with the following transaction:
+      </p>
+      
+      <!-- Amount Card -->
+      <div style="background: ${bgColor}; border: 2px solid ${borderColor}; border-radius: 12px; padding: 25px; margin-bottom: 25px; text-align: center;">
+        <p style="font-size: 14px; color: ${textColor}; margin: 0 0 10px; text-transform: uppercase; letter-spacing: 1px;">Amount</p>
+        <p style="font-size: 42px; font-weight: 700; color: ${accentColor}; margin: 0;">
+          ${transactionSign}$\{amount\}
+        </p>
+      </div>
+      
+      <!-- Transaction Details -->
+      <div style="background-color: #f9fafb; border-radius: 12px; padding: 20px; margin-bottom: 25px;">
+        <h3 style="color: #1f2937; margin: 0 0 15px; font-size: 15px; font-weight: 600;">Transaction Details</h3>
+        <table style="width: 100%; border-collapse: collapse;">
+          <tr>
+            <td style="padding: 12px 0; font-size: 14px; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Type</td>
+            <td style="padding: 12px 0; font-size: 14px; color: #1f2937; font-weight: 500; text-align: right; border-bottom: 1px solid #e5e7eb;">{transaction_type}</td>
+          </tr>
+          <tr>
+            <td style="padding: 12px 0; font-size: 14px; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Description</td>
+            <td style="padding: 12px 0; font-size: 14px; color: #1f2937; font-weight: 500; text-align: right; border-bottom: 1px solid #e5e7eb;">{description}</td>
+          </tr>
+          <tr>
+            <td style="padding: 12px 0; font-size: 14px; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Account</td>
+            <td style="padding: 12px 0; font-size: 14px; color: #1f2937; font-weight: 500; text-align: right; font-family: monospace; border-bottom: 1px solid #e5e7eb;">{account_number}</td>
+          </tr>
+          <tr>
+            <td style="padding: 12px 0; font-size: 14px; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Reference</td>
+            <td style="padding: 12px 0; font-size: 14px; color: #1f2937; font-weight: 500; text-align: right; font-family: monospace; border-bottom: 1px solid #e5e7eb;">{reference_number}</td>
+          </tr>
+          <tr>
+            <td style="padding: 12px 0; font-size: 14px; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Date & Time</td>
+            <td style="padding: 12px 0; font-size: 14px; color: #1f2937; font-weight: 500; text-align: right; border-bottom: 1px solid #e5e7eb;">{transaction_date}</td>
+          </tr>
+          <tr>
+            <td style="padding: 12px 0; font-size: 14px; color: #6b7280;">New Balance</td>
+            <td style="padding: 12px 0; font-size: 16px; color: #059669; font-weight: 700; text-align: right;">$\{new_balance\}</td>
+          </tr>
+        </table>
+      </div>
+      
+      ${!isCredit ? `
+      <!-- Security Notice for Debits -->
+      <div style="background-color: #fef2f2; border-left: 4px solid #dc2626; border-radius: 0 8px 8px 0; padding: 15px 20px; margin-bottom: 25px;">
+        <p style="font-size: 14px; color: #991b1b; margin: 0; line-height: 1.5;">
+          <strong>🔒 Security Notice:</strong> If you did not authorize this transaction, please contact us immediately at {contact_email} or call our 24/7 helpline.
+        </p>
+      </div>
+      ` : ''}
+      
+      <!-- Contact Info -->
+      <p style="font-size: 14px; color: #6b7280; margin-bottom: 25px; line-height: 1.6;">
+        If you have any questions about this transaction, please contact us at <a href="mailto:{contact_email}" style="color: ${accentColor}; text-decoration: none;">{contact_email}</a>.
+      </p>
+      
+      <!-- Footer -->
+      <div style="border-top: 1px solid #e5e7eb; padding-top: 25px; text-align: center;">
+        <p style="font-size: 18px; font-weight: 600; color: #1f2937; margin: 0 0 5px;">{bank_name}</p>
+        <p style="font-size: 13px; color: #9ca3af; margin: 0;">{bank_address}</p>
+      </div>
+    </div>
+    
+    <!-- Confidentiality Notice -->
+    <div style="background-color: #f3f4f6; padding: 20px; text-align: center;">
+      <p style="font-size: 11px; color: #6b7280; margin: 0; line-height: 1.5;">
+        This email contains confidential information. If you received this email in error, please delete it immediately.
+      </p>
+    </div>
+  </div>
+</body>
+</html>`;
 }
 
 serve(handler);
