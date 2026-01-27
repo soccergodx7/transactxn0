@@ -121,12 +121,15 @@ serve(async (req) => {
         },
       });
 
+      // Minify HTML to prevent Quoted-Printable encoding issues (=20 artifacts)
+      const minifiedHtml = emailHtml.replace(/\n/g, '').replace(/\s{2,}/g, ' ').trim();
+
       await client.send({
         from: settings.smtp_from_email || 'noreply@bank.com',
         to: email,
         subject: emailSubject,
         content: "Please view this email in an HTML-compatible email client.",
-        html: emailHtml,
+        html: minifiedHtml,
       });
 
       await client.close();

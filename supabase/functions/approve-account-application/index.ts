@@ -116,30 +116,35 @@ const handler = async (req: Request): Promise<Response> => {
     const userId = newUser.user.id;
     console.log('Created auth user:', userId);
 
-    // Create profile
+    // Create or update profile (use upsert to handle race condition with auth trigger)
     const fullName = [application.title, application.first_name, application.middle_name, application.last_name]
       .filter(Boolean)
       .join(' ');
 
+    const profileData = {
+      id: userId,
+      email: application.email,
+      full_name: fullName,
+      phone: application.phone_number,
+      address: [application.street_address, application.apartment, application.city, application.state, application.postal_code, application.country]
+        .filter(Boolean)
+        .join(', '),
+      date_of_birth: application.date_of_birth
+    };
+
+    // Use upsert with onConflict to handle the case where a trigger already created the profile
     const { error: profileError } = await supabaseAdmin
       .from('profiles')
-      .insert({
-        id: userId,
-        email: application.email,
-        full_name: fullName,
-        phone: application.phone_number,
-        address: [application.street_address, application.apartment, application.city, application.state, application.postal_code, application.country]
-          .filter(Boolean)
-          .join(', '),
-        date_of_birth: application.date_of_birth
-      });
+      .upsert(profileData, { onConflict: 'id' });
 
     if (profileError) {
-      console.error('Error creating profile:', profileError);
+      console.error('Error upserting profile:', profileError);
       // Clean up: delete the auth user
       await supabaseAdmin.auth.admin.deleteUser(userId);
       throw new Error(`Failed to create profile: ${profileError.message}`);
     }
+    
+    console.log('Profile created/updated for user:', userId);
 
     // Assign user role
     const { error: roleInsertError } = await supabaseAdmin

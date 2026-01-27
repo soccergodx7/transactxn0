@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
@@ -24,7 +24,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { CheckCircle, XCircle, ExternalLink, User, Building, Shield, DollarSign, FileText, Users, Download, Eye } from "lucide-react";
+import { CheckCircle, XCircle, User, Building, Shield, DollarSign, FileText, Users, Download, Eye, Loader2 } from "lucide-react";
 
 interface ApplicationDetailsDialogProps {
   application: any;
@@ -44,7 +44,88 @@ export const ApplicationDetailsDialog = ({
   const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [downloadingDoc, setDownloadingDoc] = useState<string | null>(null);
   const { toast } = useToast();
+
+  // Generate signed URL for document access
+  const getSignedUrl = async (filePath: string): Promise<string | null> => {
+    if (!filePath) return null;
+    
+    try {
+      const { data, error } = await supabase.storage
+        .from('kyc-applications')
+        .createSignedUrl(filePath, 3600); // 1 hour expiry
+      
+      if (error) {
+        console.error('Error generating signed URL:', error);
+        return null;
+      }
+      
+      return data?.signedUrl || null;
+    } catch (err) {
+      console.error('Error getting signed URL:', err);
+      return null;
+    }
+  };
+
+  // Handle view full size - opens in new tab
+  const handleViewFullSize = async (filePath: string, docType: string) => {
+    const url = await getSignedUrl(filePath);
+    if (url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } else {
+      toast({
+        title: "Error",
+        description: `Unable to load ${docType}. Please try again.`,
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Handle download - fetches blob and triggers download
+  const handleDownload = async (filePath: string, docType: string) => {
+    setDownloadingDoc(docType);
+    
+    try {
+      const { data, error } = await supabase.storage
+        .from('kyc-applications')
+        .download(filePath);
+      
+      if (error) {
+        throw error;
+      }
+      
+      // Create blob URL and trigger download
+      const url = URL.createObjectURL(data);
+      const link = document.createElement('a');
+      link.href = url;
+      
+      // Extract file extension from path
+      const extension = filePath.split('.').pop() || 'file';
+      link.download = `${docType}-${application.reference_number}.${extension}`;
+      
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      // Clean up blob URL
+      URL.revokeObjectURL(url);
+      
+      toast({
+        title: "Success",
+        description: `${docType} downloaded successfully`,
+      });
+    } catch (error: any) {
+      console.error('Error downloading document:', error);
+      toast({
+        title: "Error",
+        description: `Failed to download ${docType}. Please try again.`,
+        variant: "destructive",
+      });
+    } finally {
+      setDownloadingDoc(null);
+    }
+  };
 
   const handleApprove = async () => {
     try {
@@ -177,6 +258,33 @@ export const ApplicationDetailsDialog = ({
     }
   };
 
+  // Document action buttons component
+  const DocumentActions = ({ filePath, docType }: { filePath: string; docType: string }) => (
+    <div className="flex gap-2">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => handleViewFullSize(filePath, docType)}
+      >
+        <Eye className="h-4 w-4 mr-2" />
+        View Full Size
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => handleDownload(filePath, docType)}
+        disabled={downloadingDoc === docType}
+      >
+        {downloadingDoc === docType ? (
+          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+        ) : (
+          <Download className="h-4 w-4 mr-2" />
+        )}
+        Download
+      </Button>
+    </div>
+  );
+
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -289,59 +397,11 @@ export const ApplicationDetailsDialog = ({
                   <InfoRow label="ID Number" value={application.id_number} />
                   <InfoRow label="Full Name on ID" value={application.id_full_name} />
                   
-                  {/* ID Document Preview */}
+                  {/* ID Document */}
                   <div className="py-3 border-b">
                     <div className="text-sm font-medium text-muted-foreground mb-3">ID Document</div>
                     {application.id_document_url ? (
-                      <div className="space-y-3">
-                        {/* Image Preview */}
-                        <div className="relative w-full max-w-sm bg-muted rounded-lg overflow-hidden border">
-                          <img
-                            src={application.id_document_url}
-                            alt="ID Document"
-                            className="w-full h-40 object-cover cursor-pointer hover:opacity-90 transition-opacity"
-                            onClick={() => window.open(application.id_document_url, '_blank')}
-                            onError={(e) => {
-                              // If image fails to load, show placeholder
-                              (e.target as HTMLImageElement).style.display = 'none';
-                              (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
-                            }}
-                          />
-                          <div className="hidden w-full h-40 flex items-center justify-center text-muted-foreground text-sm">
-                            Preview not available
-                          </div>
-                          <div className="absolute top-2 right-2 bg-black/50 text-white text-xs px-2 py-1 rounded">
-                            Click to view
-                          </div>
-                        </div>
-                        {/* Action Buttons */}
-                        <div className="flex gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => window.open(application.id_document_url, '_blank')}
-                          >
-                            <Eye className="h-4 w-4 mr-2" />
-                            View Full Size
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              const link = document.createElement('a');
-                              link.href = application.id_document_url;
-                              link.download = `id-document-${application.reference_number}`;
-                              link.target = '_blank';
-                              document.body.appendChild(link);
-                              link.click();
-                              document.body.removeChild(link);
-                            }}
-                          >
-                            <Download className="h-4 w-4 mr-2" />
-                            Download
-                          </Button>
-                        </div>
-                      </div>
+                      <DocumentActions filePath={application.id_document_url} docType="ID Document" />
                     ) : (
                       <span className="text-sm text-muted-foreground">Not uploaded</span>
                     )}
@@ -350,59 +410,11 @@ export const ApplicationDetailsDialog = ({
                   <InfoRow label="Proof of Address Type" value={application.proof_of_address_type} />
                   <InfoRow label="Proof of Address Date" value={application.proof_of_address_date} />
                   
-                  {/* Proof of Address Preview */}
+                  {/* Proof of Address */}
                   <div className="py-3">
                     <div className="text-sm font-medium text-muted-foreground mb-3">Proof of Address</div>
                     {application.proof_of_address_url ? (
-                      <div className="space-y-3">
-                        {/* Image Preview */}
-                        <div className="relative w-full max-w-sm bg-muted rounded-lg overflow-hidden border">
-                          <img
-                            src={application.proof_of_address_url}
-                            alt="Proof of Address"
-                            className="w-full h-40 object-cover cursor-pointer hover:opacity-90 transition-opacity"
-                            onClick={() => window.open(application.proof_of_address_url, '_blank')}
-                            onError={(e) => {
-                              // If image fails to load, show placeholder
-                              (e.target as HTMLImageElement).style.display = 'none';
-                              (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
-                            }}
-                          />
-                          <div className="hidden w-full h-40 flex items-center justify-center text-muted-foreground text-sm">
-                            Preview not available
-                          </div>
-                          <div className="absolute top-2 right-2 bg-black/50 text-white text-xs px-2 py-1 rounded">
-                            Click to view
-                          </div>
-                        </div>
-                        {/* Action Buttons */}
-                        <div className="flex gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => window.open(application.proof_of_address_url, '_blank')}
-                          >
-                            <Eye className="h-4 w-4 mr-2" />
-                            View Full Size
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              const link = document.createElement('a');
-                              link.href = application.proof_of_address_url;
-                              link.download = `proof-of-address-${application.reference_number}`;
-                              link.target = '_blank';
-                              document.body.appendChild(link);
-                              link.click();
-                              document.body.removeChild(link);
-                            }}
-                          >
-                            <Download className="h-4 w-4 mr-2" />
-                            Download
-                          </Button>
-                        </div>
-                      </div>
+                      <DocumentActions filePath={application.proof_of_address_url} docType="Proof of Address" />
                     ) : (
                       <span className="text-sm text-muted-foreground">Not uploaded</span>
                     )}
@@ -416,7 +428,7 @@ export const ApplicationDetailsDialog = ({
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <DollarSign className="h-4 w-4" />
-                    Financial & Tax Information
+                    Financial Information
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
@@ -438,14 +450,13 @@ export const ApplicationDetailsDialog = ({
                 </CardHeader>
                 <CardContent className="space-y-2">
                   <InfoRow label="Desired Username" value={application.desired_username} />
-                  <div className="pt-4 border-t">
-                    <h4 className="font-semibold mb-2">Next of Kin</h4>
-                    <InfoRow label="Full Name" value={application.next_of_kin_name} />
-                    <InfoRow label="Relationship" value={application.next_of_kin_relationship} />
-                    <InfoRow label="Email" value={application.next_of_kin_email} />
-                    <InfoRow label="Phone" value={application.next_of_kin_phone} />
-                    <InfoRow label="Address" value={application.next_of_kin_address} />
-                  </div>
+                  <div className="border-t my-4" />
+                  <div className="text-sm font-medium mb-2">Next of Kin</div>
+                  <InfoRow label="Name" value={application.next_of_kin_name} />
+                  <InfoRow label="Relationship" value={application.next_of_kin_relationship} />
+                  <InfoRow label="Phone" value={application.next_of_kin_phone} />
+                  <InfoRow label="Email" value={application.next_of_kin_email} />
+                  <InfoRow label="Address" value={application.next_of_kin_address} />
                 </CardContent>
               </Card>
             </TabsContent>
@@ -455,104 +466,82 @@ export const ApplicationDetailsDialog = ({
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <FileText className="h-4 w-4" />
-                    Terms & Consents
+                    Consents & Agreements
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  <div className="flex items-center justify-between py-2 border-b">
-                    <span className="text-sm font-medium">Terms Accepted</span>
-                    {application.terms_accepted ? (
-                      <CheckCircle className="h-5 w-5 text-green-500" />
-                    ) : (
-                      <XCircle className="h-5 w-5 text-red-500" />
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between py-2 border-b">
-                    <span className="text-sm font-medium">Electronic Consent</span>
-                    {application.electronic_consent ? (
-                      <CheckCircle className="h-5 w-5 text-green-500" />
-                    ) : (
-                      <XCircle className="h-5 w-5 text-red-500" />
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between py-2 border-b">
-                    <span className="text-sm font-medium">Accuracy Confirmed</span>
-                    {application.accuracy_confirmed ? (
-                      <CheckCircle className="h-5 w-5 text-green-500" />
-                    ) : (
-                      <XCircle className="h-5 w-5 text-red-500" />
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between py-2">
-                    <span className="text-sm font-medium">Marketing Consent</span>
-                    {application.marketing_consent ? (
-                      <CheckCircle className="h-5 w-5 text-green-500" />
-                    ) : (
-                      <XCircle className="h-5 w-5 text-red-500" />
-                    )}
-                  </div>
+                  <InfoRow 
+                    label="Terms Accepted" 
+                    value={application.terms_accepted ? "Yes" : "No"} 
+                  />
+                  <InfoRow 
+                    label="Accuracy Confirmed" 
+                    value={application.accuracy_confirmed ? "Yes" : "No"} 
+                  />
+                  <InfoRow 
+                    label="Electronic Consent" 
+                    value={application.electronic_consent ? "Yes" : "No"} 
+                  />
+                  <InfoRow 
+                    label="Marketing Consent" 
+                    value={application.marketing_consent ? "Yes" : "No"} 
+                  />
                 </CardContent>
               </Card>
             </TabsContent>
           </Tabs>
 
-          {/* Admin Actions */}
           {application.status === 'pending' && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Admin Actions</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <Label htmlFor="admin-notes">Admin Notes (Optional)</Label>
-                  <Textarea
-                    id="admin-notes"
-                    placeholder="Add internal notes about this application..."
-                    value={adminNotes}
-                    onChange={(e) => setAdminNotes(e.target.value)}
-                    className="mt-2"
-                  />
-                </div>
+            <div className="space-y-4 pt-4 border-t">
+              <div>
+                <Label htmlFor="adminNotes">Admin Notes (Optional)</Label>
+                <Textarea
+                  id="adminNotes"
+                  placeholder="Add internal notes about this application..."
+                  value={adminNotes}
+                  onChange={(e) => setAdminNotes(e.target.value)}
+                  className="mt-2"
+                />
+              </div>
 
-                <div className="flex gap-2">
-                  <Button
-                    variant="default"
-                    className="flex-1 bg-green-600 hover:bg-green-700"
-                    onClick={() => setShowApproveDialog(true)}
-                    disabled={processing}
-                  >
-                    <CheckCircle className="h-4 w-4 mr-2" />
-                    Approve Application
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    className="flex-1"
-                    onClick={() => setShowRejectDialog(true)}
-                    disabled={processing}
-                  >
-                    <XCircle className="h-4 w-4 mr-2" />
-                    Reject Application
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+              <div className="flex gap-4 justify-end">
+                <Button
+                  variant="destructive"
+                  onClick={() => setShowRejectDialog(true)}
+                  disabled={processing}
+                >
+                  <XCircle className="h-4 w-4 mr-2" />
+                  Reject Application
+                </Button>
+                <Button
+                  variant="default"
+                  onClick={() => setShowApproveDialog(true)}
+                  disabled={processing}
+                  className="bg-green-600 hover:bg-green-700"
+                >
+                  <CheckCircle className="h-4 w-4 mr-2" />
+                  Approve Application
+                </Button>
+              </div>
+            </div>
           )}
 
           {application.status !== 'pending' && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Review Details</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <InfoRow label="Reviewed At" value={application.reviewed_at ? new Date(application.reviewed_at).toLocaleString() : 'N/A'} />
-                {application.rejection_reason && (
-                  <InfoRow label="Rejection Reason" value={application.rejection_reason} />
-                )}
-                {application.admin_notes && (
+            <div className="pt-4 border-t">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Review Information</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <InfoRow label="Status" value={application.status} />
+                  <InfoRow label="Reviewed At" value={application.reviewed_at ? new Date(application.reviewed_at).toLocaleString() : null} />
                   <InfoRow label="Admin Notes" value={application.admin_notes} />
-                )}
-              </CardContent>
-            </Card>
+                  {application.rejection_reason && (
+                    <InfoRow label="Rejection Reason" value={application.rejection_reason} />
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           )}
         </DialogContent>
       </Dialog>
@@ -561,9 +550,14 @@ export const ApplicationDetailsDialog = ({
       <AlertDialog open={showApproveDialog} onOpenChange={setShowApproveDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Approve Application?</AlertDialogTitle>
+            <AlertDialogTitle>Approve Application</AlertDialogTitle>
             <AlertDialogDescription>
-              This will mark the application as approved. The applicant will be notified and can proceed to create their account.
+              Are you sure you want to approve this application? This will:
+              <ul className="list-disc ml-4 mt-2 space-y-1">
+                <li>Create a new user account for {application.email}</li>
+                <li>Generate a bank account number</li>
+                <li>Send welcome email with login credentials</li>
+              </ul>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -583,20 +577,16 @@ export const ApplicationDetailsDialog = ({
       <AlertDialog open={showRejectDialog} onOpenChange={setShowRejectDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Reject Application?</AlertDialogTitle>
+            <AlertDialogTitle>Reject Application</AlertDialogTitle>
             <AlertDialogDescription>
-              Please provide a reason for rejection. The applicant will be notified.
+              Please provide a reason for rejecting this application. This will be included in the notification email to the applicant.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="py-4">
-            <Label htmlFor="rejection-reason">Rejection Reason *</Label>
             <Textarea
-              id="rejection-reason"
-              placeholder="Explain why the application is being rejected..."
+              placeholder="Enter rejection reason..."
               value={rejectionReason}
               onChange={(e) => setRejectionReason(e.target.value)}
-              className="mt-2"
-              required
             />
           </div>
           <AlertDialogFooter>
