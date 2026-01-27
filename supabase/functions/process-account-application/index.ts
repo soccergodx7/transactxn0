@@ -40,7 +40,7 @@ serve(async (req) => {
 
     if (proofUploadError) throw proofUploadError;
 
-    // Create application record
+    // Create application record - store password for use during approval
     const { data: application, error: insertError } = await supabaseAdmin
       .from('account_applications')
       .insert({
@@ -75,6 +75,8 @@ serve(async (req) => {
         proof_of_address_date: applicationData.proofOfAddressDate,
         proof_of_address_url: proofPath,
         desired_username: applicationData.desiredUsername,
+        // Store the password for use during approval (plain text, will be used to create auth user)
+        password_hash: applicationData.password,
         next_of_kin_name: applicationData.nextOfKinName,
         next_of_kin_relationship: applicationData.nextOfKinRelationship,
         next_of_kin_phone: applicationData.nextOfKinPhone,

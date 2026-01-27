@@ -11,14 +11,26 @@ interface ApproveApplicationRequest {
   admin_notes?: string;
 }
 
-// Generate a unique account number
-function generateAccountNumber(): string {
+// Generate a unique account number with type prefix
+function generateAccountNumber(accountType: string): string {
+  const prefixes: Record<string, string> = {
+    'checking': 'CHK',
+    'premium-checking': 'PCK',
+    'savings': 'SAV',
+    'premium-savings': 'PSV',
+    'high-yield-savings': 'HYS',
+    'escrow': 'ESC',
+    'call': 'CAL',
+    'investment': 'INV',
+    'trust': 'TRU'
+  };
+  const prefix = prefixes[accountType] || 'ACC';
   const timestamp = Date.now().toString().slice(-8);
   const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
-  return `${timestamp}${random}`;
+  return `${prefix}-${timestamp}${random}`;
 }
 
-// Generate a temporary password
+// Generate a fallback temporary password (only used if application password not found)
 function generateTemporaryPassword(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%';
   let password = '';
@@ -94,13 +106,14 @@ const handler = async (req: Request): Promise<Response> => {
       throw new Error('A user with this email already exists');
     }
 
-    // Generate temporary password (or use stored password_hash if available)
-    const tempPassword = generateTemporaryPassword();
+    // Use the password from the application form, or generate temp if not available
+    const userPassword = application.password_hash || generateTemporaryPassword();
+    const isUsingApplicationPassword = !!application.password_hash;
     
-    // Create the user in auth.users
+    // Create the user in auth.users with the password they set during application
     const { data: newUser, error: createUserError } = await supabaseAdmin.auth.admin.createUser({
       email: application.email,
-      password: tempPassword,
+      password: userPassword,
       email_confirm: true,
       user_metadata: {
         full_name: `${application.first_name} ${application.last_name}`,
@@ -158,9 +171,6 @@ const handler = async (req: Request): Promise<Response> => {
       console.error('Error assigning user role:', roleInsertError);
     }
 
-    // Generate account number and create bank account
-    const accountNumber = generateAccountNumber();
-    
     // Map application account type to database enum
     const accountTypeMap: Record<string, string> = {
       'checking': 'checking',
@@ -175,8 +185,11 @@ const handler = async (req: Request): Promise<Response> => {
     };
     
     const dbAccountType = accountTypeMap[application.account_type] || 'checking';
+    
+    // Generate account number with type prefix
+    const accountNumber = generateAccountNumber(dbAccountType);
 
-    const { error: accountError } = await supabaseAdmin
+    const { data: accountData, error: accountError } = await supabaseAdmin
       .from('accounts')
       .insert({
         user_id: userId,
@@ -185,11 +198,18 @@ const handler = async (req: Request): Promise<Response> => {
         balance: 0,
         status: 'awaiting initial deposit',
         currency: 'USD'
-      });
+      })
+      .select()
+      .single();
 
     if (accountError) {
       console.error('Error creating account:', accountError);
+      // Clean up: delete the auth user if account creation fails
+      await supabaseAdmin.auth.admin.deleteUser(userId);
+      throw new Error(`Failed to create bank account: ${accountError.message}`);
     }
+    
+    console.log('Bank account created:', accountNumber);
 
     // Create next of kin entry
     if (application.next_of_kin_name) {
@@ -258,8 +278,8 @@ const handler = async (req: Request): Promise<Response> => {
       success: true,
       user_id: userId,
       account_number: accountNumber,
-      temporary_password: tempPassword,
-      username: application.desired_username,
+      login_email: application.email,
+      uses_application_password: isUsingApplicationPassword,
       message: 'Application approved and user account created successfully'
     }), {
       status: 200,

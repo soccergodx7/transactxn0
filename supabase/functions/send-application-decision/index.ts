@@ -13,8 +13,8 @@ interface DecisionRequest {
   admin_notes?: string;
   account_number?: string;
   account_type?: string;
-  username?: string;
-  temporary_password?: string;
+  login_email?: string;
+  uses_application_password?: boolean;
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -29,7 +29,7 @@ const handler = async (req: Request): Promise<Response> => {
     );
 
     const request: DecisionRequest = await req.json();
-    const { application_id, decision, rejection_reason, account_number, account_type, username, temporary_password } = request;
+    const { application_id, decision, rejection_reason, account_number, account_type, login_email, uses_application_password } = request;
 
     console.log('Processing application decision:', { application_id, decision });
 
@@ -92,23 +92,27 @@ const handler = async (req: Request): Promise<Response> => {
         .replace(/_/g, ' ')
         .replace(/\b\w/g, (l: string) => l.toUpperCase());
       
-      // Show password hint (first 2 and last 2 chars) or message
-      const passwordDisplay = temporary_password 
-        ? `${temporary_password.substring(0, 2)}${'•'.repeat(temporary_password.length - 4)}${temporary_password.substring(temporary_password.length - 2)}`
-        : '(Set during registration)';
+      // Mask password completely with asterisks
+      const passwordDisplay = '••••••••••••';
+      
+      // Password message based on whether application password was used
+      const passwordMessage = uses_application_password 
+        ? 'Use the password you created during your application.'
+        : 'A temporary password has been set. Please contact support if you need assistance.';
 
       replacements['{{account_number}}'] = account_number || 'Pending Assignment';
       replacements['{account_number}'] = account_number || 'Pending Assignment';
       replacements['{{account_type}}'] = formattedAccountType;
       replacements['{account_type}'] = formattedAccountType;
-      replacements['{{username}}'] = username || application.desired_username || application.email;
-      replacements['{username}'] = username || application.desired_username || application.email;
+      // Use email for login, not username
+      replacements['{{login_email}}'] = login_email || application.email;
+      replacements['{login_email}'] = login_email || application.email;
+      replacements['{{username}}'] = login_email || application.email; // Backward compatibility
+      replacements['{username}'] = login_email || application.email;
       replacements['{{redacted_password}}'] = passwordDisplay;
       replacements['{redacted_password}'] = passwordDisplay;
-      replacements['{{temporary_password}}'] = temporary_password || '';
-      replacements['{temporary_password}'] = temporary_password || '';
-      replacements['{{login_email}}'] = application.email;
-      replacements['{login_email}'] = application.email;
+      replacements['{{password_message}}'] = passwordMessage;
+      replacements['{password_message}'] = passwordMessage;
     } else {
       // Rejection-specific variables
       replacements['{{rejection_reason}}'] = rejection_reason || 'Your application did not meet our current requirements.';
