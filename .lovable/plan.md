@@ -1,191 +1,141 @@
 
-# Bug Fix Plan: Crypto Deposit Emails & Transaction Alerts
+
+# Bug Fixes: Email Encoding, Document Access, and Account Approval
 
 ## Summary of Issues Identified
 
-After thorough investigation, I've identified the following root causes for all 4 issues:
+After thorough investigation, I have identified the root causes for all 3 issues and have developed a comprehensive fix plan.
 
 ---
 
-## Issue 1 & 2: Crypto Deposit Emails Not Sending
+## Issue 1: "=20" Encoding Artifacts in Emails
 
-### Root Causes Found
+### Root Cause
+The `send-email-smtp` edge function already has HTML minification (line 87), but **other edge functions that send emails directly via SMTP (not through `send-email-smtp`)** are missing this fix. Additionally, functions that call `send-email-smtp` may still have issues if the template stored in the database contains excessive whitespace and newlines.
 
-**1. Duplicate Foreign Key Constraints (Critical)**
-The `crypto_deposits` table has duplicate foreign key constraints:
-- `crypto_deposits_account_id_fkey` → accounts
-- `fk_crypto_deposits_account` → accounts (duplicate!)
-- `crypto_deposits_user_id_fkey` → auth.users
-- `fk_crypto_deposits_user` → auth.users (duplicate!)
-
-This causes the PostgREST error we see in the logs:
-```
-"Could not embed because more than one relationship was found for 'crypto_deposits' and 'account_id'"
-```
-
-The edge function query on line 29-36 uses:
-```javascript
-.select(`*, accounts:account_id (account_number, account_type, balance, user_id)`)
-```
-
-This fails because PostgREST doesn't know which relationship to use.
-
-**2. Template Variable Mismatch**
-The crypto templates use `{bank_name}` (single brace) while the edge function replaces both `{variable}` and `{{variable}}`. This is working, but needs verification.
+**Affected Functions:**
+1. `send-email-2fa/index.ts` - Lines 223-229: Sends email directly via SMTP without minifying HTML
+2. `send-application-verification/index.ts` - Lines 124-130: Sends email directly via SMTP without minifying HTML
+3. `send-transaction-email/index.ts` - Lines 151-157: Sends email directly via SMTP without minifying HTML
 
 ### Solution
+Update all edge functions that send emails directly via SMTP to minify HTML before sending. This involves adding the following line before each SMTP send operation:
 
-1. **Fix the duplicate foreign key constraints** by dropping the duplicate FKs:
-```sql
-ALTER TABLE crypto_deposits DROP CONSTRAINT IF EXISTS fk_crypto_deposits_account;
-ALTER TABLE crypto_deposits DROP CONSTRAINT IF EXISTS fk_crypto_deposits_user;
-```
-
-2. **Update the edge function query** to explicitly specify the relationship:
-```javascript
-.select(`
-  *,
-  accounts!crypto_deposits_account_id_fkey (account_number, account_type, balance, user_id)
-`)
-```
-
----
-
-## Issue 3 & 4: Admin Credit/Debit Alerts Not Sending
-
-### Root Causes Found
-
-**1. `send-transaction-email` Function Not Registered**
-The edge function exists at `supabase/functions/send-transaction-email/index.ts` but is NOT registered in `supabase/config.toml`. This means the function may not be deployed or accessible.
-
-**2. Missing `pg_net` Extension**
-The database trigger uses `net.http_post()` which requires the `pg_net` extension. Query shows the extension is NOT installed:
-```sql
-SELECT extname FROM pg_extension WHERE extname = 'pg_net';
--- Returns: [] (empty)
-```
-
-**3. Missing Vault Service Role Key**
-The trigger function tries to get the service role key from vault:
-```sql
-SELECT decrypted_secret INTO service_key FROM vault.decrypted_secrets WHERE name = 'service_role_key';
-```
-This returns empty, so the Authorization header is empty.
-
-**4. Missing `get_active_template` Function**
-The `send-transaction-email` edge function calls:
-```javascript
-await supabase.rpc('get_active_template', { p_template_name: templateType });
-```
-But this function doesn't exist in the database.
-
-### Solution
-
-**Option A: Fix Database Trigger Approach** (Complex)
-- Install `pg_net` extension
-- Store service role key in vault
-- Create `get_active_template` function
-
-**Option B: Direct Frontend Call Approach** (Recommended)
-Since the database trigger approach has multiple dependencies, modify the admin transaction creation code to directly call the `send-transaction-email` edge function after successful transaction creation.
-
----
-
-## Implementation Plan
-
-### Phase 1: Database Migration
-
-**File: `supabase/migrations/xxx_fix_crypto_and_transaction_alerts.sql`**
-
-```sql
--- 1. Drop duplicate foreign key constraints on crypto_deposits
-ALTER TABLE crypto_deposits DROP CONSTRAINT IF EXISTS fk_crypto_deposits_account;
-ALTER TABLE crypto_deposits DROP CONSTRAINT IF EXISTS fk_crypto_deposits_user;
-
--- 2. Create get_active_template function for transaction emails
-CREATE OR REPLACE FUNCTION get_active_template(p_template_name TEXT)
-RETURNS TABLE (
-  id UUID,
-  template_name TEXT,
-  subject_template TEXT,
-  html_template TEXT,
-  template_variables JSONB,
-  is_active BOOLEAN
-)
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-BEGIN
-  RETURN QUERY
-  SELECT 
-    et.id,
-    et.template_name,
-    et.subject_template,
-    et.html_template,
-    et.template_variables,
-    et.is_active
-  FROM email_templates et
-  WHERE et.template_name = p_template_name
-    AND et.is_active = true
-  LIMIT 1;
-END;
-$$;
-```
-
-### Phase 2: Update supabase/config.toml
-
-Add the missing `send-transaction-email` function registration:
-
-```toml
-[functions.send-transaction-email]
-verify_jwt = false
-```
-
-### Phase 3: Update send-crypto-deposit-email Edge Function
-
-**File: `supabase/functions/send-crypto-deposit-email/index.ts`**
-
-Fix the query to use explicit relationship reference:
-```javascript
-// Line 29-36: Change from:
-.select(`*, accounts:account_id (...)`)
-
-// To:
-.select(`
-  *,
-  accounts!crypto_deposits_account_id_fkey (account_number, account_type, balance, user_id)
-`)
-```
-
-### Phase 4: Add Direct Email Calls for Admin Transactions
-
-Since the database trigger approach is unreliable without `pg_net`, add explicit edge function calls in the admin UI when transactions are created.
-
-**File: `src/components/admin/AdminTransactions.tsx`** (or equivalent admin transaction component)
-
-After successful transaction creation via RPC, call:
 ```typescript
-// After admin creates a manual transaction
-await supabase.functions.invoke('send-transaction-email', {
-  body: {
-    user_id: userId,
-    transaction_type: transactionType,
-    amount: amount,
-    description: description,
-    account_number: accountNumber,
-    reference_number: referenceNumber,
-    new_balance: newBalance
-  }
-});
+// Minify HTML to prevent Quoted-Printable encoding issues (=20 artifacts)
+const minifiedHtml = processedHtml.replace(/\n/g, '').replace(/\s{2,}/g, ' ').trim();
 ```
 
-Need to locate where admin manual transactions are created - likely in `AdminCreatedTransactions.tsx` or similar.
+**Files to modify:**
+- `supabase/functions/send-email-2fa/index.ts` - Add HTML minification before line 223
+- `supabase/functions/send-application-verification/index.ts` - Add HTML minification before line 124
+- `supabase/functions/send-transaction-email/index.ts` - Add HTML minification before line 151
 
-### Phase 5: Verify Email Template Variables
+---
 
-Ensure templates use consistent variable format:
-- `{variable}` - single braces (current format in crypto templates)
-- Both are handled by the edge function's replacement logic
+## Issue 2: Document Preview & Download Not Working
+
+### Root Cause
+Multiple issues identified:
+
+1. **Missing Storage RLS Policies**: The `kyc-applications` bucket (where account application documents are stored) has **NO RLS policies** for admin access. The query shows policies exist for `kyc-documents`, `deposits`, and `website-assets` buckets, but NOT for `kyc-applications`.
+
+2. **Incorrect Document URL Format**: The `id_document_url` and `proof_of_address_url` fields in `account_applications` store only the **file path** (e.g., `1769431798565_id_jjones.jpg`), NOT the full public/signed URL. The current code at lines 299-303 tries to use these paths directly as image sources:
+   ```javascript
+   src={application.id_document_url}  // This is just a filename, not a URL!
+   ```
+
+3. **Download Logic Issues**: The current download code (lines 330-338) creates a link with `target='_blank'` which opens a new tab, potentially triggering auth flows. It also doesn't properly fetch the file blob for download.
+
+### Solution
+
+**Part A: Add Storage RLS Policies for Admin Access**
+Create a database migration to add RLS policies allowing admins to access the `kyc-applications` bucket:
+
+```sql
+CREATE POLICY "Admins can view all KYC applications"
+ON storage.objects FOR SELECT
+USING (bucket_id = 'kyc-applications' AND has_role(auth.uid(), 'admin'::app_role));
+
+CREATE POLICY "Admins can download KYC applications"
+ON storage.objects FOR SELECT
+USING (bucket_id = 'kyc-applications' AND has_role(auth.uid(), 'admin'::app_role));
+```
+
+**Part B: Fix ApplicationDetailsDialog to Generate Proper URLs**
+Update the component to:
+1. Remove the non-working image preview (as requested by user)
+2. Generate signed URLs from the Supabase storage bucket for proper access
+3. Fix the download functionality to properly fetch and download the file
+
+**Changes to `src/components/admin/users/ApplicationDetailsDialog.tsx`:**
+- Remove the `<img>` preview elements that don't work
+- Update "View Full Size" to use `supabase.storage.from('kyc-applications').createSignedUrl()`
+- Update "Download" to properly fetch the file blob and trigger a real download
+
+---
+
+## Issue 3: "Approve Application" Edge Function Error
+
+### Root Cause
+From the edge function logs, the error is clear:
+
+```
+Error creating profile: duplicate key value violates unique constraint "profiles_pkey"
+Key (id)=(0dc22118-f6f1-4dbb-97d4-850255941978) already exists.
+```
+
+**The issue is a race condition / retry problem:**
+1. Admin clicks "Approve Application"
+2. Edge function creates auth user successfully (logged: "Created auth user: 0dc22118...")
+3. Edge function attempts to create profile with the same ID
+4. Profile creation fails because Supabase has an **automatic trigger** that creates a profile when an auth.user is created
+5. The cleanup code deletes the auth user
+6. Admin retries, same issue repeats
+
+**The automatic profile creation trigger** is inserting a row into `profiles` before the edge function can do it explicitly, causing the duplicate key violation.
+
+### Solution
+Modify the `approve-account-application` edge function to:
+
+1. **Check if profile already exists** before inserting (use upsert or check-then-update pattern)
+2. **Update the existing profile** instead of inserting if it already exists
+3. **Handle the race condition gracefully** by catching the duplicate key error and updating instead
+
+**Changes to `supabase/functions/approve-account-application/index.ts`:**
+
+```typescript
+// Instead of INSERT, use UPSERT pattern
+const { error: profileError } = await supabaseAdmin
+  .from('profiles')
+  .upsert({
+    id: userId,
+    email: application.email,
+    full_name: fullName,
+    phone: application.phone_number,
+    address: [...].filter(Boolean).join(', '),
+    date_of_birth: application.date_of_birth
+  }, { onConflict: 'id' });
+```
+
+Alternatively, check if profile exists first and update if needed:
+
+```typescript
+// Check if profile exists (may have been created by trigger)
+const { data: existingProfile } = await supabaseAdmin
+  .from('profiles')
+  .select('id')
+  .eq('id', userId)
+  .single();
+
+if (existingProfile) {
+  // Update existing profile
+  await supabaseAdmin.from('profiles').update({...}).eq('id', userId);
+} else {
+  // Insert new profile
+  await supabaseAdmin.from('profiles').insert({...});
+}
+```
 
 ---
 
@@ -193,45 +143,58 @@ Ensure templates use consistent variable format:
 
 | File | Action | Purpose |
 |------|--------|---------|
-| `supabase/migrations/xxx.sql` | Create | Drop duplicate FKs, add `get_active_template` function |
-| `supabase/config.toml` | Modify | Add `send-transaction-email` function registration |
-| `supabase/functions/send-crypto-deposit-email/index.ts` | Modify | Fix relationship query syntax |
-| `src/components/admin/AdminCreatedTransactions.tsx` | Modify | Add direct call to send-transaction-email after creating transactions |
+| `supabase/functions/send-email-2fa/index.ts` | Modify | Add HTML minification before SMTP send |
+| `supabase/functions/send-application-verification/index.ts` | Modify | Add HTML minification before SMTP send |
+| `supabase/functions/send-transaction-email/index.ts` | Modify | Add HTML minification before SMTP send |
+| `supabase/migrations/xxx.sql` | Create | Add RLS policies for `kyc-applications` bucket |
+| `src/components/admin/users/ApplicationDetailsDialog.tsx` | Modify | Remove broken preview, fix document URLs and download |
+| `supabase/functions/approve-account-application/index.ts` | Modify | Use upsert instead of insert for profile creation |
 
 ---
 
 ## Technical Details
 
-### Crypto Deposit Email Flow (After Fix)
-```text
-User submits crypto deposit
-     ↓
-Deposits.tsx calls send-crypto-deposit-email
-     ↓
-Edge function queries crypto_deposits with explicit FK
-     ↓
-Template processed and email sent via send-email-smtp
+### Email Minification Pattern
+Each function that sends emails directly via SMTP needs:
+```typescript
+// Before sending
+const minifiedHtml = processedHtml.replace(/\n/g, '').replace(/\s{2,}/g, ' ').trim();
+
+// In send call
+html: minifiedHtml,
 ```
 
-### Admin Transaction Alert Flow (After Fix)
-```text
-Admin creates manual transaction
-     ↓
-Admin UI calls admin_create_transaction RPC
-     ↓
-Admin UI calls send-transaction-email directly
-     ↓
-Edge function fetches template, processes, sends email
+### Document URL Generation Pattern
+```typescript
+const getDocumentUrl = async (path: string) => {
+  const { data, error } = await supabase.storage
+    .from('kyc-applications')
+    .createSignedUrl(path, 3600); // 1 hour expiry
+  return data?.signedUrl || null;
+};
+```
+
+### Profile Upsert Pattern
+```typescript
+await supabaseAdmin.from('profiles').upsert({
+  id: userId,
+  email: application.email,
+  // ... other fields
+}, { 
+  onConflict: 'id',
+  ignoreDuplicates: false 
+});
 ```
 
 ---
 
 ## Testing Checklist
 
-1. [ ] Deploy migration to fix duplicate FKs
-2. [ ] Deploy updated `send-crypto-deposit-email` function
-3. [ ] Register `send-transaction-email` in config.toml
-4. [ ] Submit test crypto deposit → verify pending email received
-5. [ ] Approve test crypto deposit → verify approval email received
-6. [ ] Create admin credit transaction → verify credit alert email
-7. [ ] Create admin debit transaction → verify debit alert email
+1. [ ] Submit account application → Verify confirmation email has no "=20" artifacts
+2. [ ] Trigger 2FA login → Verify 2FA email has no "=20" artifacts
+3. [ ] Admin views application details → Documents display URL correctly
+4. [ ] Admin clicks "Download" → File downloads correctly with proper name
+5. [ ] Admin approves application → Success, no duplicate key error
+6. [ ] User receives approval email with account details
+7. [ ] User can login with their email and temporary password
+
