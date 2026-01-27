@@ -220,12 +220,15 @@ const handler = async (req: Request): Promise<Response> => {
           },
         });
 
+        // Minify HTML to prevent Quoted-Printable encoding issues (=20 artifacts)
+        const minifiedHtml = processedHtml.replace(/\n/g, '').replace(/\s{2,}/g, ' ').trim();
+
         await client.send({
           from: `${smtpFromName} <${smtpFromEmail}>`,
           to: [userData.email],
           subject: processedSubject,
           content: "Please view this email in an HTML-capable client.",
-          html: processedHtml,
+          html: minifiedHtml,
         });
 
         await client.close();
