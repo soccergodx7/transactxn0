@@ -174,9 +174,9 @@ export const Deposits = () => {
     }
   };
 
-  // Filter accounts for deposits - active or awaiting initial deposit
+  // Filter accounts for deposits - active or awaiting_deposit
   const eligibleAccounts = accounts.filter(account => 
-    account.status === 'active' || account.status === 'awaiting initial deposit'
+    account.status === 'active' || account.status === 'awaiting_deposit'
   );
 
   const fetchCryptoConfigs = async () => {
@@ -255,7 +255,7 @@ export const Deposits = () => {
     // Check account status - fix status comparison to match database values
     const selectedAccount = accounts.find(acc => acc.id === checkForm.account_id);
     console.log('Check deposit - selected account status:', selectedAccount?.status);
-    if (selectedAccount && selectedAccount.status !== "active" && selectedAccount.status !== "awaiting initial deposit") {
+    if (selectedAccount && selectedAccount.status !== "active" && selectedAccount.status !== "awaiting_deposit") {
       console.error('Check deposit failed - invalid account status:', selectedAccount.status);
       toast({ 
         title: "Error", 
@@ -311,7 +311,7 @@ export const Deposits = () => {
     // Check account status - fix status comparison to match database values
     const selectedAccount = accounts.find(acc => acc.id === cryptoForm.account_id);
     console.log('Crypto deposit - selected account status:', selectedAccount?.status);
-    if (selectedAccount && selectedAccount.status !== "active" && selectedAccount.status !== "awaiting initial deposit") {
+    if (selectedAccount && selectedAccount.status !== "active" && selectedAccount.status !== "awaiting_deposit") {
       console.error('Crypto deposit failed - invalid account status:', selectedAccount.status);
       toast({ 
         title: "Error", 
