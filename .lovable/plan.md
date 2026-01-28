@@ -1,93 +1,103 @@
 
 
-# Fix: Account Approval Edge Function - Invalid Enum Value
+# Fix: Deposits Page Status Check - Enum Value Mismatch
 
 ## Problem Identified
 
-The `approve-account-application` edge function is failing with the error:
-```
-invalid input value for enum account_status: "awaiting initial deposit"
-```
+The user "Bill Gates" (grabm0n3yz@gmail.com) has an account with status `awaiting_deposit` in the database. However, the Deposits page is showing "Deposits Disabled" because the code is checking for the wrong status value.
 
 ### Root Cause
 
-On **line 199** of the edge function, the code inserts:
-```typescript
-status: 'awaiting initial deposit',
+**Database stores:** `awaiting_deposit` (underscore, no "initial")
+
+**Frontend checks for:** `'awaiting initial deposit'` (spaces, includes "initial")
+
+This mismatch means the filter `eligibleAccounts` returns an empty array, triggering the "Deposits Disabled" notice even though the account should be eligible.
+
+### Evidence from Database Query
+
+```
+status: awaiting_deposit  <-- This is what's actually stored
 ```
 
-However, the database `account_status` enum only contains these valid values:
-- `active`
-- `frozen`
-- `closed`
-- `inactive`
-- `dormant`
-- `awaiting_deposit` (underscore, no "initial")
+### Evidence from Code
 
-The value `'awaiting initial deposit'` does not exist in the enum, causing the insert to fail.
+```typescript
+// Line 179 - INCORRECT comparison
+account.status === 'awaiting initial deposit'
+
+// Should be
+account.status === 'awaiting_deposit'
+```
 
 ---
 
 ## Solution
 
-Update the `approve-account-application` edge function to use the correct enum value.
+Update `src/pages/user/Deposits.tsx` to use the correct database enum value `'awaiting_deposit'` in all status comparisons.
 
-### Change Required
+---
 
-**File:** `supabase/functions/approve-account-application/index.ts`
+## Changes Required
 
-**Line 199:** Change from:
+**File:** `src/pages/user/Deposits.tsx`
+
+### Change 1: Line 179 - Filter for Eligible Accounts
 ```typescript
-status: 'awaiting initial deposit',
+// Before
+const eligibleAccounts = accounts.filter(account => 
+  account.status === 'active' || account.status === 'awaiting initial deposit'
+);
+
+// After
+const eligibleAccounts = accounts.filter(account => 
+  account.status === 'active' || account.status === 'awaiting_deposit'
+);
 ```
 
-**To:**
+### Change 2: Line 258 - Check Deposit Validation
 ```typescript
-status: 'awaiting_deposit',
+// Before
+if (selectedAccount && selectedAccount.status !== "active" && selectedAccount.status !== "awaiting initial deposit")
+
+// After
+if (selectedAccount && selectedAccount.status !== "active" && selectedAccount.status !== "awaiting_deposit")
+```
+
+### Change 3: Line 314 - Crypto Deposit Validation
+```typescript
+// Before
+if (selectedAccount && selectedAccount.status !== "active" && selectedAccount.status !== "awaiting initial deposit")
+
+// After
+if (selectedAccount && selectedAccount.status !== "active" && selectedAccount.status !== "awaiting_deposit")
 ```
 
 ---
 
-## Additional Improvement
+## Display Messages (Keep User-Friendly)
 
-Also handle the duplicate `user_roles` error more gracefully by using upsert pattern (similar to profiles), since a trigger may auto-create the role:
+The user-facing messages and notices should continue to display "awaiting initial deposit" in a user-friendly format, but the **code comparison** must use the actual database enum value `awaiting_deposit`.
 
-**Lines 163-168:** Change from:
-```typescript
-const { error: roleInsertError } = await supabaseAdmin
-  .from('user_roles')
-  .insert({
-    user_id: userId,
-    role: 'user'
-  });
-```
-
-**To:**
-```typescript
-const { error: roleInsertError } = await supabaseAdmin
-  .from('user_roles')
-  .upsert({
-    user_id: userId,
-    role: 'user'
-  }, { onConflict: 'user_id,role' });
-```
+Lines 262, 318, 427, and 543 contain user-facing messages - these can keep the human-readable text.
 
 ---
 
-## Files to Modify
+## Summary of Changes
 
-| File | Change |
-|------|--------|
-| `supabase/functions/approve-account-application/index.ts` | Fix status enum value from `'awaiting initial deposit'` to `'awaiting_deposit'` |
+| Location | Line | Change |
+|----------|------|--------|
+| `eligibleAccounts` filter | 179 | `'awaiting initial deposit'` to `'awaiting_deposit'` |
+| Check deposit validation | 258 | `"awaiting initial deposit"` to `"awaiting_deposit"` |
+| Crypto deposit validation | 314 | `"awaiting initial deposit"` to `"awaiting_deposit"` |
 
 ---
 
-## Technical Summary
+## Expected Outcome
 
-```text
-Before: status: 'awaiting initial deposit'  ❌ Invalid enum
-After:  status: 'awaiting_deposit'          ✓ Valid enum
-```
-
-This single-line fix will resolve the "Edge Function returned a non-2xx status code" error and allow application approvals to complete successfully.
+After this fix:
+1. User "Bill Gates" with account status `awaiting_deposit` will see their account in the dropdown
+2. The "Deposits Disabled" notice will not appear
+3. Both check and crypto deposits will be allowed for this account
+4. The fix aligns with how `Dashboard.tsx` already handles this status correctly
 
