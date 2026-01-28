@@ -162,10 +162,10 @@ const handler = async (req: Request): Promise<Response> => {
     // Assign user role
     const { error: roleInsertError } = await supabaseAdmin
       .from('user_roles')
-      .insert({
+      .upsert({
         user_id: userId,
         role: 'user'
-      });
+      }, { onConflict: 'user_id,role' });
 
     if (roleInsertError) {
       console.error('Error assigning user role:', roleInsertError);
@@ -196,7 +196,7 @@ const handler = async (req: Request): Promise<Response> => {
         account_number: accountNumber,
         account_type: dbAccountType,
         balance: 0,
-        status: 'awaiting initial deposit',
+        status: 'awaiting_deposit',
         currency: 'USD'
       })
       .select()
