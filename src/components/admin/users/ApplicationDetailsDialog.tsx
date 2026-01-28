@@ -153,8 +153,8 @@ export const ApplicationDetailsDialog = ({
             decision: 'approved',
             account_number: data.account_number,
             account_type: application.account_type,
-            username: application.desired_username,
-            temporary_password: data.temporary_password,
+            login_email: application.email,
+            uses_application_password: data.uses_application_password,
             admin_notes: adminNotes,
           }
         });
