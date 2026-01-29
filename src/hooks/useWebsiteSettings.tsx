@@ -14,7 +14,7 @@ interface WebsiteSettings {
   showNavigationMenu: boolean;
   websiteVisibility: boolean;
   showKycPage: boolean;
-  // SMTP Settings
+  // SMTP Settings (only available to admins)
   smtpEnabled: boolean;
   smtpHost: string | null;
   smtpPort: number;
@@ -46,18 +46,51 @@ interface WebsiteSettingsContextType {
 
 const WebsiteSettingsContext = createContext<WebsiteSettingsContextType | undefined>(undefined);
 
+const DEFAULT_SETTINGS: WebsiteSettings = {
+  bankName: 'Your Bank',
+  bankAddress: '123 Main Street, Cityville, ST 12345',
+  bankPhone: '(555) 123-4567',
+  contactEmail: 'info@yourbank.com',
+  logoUrl: null,
+  faviconUrl: null,
+  footerLogoUrl: null,
+  emailAlertsEnabled: false,
+  authEmailsEnabled: true,
+  showNavigationMenu: true,
+  websiteVisibility: true,
+  showKycPage: true,
+  smtpEnabled: false,
+  smtpHost: null,
+  smtpPort: 587,
+  smtpUsername: null,
+  smtpPassword: null,
+  smtpFromEmail: null,
+  smtpFromName: null,
+  smtpUseSsl: true,
+  resendEnabled: false,
+  receiptHeaderColor: '#003366',
+  receiptAccentColor: '#22c55e',
+  receiptTitle: 'Transfer Confirmation Receipt',
+  receiptShowLogo: true,
+  receiptShowWatermark: false,
+  receiptWatermarkText: 'COPY',
+  receiptFooterDisclaimer: 'This is a computer-generated receipt and is valid without signature.',
+  receiptCustomMessage: null,
+  receiptReferencePrefix: 'TXN',
+};
+
 export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) => {
   const [settings, setSettings] = useState<WebsiteSettings | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const fetchSettings = async () => {
     try {
-      const { data, error } = await supabase.rpc('get_website_settings');
+      // First try to get full settings (for admins) using existing RPC
+      const { data: fullData, error: fullError } = await supabase.rpc('get_website_settings');
       
-      if (error) throw error;
-      
-      if (data && data.length > 0) {
-        const settingsData = data[0];
+      if (!fullError && fullData && fullData.length > 0) {
+        // Admin has full access
+        const settingsData = fullData[0];
         setSettings({
           bankName: settingsData.bank_name || 'Your Bank',
           bankAddress: settingsData.bank_address || '123 Main Street, Cityville, ST 12345',
@@ -92,21 +125,29 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           receiptCustomMessage: settingsData.receipt_custom_message || null,
           receiptReferencePrefix: settingsData.receipt_reference_prefix || 'TXN',
         });
-      } else {
-        // Default settings if no data found
+        return;
+      }
+      
+      // Fallback to public settings (no sensitive data like SMTP credentials)
+      const { data: publicData, error: publicError } = await supabase.rpc('get_public_website_settings');
+      
+      if (!publicError && publicData && publicData.length > 0) {
+        const settingsData = publicData[0];
         setSettings({
-          bankName: 'Your Bank',
-          bankAddress: '123 Main Street, Cityville, ST 12345',
-          bankPhone: '(555) 123-4567',
-          contactEmail: 'info@yourbank.com',
-          logoUrl: null,
-          faviconUrl: null,
-          footerLogoUrl: null,
+          bankName: settingsData.bank_name || 'Your Bank',
+          bankAddress: settingsData.bank_address || '123 Main Street, Cityville, ST 12345',
+          bankPhone: settingsData.bank_phone || '(555) 123-4567',
+          contactEmail: settingsData.support_email || 'info@yourbank.com',
+          logoUrl: settingsData.logo_url,
+          faviconUrl: settingsData.favicon_url,
+          footerLogoUrl: settingsData.footer_logo_url,
+          // Public settings don't have email alert settings, default to false
           emailAlertsEnabled: false,
           authEmailsEnabled: true,
-          showNavigationMenu: true,
-          websiteVisibility: true,
-          showKycPage: true,
+          showNavigationMenu: settingsData.show_navigation_menu ?? true,
+          websiteVisibility: settingsData.website_visibility ?? true,
+          showKycPage: settingsData.show_kyc_page ?? true,
+          // SMTP Settings not available to public
           smtpEnabled: false,
           smtpHost: null,
           smtpPort: 587,
@@ -116,52 +157,25 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           smtpFromName: null,
           smtpUseSsl: true,
           resendEnabled: false,
-          receiptHeaderColor: '#003366',
-          receiptAccentColor: '#22c55e',
-          receiptTitle: 'Transfer Confirmation Receipt',
-          receiptShowLogo: true,
-          receiptShowWatermark: false,
-          receiptWatermarkText: 'COPY',
-          receiptFooterDisclaimer: 'This is a computer-generated receipt and is valid without signature.',
-          receiptCustomMessage: null,
-          receiptReferencePrefix: 'TXN',
+          // Receipt Customization Settings
+          receiptHeaderColor: settingsData.receipt_header_color || '#003366',
+          receiptAccentColor: settingsData.receipt_accent_color || '#22c55e',
+          receiptTitle: settingsData.receipt_title || 'Transfer Confirmation Receipt',
+          receiptShowLogo: settingsData.receipt_show_logo ?? true,
+          receiptShowWatermark: settingsData.receipt_show_watermark ?? false,
+          receiptWatermarkText: settingsData.receipt_watermark_text || 'COPY',
+          receiptFooterDisclaimer: settingsData.receipt_footer_disclaimer || 'This is a computer-generated receipt and is valid without signature.',
+          receiptCustomMessage: settingsData.receipt_custom_message || null,
+          receiptReferencePrefix: settingsData.receipt_reference_prefix || 'TXN',
         });
+        return;
       }
+      
+      // Default settings if no data found
+      setSettings(DEFAULT_SETTINGS);
     } catch (error) {
       console.error('Error fetching website settings:', error);
-      // Set default settings on error
-      setSettings({
-        bankName: 'Your Bank',
-        bankAddress: '123 Main Street, Cityville, ST 12345',
-        bankPhone: '(555) 123-4567',
-        contactEmail: 'info@yourbank.com',
-        logoUrl: null,
-        faviconUrl: null,
-        footerLogoUrl: null,
-        emailAlertsEnabled: false,
-        authEmailsEnabled: true,
-        showNavigationMenu: true,
-        websiteVisibility: true,
-        showKycPage: true,
-        smtpEnabled: false,
-        smtpHost: null,
-        smtpPort: 587,
-        smtpUsername: null,
-        smtpPassword: null,
-        smtpFromEmail: null,
-        smtpFromName: null,
-        smtpUseSsl: true,
-        resendEnabled: false,
-        receiptHeaderColor: '#003366',
-        receiptAccentColor: '#22c55e',
-        receiptTitle: 'Transfer Confirmation Receipt',
-        receiptShowLogo: true,
-        receiptShowWatermark: false,
-        receiptWatermarkText: 'COPY',
-        receiptFooterDisclaimer: 'This is a computer-generated receipt and is valid without signature.',
-        receiptCustomMessage: null,
-        receiptReferencePrefix: 'TXN',
-      });
+      setSettings(DEFAULT_SETTINGS);
     } finally {
       setIsLoading(false);
     }
