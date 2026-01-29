@@ -192,8 +192,8 @@ const handler = async (req: Request): Promise<Response> => {
 
     // CRITICAL: Email 2FA is an authentication email - should ALWAYS be sent
     // regardless of email_alerts_enabled setting. Only check if a provider is available.
-    const smtpEnabled = settings?.smtp_enabled;
-    const resendEnabled = settings?.resend_enabled ?? true;
+    const smtpEnabled = settings?.smtp_enabled ?? false;
+    const resendEnabled = settings?.resend_enabled ?? false;
     const smtpHost = settings?.smtp_host;
     const smtpUsername = settings?.smtp_username;
     const smtpPassword = settings?.smtp_password;
@@ -202,10 +202,26 @@ const handler = async (req: Request): Promise<Response> => {
     const smtpFromEmail = settings?.smtp_from_email || smtpUsername;
     const smtpFromName = settings?.smtp_from_name || bankName;
 
+    // Check if any email provider is properly configured
+    const smtpConfigured = smtpEnabled && smtpHost && smtpUsername && smtpPassword;
+    const resendApiKey = Deno.env.get("RESEND_API_KEY");
+    const resendConfigured = resendEnabled && resendApiKey;
+
+    if (!smtpConfigured && !resendConfigured) {
+      console.error('No email provider configured. SMTP enabled:', smtpEnabled, 'SMTP configured:', !!smtpHost, 'Resend enabled:', resendEnabled, 'Resend key exists:', !!resendApiKey);
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Email provider not configured. Please configure SMTP or Resend in Admin Website Settings.' 
+      }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...corsHeaders }
+      });
+    }
+
     let emailResult;
 
-    // Try SMTP first if enabled
-    if (smtpEnabled && smtpHost && smtpUsername && smtpPassword) {
+    // Try SMTP first if enabled and configured
+    if (smtpConfigured) {
       console.log('Sending 2FA email via SMTP:', smtpHost);
       try {
         const client = new SMTPClient({
@@ -235,18 +251,22 @@ const handler = async (req: Request): Promise<Response> => {
         emailResult = { success: true, method: 'smtp' };
         console.log("2FA email sent successfully via SMTP");
       } catch (smtpError: any) {
-        console.error('SMTP failed, falling back to Resend:', smtpError);
-        emailResult = null;
+        console.error('SMTP failed:', smtpError);
+        // Only fallback to Resend if configured
+        if (!resendConfigured) {
+          return new Response(JSON.stringify({ 
+            success: false, 
+            error: 'SMTP email sending failed. Please check SMTP configuration in Admin Website Settings.' 
+          }), {
+            status: 500,
+            headers: { "Content-Type": "application/json", ...corsHeaders }
+          });
+        }
       }
     }
 
-    // Fallback to Resend if enabled and SMTP failed/not configured
-    if (!emailResult && resendEnabled) {
-      const resendApiKey = Deno.env.get("RESEND_API_KEY");
-      if (!resendApiKey) {
-        throw new Error('No email sending method available - Resend API key not configured');
-      }
-      
+    // Fallback to Resend if configured and SMTP failed/not configured
+    if (!emailResult && resendConfigured) {
       const resend = new Resend(resendApiKey);
       const emailResponse = await resend.emails.send({
         from: `${bankName} <onboarding@resend.dev>`,
