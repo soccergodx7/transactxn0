@@ -1477,6 +1477,7 @@ export type Database = {
           smtp_port: number | null
           smtp_use_ssl: boolean | null
           smtp_username: string | null
+          super_admin_email: string | null
           support_email: string | null
           updated_at: string
           website_visibility: boolean | null
@@ -1515,6 +1516,7 @@ export type Database = {
           smtp_port?: number | null
           smtp_use_ssl?: boolean | null
           smtp_username?: string | null
+          super_admin_email?: string | null
           support_email?: string | null
           updated_at?: string
           website_visibility?: boolean | null
@@ -1553,6 +1555,7 @@ export type Database = {
           smtp_port?: number | null
           smtp_use_ssl?: boolean | null
           smtp_username?: string | null
+          super_admin_email?: string | null
           support_email?: string | null
           updated_at?: string
           website_visibility?: boolean | null

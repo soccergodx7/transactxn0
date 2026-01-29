@@ -22,7 +22,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-const SUPER_ADMIN_EMAIL = 'superadmin@capinvbank.com';
+// Dynamic super admin email - fetched from website_settings
 
 interface AdminUser {
   id: string;
@@ -39,6 +39,7 @@ export const AdminSettingsPage = () => {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [adminUsers, setAdminUsers] = useState<AdminUser[]>([]);
   const [loadingAdmins, setLoadingAdmins] = useState(true);
+  const [superAdminEmail, setSuperAdminEmail] = useState<string>('superadmin@capinvbank.com');
   
   // Edit dialog states
   const [editingAdmin, setEditingAdmin] = useState<AdminUser | null>(null);
@@ -69,9 +70,26 @@ export const AdminSettingsPage = () => {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [adminToDelete, setAdminToDelete] = useState<AdminUser | null>(null);
 
+  // Fetch super admin email from website_settings
   useEffect(() => {
-    fetchAdminUsers();
+    const fetchSuperAdminEmail = async () => {
+      const { data } = await supabase
+        .from('website_settings')
+        .select('super_admin_email')
+        .limit(1)
+        .single();
+      if (data?.super_admin_email) {
+        setSuperAdminEmail(data.super_admin_email);
+      }
+    };
+    fetchSuperAdminEmail();
   }, []);
+
+  useEffect(() => {
+    if (superAdminEmail) {
+      fetchAdminUsers();
+    }
+  }, [superAdminEmail]);
 
   const fetchAdminUsers = async () => {
     setLoadingAdmins(true);
@@ -106,8 +124,8 @@ export const AdminSettingsPage = () => {
         
         // Sort to put default admin first
         adminsWithSecurity.sort((a, b) => {
-          if (a.email === SUPER_ADMIN_EMAIL) return -1;
-          if (b.email === SUPER_ADMIN_EMAIL) return 1;
+          if (a.email === superAdminEmail) return -1;
+          if (b.email === superAdminEmail) return 1;
           return a.full_name.localeCompare(b.full_name);
         });
         
@@ -125,9 +143,9 @@ export const AdminSettingsPage = () => {
     }
   };
 
-  const isDefaultAdmin = (email: string) => email === SUPER_ADMIN_EMAIL;
+  const isDefaultAdmin = (email: string) => email === superAdminEmail;
   const isCurrentUser = (adminId: string) => adminId === user?.id;
-  const currentUserIsDefaultAdmin = profile?.email === SUPER_ADMIN_EMAIL;
+  const currentUserIsDefaultAdmin = profile?.email === superAdminEmail;
 
   const handleToggle2FA = async (admin: AdminUser, enabled: boolean) => {
     try {
@@ -177,11 +195,15 @@ export const AdminSettingsPage = () => {
   const handleSaveProfile = async () => {
     if (!editingAdmin) return;
     
-    // Prevent changing default admin email (would break the SUPER_ADMIN_EMAIL check)
-    if (isDefaultAdmin(editingAdmin.email) && editForm.email !== editingAdmin.email) {
+    const isEditingDefaultAdmin = isDefaultAdmin(editingAdmin.email);
+    const emailChanged = editForm.email !== editingAdmin.email;
+    
+    // Only the default admin can change their own email
+    // Other admins cannot change the default admin's email
+    if (isEditingDefaultAdmin && emailChanged && !currentUserIsDefaultAdmin) {
       toast({
-        title: "Cannot Change Default Admin Email",
-        description: "The default administrator email cannot be modified to preserve system access.",
+        title: "Access Denied",
+        description: "Only the default administrator can change their own email.",
         variant: "destructive",
       });
       return;
@@ -197,8 +219,8 @@ export const AdminSettingsPage = () => {
 
       if (nameError) throw nameError;
       
-      // If email changed (for non-default admins), use edge function to update both auth.users and profiles
-      if (editForm.email !== editingAdmin.email) {
+      // If email changed, use edge function to update both auth.users and profiles
+      if (emailChanged) {
         const { data, error } = await supabase.functions.invoke('admin-update-user-email', {
           body: { 
             user_id: editingAdmin.id, 
@@ -208,6 +230,21 @@ export const AdminSettingsPage = () => {
         
         if (error || !data?.success) {
           throw new Error(data?.error || 'Failed to update email');
+        }
+        
+        // If the default admin changed their own email, update the super_admin_email setting
+        if (isEditingDefaultAdmin && currentUserIsDefaultAdmin) {
+          const { error: settingsError } = await supabase
+            .from('website_settings')
+            .update({ super_admin_email: editForm.email })
+            .not('id', 'is', null); // Update all rows (should only be one)
+          
+          if (settingsError) {
+            console.error('Failed to update super_admin_email setting:', settingsError);
+          } else {
+            // Update local state so the UI reflects the change immediately
+            setSuperAdminEmail(editForm.email);
+          }
         }
       }
 
