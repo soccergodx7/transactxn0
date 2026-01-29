@@ -117,8 +117,8 @@ export const Transfers = () => {
           <Tabs defaultValue="internal" className="space-y-4">
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="internal">Between My Accounts</TabsTrigger>
-              <TabsTrigger value="intrabank">Transfer Within CIB</TabsTrigger>
-              <TabsTrigger value="external">To Another Bank (EEA)</TabsTrigger>
+              <TabsTrigger value="intrabank">Same Bank Transfer</TabsTrigger>
+              <TabsTrigger value="external">Other Banks</TabsTrigger>
             </TabsList>
 
             <TabsContent value="internal">
