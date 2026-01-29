@@ -26,8 +26,9 @@ export const PersonalInformationStep = ({ form }: PersonalInformationStepProps) 
   };
 
   const selectedDate = form.watch('dateOfBirth');
-  const selectedMonth = selectedDate ? selectedDate.getMonth() : 0;
-  const selectedYear = selectedDate ? selectedDate.getFullYear() : currentYear;
+  const isValidDate = selectedDate instanceof Date && !isNaN(selectedDate.getTime());
+  const selectedMonth = isValidDate ? selectedDate.getMonth() : 0;
+  const selectedYear = isValidDate ? selectedDate.getFullYear() : currentYear;
   const daysInMonth = getDaysInMonth(selectedMonth, selectedYear);
 
   return (
