@@ -141,9 +141,18 @@ const handler = async (req: Request): Promise<Response> => {
       });
     }
 
-    // Get website settings for branding and SMTP
-    const { data: settingsData } = await supabase.rpc('get_website_settings');
-    const settings = settingsData?.[0];
+    // Get website settings for branding and SMTP - query table directly with service role
+    const { data: settingsData, error: settingsError } = await supabase
+      .from('website_settings')
+      .select('*')
+      .limit(1)
+      .single();
+    
+    if (settingsError) {
+      console.error('Error fetching website settings:', settingsError);
+    }
+    
+    const settings = settingsData;
 
     const bankName = settings?.bank_name || 'Capital Investment Bank';
     const bankAddress = settings?.bank_address || '123 Main Street, Cityville, ST 12345';
