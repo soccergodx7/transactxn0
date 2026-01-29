@@ -45,15 +45,20 @@ const handler = async (req: Request): Promise<Response> => {
 
     console.log('Processing email request:', { to, subject });
 
-    // Get SMTP settings from database
-    const { data: settingsData, error: settingsError } = await supabase.rpc('get_website_settings');
+    // Get SMTP settings from database - query table directly since edge functions use service role
+    const { data: settingsData, error: settingsError } = await supabase
+      .from('website_settings')
+      .select('smtp_enabled, smtp_host, smtp_port, smtp_username, smtp_password, smtp_from_email, smtp_from_name, smtp_use_ssl, bank_name, resend_enabled')
+      .limit(1)
+      .single();
     
-    if (settingsError) {
+    if (settingsError && settingsError.code !== 'PGRST116') {
       console.error('Error fetching settings:', settingsError);
-      throw new Error('Failed to fetch SMTP settings');
+      // Don't throw - try to use Resend as fallback
+      console.log('Will attempt to use Resend as fallback');
     }
 
-    const settings: SmtpSettings = settingsData?.[0] || {};
+    const settings: SmtpSettings = settingsData || {} as SmtpSettings;
     const bankName = settings.bank_name || 'Bank';
 
     // Determine which method to use
