@@ -13,6 +13,7 @@ import { formatAmount } from "@/lib/utils";
 interface PendingTransfer {
   id: string;
   account_id: string;
+  user_id: string;
   amount: number;
   description: string;
   recipient_name: string;
@@ -47,6 +48,7 @@ export const AdminPendingExternalTransfers = () => {
         .select(`
           *,
           accounts(
+            user_id,
             account_number,
             account_type,
             profiles!fk_accounts_user_id(full_name, email)
@@ -66,6 +68,7 @@ export const AdminPendingExternalTransfers = () => {
         return {
           id: t.id,
           account_id: t.account_id,
+          user_id: accounts?.user_id || '',
           amount: Math.abs(t.amount),
           description: t.description,
           recipient_name: t.recipient_name || 'Unknown',
@@ -116,6 +119,28 @@ export const AdminPendingExternalTransfers = () => {
       const result = data as { success: boolean; message?: string; error?: string };
 
       if (result.success) {
+        // Send approval notification email if transfer was approved
+        if (approve && selectedTransfer) {
+          try {
+            await supabase.functions.invoke('send-transfer-notification', {
+              body: {
+                user_id: selectedTransfer.user_id,
+                transfer_type: 'domestic',
+                notification_type: 'approved',
+                amount: selectedTransfer.amount,
+                reference_number: selectedTransfer.reference_number,
+                from_account: `${selectedTransfer.account_type} - ${selectedTransfer.account_number}`,
+                recipient_name: selectedTransfer.recipient_name,
+                recipient_account: selectedTransfer.recipient_account,
+                recipient_bank: selectedTransfer.bank_name || 'N/A'
+              }
+            });
+            console.log('Transfer approval notification email sent');
+          } catch (emailError) {
+            console.error('Failed to send approval notification email:', emailError);
+          }
+        }
+        
         toast({
           title: approve ? "Transfer Approved" : "Transfer Rejected",
           description: result.message || `Transfer has been ${approve ? 'approved' : 'rejected'} successfully.`
