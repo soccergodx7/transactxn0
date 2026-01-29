@@ -30,14 +30,40 @@ function generateAccountNumber(accountType: string): string {
   return `${prefix}-${timestamp}${random}`;
 }
 
-// Generate a fallback temporary password (only used if application password not found)
-function generateTemporaryPassword(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%';
+// Generate a cryptographically secure temporary password
+// SECURITY: Passwords are always generated server-side, never stored from user input
+function generateSecurePassword(): string {
+  // Use crypto.getRandomValues for cryptographic randomness
+  const array = new Uint8Array(16);
+  crypto.getRandomValues(array);
+  
+  // Character sets for password complexity
+  const lowercase = 'abcdefghjkmnpqrstuvwxyz';
+  const uppercase = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const numbers = '23456789';
+  const symbols = '!@#$%&*';
+  const allChars = lowercase + uppercase + numbers + symbols;
+  
+  // Ensure at least one of each required character type
   let password = '';
-  for (let i = 0; i < 12; i++) {
-    password += chars.charAt(Math.floor(Math.random() * chars.length));
+  password += lowercase[array[0] % lowercase.length];
+  password += uppercase[array[1] % uppercase.length];
+  password += numbers[array[2] % numbers.length];
+  password += symbols[array[3] % symbols.length];
+  
+  // Fill remaining characters randomly
+  for (let i = 4; i < 14; i++) {
+    password += allChars[array[i] % allChars.length];
   }
-  return password;
+  
+  // Shuffle the password to avoid predictable positions
+  const shuffled = password.split('');
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = array[i % array.length] % (i + 1);
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  
+  return shuffled.join('');
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -107,11 +133,11 @@ const handler = async (req: Request): Promise<Response> => {
       throw new Error('Unable to process this application. Please contact support.');
     }
 
-    // Use the password from the application form, or generate temp if not available
-    const userPassword = application.password_hash || generateTemporaryPassword();
-    const isUsingApplicationPassword = !!application.password_hash;
+    // SECURITY: Always generate password server-side
+    // We never store or use user-provided passwords from the application form
+    const userPassword = generateSecurePassword();
     
-    // Create the user in auth.users with the password they set during application
+    // Create the user in auth.users with the secure generated password
     const { data: newUser, error: createUserError } = await supabaseAdmin.auth.admin.createUser({
       email: application.email,
       password: userPassword,
@@ -124,7 +150,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     if (createUserError || !newUser.user) {
       console.error('Error creating user:', createUserError);
-      throw new Error(`Failed to create user: ${createUserError?.message}`);
+      throw new Error(`Failed to create user account`);
     }
 
     const userId = newUser.user.id;
@@ -155,7 +181,7 @@ const handler = async (req: Request): Promise<Response> => {
       console.error('Error upserting profile:', profileError);
       // Clean up: delete the auth user
       await supabaseAdmin.auth.admin.deleteUser(userId);
-      throw new Error(`Failed to create profile: ${profileError.message}`);
+      throw new Error(`Failed to create profile`);
     }
     
     console.log('Profile created/updated for user:', userId);
@@ -207,7 +233,7 @@ const handler = async (req: Request): Promise<Response> => {
       console.error('Error creating account:', accountError);
       // Clean up: delete the auth user if account creation fails
       await supabaseAdmin.auth.admin.deleteUser(userId);
-      throw new Error(`Failed to create bank account: ${accountError.message}`);
+      throw new Error(`Failed to create bank account`);
     }
     
     console.log('Bank account created:', accountNumber);
@@ -255,7 +281,7 @@ const handler = async (req: Request): Promise<Response> => {
       console.error('Error updating application:', updateError);
     }
 
-    // Log admin activity
+    // Log admin activity (don't include password in logs)
     await supabaseAdmin
       .from('admin_activities')
       .insert({
@@ -269,6 +295,22 @@ const handler = async (req: Request): Promise<Response> => {
         })
       });
 
+    // Send approval email with temporary password
+    try {
+      await supabaseAdmin.functions.invoke('send-application-decision', {
+        body: {
+          application_id,
+          decision: 'approved',
+          temporary_password: userPassword,
+          account_number: accountNumber
+        }
+      });
+      console.log('Approval email sent to:', application.email);
+    } catch (emailError) {
+      console.error('Error sending approval email:', emailError);
+      // Don't fail the approval if email fails
+    }
+
     console.log('Application approved successfully:', {
       application_id,
       user_id: userId,
@@ -280,8 +322,8 @@ const handler = async (req: Request): Promise<Response> => {
       user_id: userId,
       account_number: accountNumber,
       login_email: application.email,
-      uses_application_password: isUsingApplicationPassword,
-      message: 'Application approved and user account created successfully'
+      // SECURITY: Never return the password in the response
+      message: 'Application approved. Temporary password sent via email.'
     }), {
       status: 200,
       headers: { "Content-Type": "application/json", ...corsHeaders }

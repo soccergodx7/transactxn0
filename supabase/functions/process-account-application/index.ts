@@ -40,7 +40,9 @@ serve(async (req) => {
 
     if (proofUploadError) throw proofUploadError;
 
-    // Create application record - store password for use during approval
+    // Create application record
+    // SECURITY: Do NOT store the password - it will be generated server-side during approval
+    // The password field from the form is validated client-side but never persisted
     const { data: application, error: insertError } = await supabaseAdmin
       .from('account_applications')
       .insert({
@@ -75,8 +77,9 @@ serve(async (req) => {
         proof_of_address_date: applicationData.proofOfAddressDate,
         proof_of_address_url: proofPath,
         desired_username: applicationData.desiredUsername,
-        // Store the password for use during approval (plain text, will be used to create auth user)
-        password_hash: applicationData.password,
+        // SECURITY FIX: password_hash is intentionally NOT set
+        // Passwords are generated server-side during approval to prevent plaintext storage
+        password_hash: null,
         next_of_kin_name: applicationData.nextOfKinName,
         next_of_kin_relationship: applicationData.nextOfKinRelationship,
         next_of_kin_phone: applicationData.nextOfKinPhone,
