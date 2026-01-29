@@ -1,81 +1,114 @@
 
+# Fix: Transfer Email Notification & Currency Symbol Issues
 
-# Fix: Internal Transfer Reference Number Unique Constraint Violation
+## Issues Identified
 
-## Problem Identified
+### Issue 1: Domestic Transfer Approval Email Not Sent
 
-When a user performs an internal transfer between accounts with different currencies, the transfer fails with error: **"Transfer failed. Unable to process transfer. Please try again"**
+**Root Cause**: In `AdminPendingExternalTransfers.tsx`, when the admin clicks the quick approve button, there's a race condition:
 
-### Root Cause
-
-The database error from postgres logs reveals:
+```typescript
+// Lines 248-251 (current broken code)
+onClick={() => {
+  setSelectedTransfer(transfer);  // Async - state doesn't update immediately
+  setAdminNotes("");
+  handleApproval(transfer.id, true);  // Runs immediately with stale state
+}}
 ```
-duplicate key value violates unique constraint "transactions_reference_number_key"
-```
 
-The `process_internal_transfer_with_conversion` function creates **two transaction records** (one debit for source, one credit for destination) but uses the **same reference number** for both. The `transactions` table has a unique constraint on `reference_number`, so the second insert fails.
+When `handleApproval` runs, it checks `if (approve && selectedTransfer)` on line 123. Since React state updates are asynchronous, `selectedTransfer` is still `null` at this point, causing the email notification block to be skipped entirely.
 
-### Current Behavior (Broken)
-```
-DEBIT transaction:  reference_number = 'INT-1234567890'
-CREDIT transaction: reference_number = 'INT-1234567890'  ← FAILS (duplicate)
-```
+**Solution**: Modify `handleApproval` to accept the transfer data as a parameter instead of relying on the `selectedTransfer` state. This ensures the transfer data is available synchronously when the function executes.
 
 ---
 
-## Solution
+### Issue 2: Hardcoded Currency Symbol in Amount Fields
 
-Modify the database function to generate **unique reference numbers** for each transaction record by appending a suffix:
+**Affected Files**:
+| File | Current Label | Status |
+|------|---------------|--------|
+| `ExternalTransferForm.tsx` | `Amount ($)` | Needs fix |
+| `InternationalTransfer.tsx` | `Amount (USD) *` | Needs fix |
+| `InternalTransferForm.tsx` | Dynamic symbol | OK |
+| `IntraBankTransferForm.tsx` | Dynamic symbol | OK |
 
-- Debit transaction: `INT-{timestamp}-DEB`
-- Credit transaction: `INT-{timestamp}-CRE`
-
-This ensures both records are unique while still being linked via a common base reference.
+**Solution**: Remove the hardcoded currency symbols from the amount field labels. Change to just "Amount" for simplicity and consistency across all transfer forms.
 
 ---
 
 ## Technical Changes
 
-**Database Migration:** Update the `process_internal_transfer_with_conversion` function
+### 1. Fix Email Notification in AdminPendingExternalTransfers.tsx
 
-### Before (Lines causing the issue):
-```sql
-v_reference_number := 'INT-' || EXTRACT(EPOCH FROM now())::BIGINT;
+**Modify handleApproval signature**:
+```typescript
+// Before
+const handleApproval = async (transferId: string, approve: boolean) => {
 
--- Both transactions use v_reference_number directly
-INSERT INTO transactions (..., reference_number) VALUES (..., v_reference_number);  -- DEBIT
-INSERT INTO transactions (..., reference_number) VALUES (..., v_reference_number);  -- CREDIT (FAILS!)
+// After  
+const handleApproval = async (transferId: string, approve: boolean, transfer?: PendingTransfer) => {
 ```
 
-### After (Fixed):
-```sql
-v_reference_number := 'INT-' || EXTRACT(EPOCH FROM now())::BIGINT;
-v_debit_reference := v_reference_number || '-DEB';
-v_credit_reference := v_reference_number || '-CRE';
+**Update email notification block (around line 123)**:
+```typescript
+// Before
+if (approve && selectedTransfer) {
 
--- Each transaction gets a unique reference
-INSERT INTO transactions (..., reference_number) VALUES (..., v_debit_reference);   -- DEBIT
-INSERT INTO transactions (..., reference_number) VALUES (..., v_credit_reference);  -- CREDIT
+// After
+const transferData = transfer || selectedTransfer;
+if (approve && transferData) {
+```
+
+**Update quick approve button call**:
+```typescript
+// Before (line 251)
+handleApproval(transfer.id, true);
+
+// After
+handleApproval(transfer.id, true, transfer);
 ```
 
 ---
 
-## Summary of Changes
+### 2. Fix Currency Symbol in ExternalTransferForm.tsx
 
-| Component | Change |
-|-----------|--------|
-| Database Function | Add two new reference variables with `-DEB` and `-CRE` suffixes |
-| Debit Transaction | Use `v_reference_number || '-DEB'` |
-| Credit Transaction | Use `v_reference_number || '-CRE'` |
-| Transfers Table | Keep using base `v_reference_number` (no change) |
+**Line 420**:
+```typescript
+// Before
+<Label htmlFor="amountExt">Amount ($)</Label>
+
+// After
+<Label htmlFor="amountExt">Amount</Label>
+```
+
+---
+
+### 3. Fix Currency Symbol in InternationalTransfer.tsx
+
+**Line 622**:
+```typescript
+// Before
+<Label htmlFor="amount">Amount (USD) *</Label>
+
+// After
+<Label htmlFor="amount">Amount *</Label>
+```
+
+---
+
+## Summary of Files to Edit
+
+| File | Change |
+|------|--------|
+| `src/components/admin/AdminPendingExternalTransfers.tsx` | Update `handleApproval` to accept transfer parameter |
+| `src/components/transfers/ExternalTransferForm.tsx` | Remove `($)` from amount label |
+| `src/components/transfers/InternationalTransfer.tsx` | Remove `(USD)` from amount label |
 
 ---
 
 ## Expected Outcome
 
-After this fix:
-1. Internal transfers between accounts with different currencies will complete successfully
-2. Both debit and credit transactions will appear in transaction history
-3. Each transaction will have a unique reference number while maintaining linkage
-4. The exchange rate modal flow will work correctly end-to-end
-
+After these changes:
+1. When an admin approves a domestic transfer (Other Banks), the user will receive a confirmation email
+2. Amount field labels will display as "Amount" or "Amount *" without any currency symbol, regardless of account currency
+3. The transfer forms will have consistent labeling across all transfer types
