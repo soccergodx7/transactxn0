@@ -1796,12 +1796,10 @@ export type Database = {
         Args: { p_application_id: string; p_user_id: string }
         Returns: Json
       }
-      delete_user_completely:
-        | { Args: { user_id_to_delete: string }; Returns: Json }
-        | {
-            Args: { performing_admin_id?: string; user_id_to_delete: string }
-            Returns: Json
-          }
+      delete_user_completely: {
+        Args: { performing_admin_id?: string; user_id_to_delete: string }
+        Returns: Json
+      }
       generate_account_number:
         | { Args: never; Returns: string }
         | { Args: { account_type: string }; Returns: string }
