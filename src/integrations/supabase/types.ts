@@ -1133,6 +1133,7 @@ export type Database = {
           transfer_code_3_name: string | null
           transfer_code_3_value: string | null
           updated_at: string
+          username: string | null
         }
         Insert: {
           account_locked?: boolean | null
@@ -1156,6 +1157,7 @@ export type Database = {
           transfer_code_3_name?: string | null
           transfer_code_3_value?: string | null
           updated_at?: string
+          username?: string | null
         }
         Update: {
           account_locked?: boolean | null
@@ -1179,6 +1181,7 @@ export type Database = {
           transfer_code_3_name?: string | null
           transfer_code_3_value?: string | null
           updated_at?: string
+          username?: string | null
         }
         Relationships: [
           {

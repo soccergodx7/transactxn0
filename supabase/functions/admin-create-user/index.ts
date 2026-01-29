@@ -67,13 +67,29 @@ Deno.serve(async (req) => {
     }
 
     // Parse request body
-    const { email, password, full_name, role = 'user' } = await req.json()
+    const { email, password, full_name, role = 'user', username } = await req.json()
 
     if (!email || !password || !full_name) {
       return new Response(
         JSON.stringify({ error: 'Missing required fields' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
+    }
+
+    // If username is provided, check for uniqueness
+    if (username) {
+      const { data: existingUsername } = await supabaseAdmin
+        .from('profiles')
+        .select('id')
+        .ilike('username', username)
+        .maybeSingle()
+
+      if (existingUsername) {
+        return new Response(
+          JSON.stringify({ error: 'Username is already taken' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
     }
 
     // Create user with admin client
@@ -121,13 +137,26 @@ Deno.serve(async (req) => {
         )
       }
 
+      // Update profile with username if provided
+      if (username) {
+        const { error: usernameError } = await supabaseAdmin
+          .from('profiles')
+          .update({ username })
+          .eq('id', user.user.id)
+
+        if (usernameError) {
+          console.error('Error setting username:', usernameError)
+          // Don't fail the entire operation, just log the error
+        }
+      }
+
       // Log admin activity
       await supabaseAdmin
         .from('admin_activities')
         .insert({
           admin_id: requestingUser.id,
           action: 'user_created',
-          details: `Created user ${email} with role ${role}`
+          details: `Created user ${email}${username ? ` (username: ${username})` : ''} with role ${role}`
         })
     }
 

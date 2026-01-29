@@ -60,6 +60,7 @@ export const AdminUsersTab = () => {
     email: "",
     password: "",
     full_name: "",
+    username: "",
     role: "user",
     phone: "",
     date_of_birth: "",
@@ -222,6 +223,7 @@ export const AdminUsersTab = () => {
           email: newUserForm.email,
           password: newUserForm.password,
           full_name: newUserForm.full_name,
+          username: newUserForm.username || undefined,
           role: newUserForm.role || 'user',
         },
       });
@@ -278,7 +280,8 @@ export const AdminUsersTab = () => {
       setNewUserForm({ 
         email: "", 
         password: "",
-        full_name: "", 
+        full_name: "",
+        username: "",
         role: "user", 
         phone: "",
         date_of_birth: "",
@@ -658,6 +661,19 @@ export const AdminUsersTab = () => {
                 placeholder="John Doe"
                 required
               />
+            </div>
+
+            <div>
+              <Label htmlFor="username">Username (optional)</Label>
+              <Input
+                id="username"
+                value={newUserForm.username}
+                onChange={(e) => setNewUserForm(prev => ({ ...prev, username: e.target.value }))}
+                placeholder="johndoe"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                User can log in with this username instead of email
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
