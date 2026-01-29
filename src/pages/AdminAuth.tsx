@@ -113,11 +113,14 @@ const AdminAuth = () => {
         return;
       }
       
-      // No 2FA required - track login
+      // No 2FA required - track login with user_id
       try {
-        await supabase.functions.invoke('track-login', {
-          body: { email: formData.email }
-        });
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData?.session?.user?.id) {
+          await supabase.functions.invoke('track-login', {
+            body: { user_id: sessionData.session.user.id }
+          });
+        }
       } catch (trackError) {
         console.error('Failed to track login:', trackError);
       }
@@ -152,11 +155,14 @@ const AdminAuth = () => {
           return;
         }
         
-        // Track login
+        // Track login with user_id
         try {
-          await supabase.functions.invoke('track-login', {
-            body: { email: validatedCredentials.email }
-          });
+          const { data: sessionData } = await supabase.auth.getSession();
+          if (sessionData?.session?.user?.id) {
+            await supabase.functions.invoke('track-login', {
+              body: { user_id: sessionData.session.user.id }
+            });
+          }
         } catch (trackError) {
           console.error('Failed to track login:', trackError);
         }
