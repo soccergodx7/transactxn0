@@ -987,6 +987,69 @@ export type Database = {
         }
         Relationships: []
       }
+      password_reset_audit: {
+        Row: {
+          action: string
+          created_at: string | null
+          email: string
+          failure_reason: string | null
+          id: string
+          ip_address: string | null
+          success: boolean | null
+          user_agent: string | null
+        }
+        Insert: {
+          action: string
+          created_at?: string | null
+          email: string
+          failure_reason?: string | null
+          id?: string
+          ip_address?: string | null
+          success?: boolean | null
+          user_agent?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string | null
+          email?: string
+          failure_reason?: string | null
+          id?: string
+          ip_address?: string | null
+          success?: boolean | null
+          user_agent?: string | null
+        }
+        Relationships: []
+      }
+      password_reset_rate_limits: {
+        Row: {
+          attempt_count: number | null
+          blocked_until: string | null
+          first_attempt_at: string | null
+          id: string
+          identifier: string
+          identifier_type: string
+          last_attempt_at: string | null
+        }
+        Insert: {
+          attempt_count?: number | null
+          blocked_until?: string | null
+          first_attempt_at?: string | null
+          id?: string
+          identifier: string
+          identifier_type: string
+          last_attempt_at?: string | null
+        }
+        Update: {
+          attempt_count?: number | null
+          blocked_until?: string | null
+          first_attempt_at?: string | null
+          id?: string
+          identifier?: string
+          identifier_type?: string
+          last_attempt_at?: string | null
+        }
+        Relationships: []
+      }
       password_reset_requests: {
         Row: {
           attempts: number | null
@@ -1782,6 +1845,34 @@ export type Database = {
       }
       get_current_user_role: { Args: never; Returns: string }
       get_email_templates: { Args: never; Returns: Json }
+      get_public_website_settings: {
+        Args: never
+        Returns: {
+          bank_address: string
+          bank_email: string
+          bank_name: string
+          bank_phone: string
+          favicon_url: string
+          footer_logo_url: string
+          id: string
+          logo_url: string
+          primary_color: string
+          receipt_accent_color: string
+          receipt_custom_message: string
+          receipt_footer_disclaimer: string
+          receipt_header_color: string
+          receipt_reference_prefix: string
+          receipt_show_logo: boolean
+          receipt_show_watermark: boolean
+          receipt_title: string
+          receipt_watermark_text: string
+          secondary_color: string
+          show_kyc_page: boolean
+          show_navigation_menu: boolean
+          support_email: string
+          website_visibility: boolean
+        }[]
+      }
       get_user_role: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
