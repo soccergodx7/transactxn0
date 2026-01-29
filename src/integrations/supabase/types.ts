@@ -1692,24 +1692,15 @@ export type Database = {
         }
         Returns: Json
       }
-      admin_approve_loan_with_disbursement:
-        | {
-            Args: {
-              p_admin_notes?: string
-              p_application_id: string
-              p_approve: boolean
-            }
-            Returns: Json
-          }
-        | {
-            Args: {
-              p_admin_notes?: string
-              p_application_id: string
-              p_approve: boolean
-              p_interest_rate?: number
-            }
-            Returns: Json
-          }
+      admin_approve_loan_with_disbursement: {
+        Args: {
+          p_admin_notes?: string
+          p_application_id: string
+          p_approve: boolean
+          p_interest_rate?: number
+        }
+        Returns: Json
+      }
       admin_assign_role: {
         Args: {
           assigned_role: Database["public"]["Enums"]["app_role"]
@@ -2048,7 +2039,46 @@ export type Database = {
         Args: { p_new_code: string; p_old_code: string; p_user_id: string }
         Returns: Json
       }
-      update_website_settings: { Args: { settings: Json }; Returns: undefined }
+      update_website_settings:
+        | {
+            Args: {
+              p_auth_emails_enabled?: boolean
+              p_bank_address?: string
+              p_bank_email?: string
+              p_bank_name?: string
+              p_bank_phone?: string
+              p_email_alerts_enabled?: boolean
+              p_favicon_url?: string
+              p_footer_logo_url?: string
+              p_logo_url?: string
+              p_primary_color?: string
+              p_receipt_accent_color?: string
+              p_receipt_custom_message?: string
+              p_receipt_footer_disclaimer?: string
+              p_receipt_header_color?: string
+              p_receipt_reference_prefix?: string
+              p_receipt_show_logo?: boolean
+              p_receipt_show_watermark?: boolean
+              p_receipt_title?: string
+              p_receipt_watermark_text?: string
+              p_resend_enabled?: boolean
+              p_secondary_color?: string
+              p_show_kyc_page?: boolean
+              p_show_navigation_menu?: boolean
+              p_smtp_enabled?: boolean
+              p_smtp_from_email?: string
+              p_smtp_from_name?: string
+              p_smtp_host?: string
+              p_smtp_password?: string
+              p_smtp_port?: number
+              p_smtp_use_ssl?: boolean
+              p_smtp_username?: string
+              p_support_email?: string
+              p_website_visibility?: boolean
+            }
+            Returns: Json
+          }
+        | { Args: { settings: Json }; Returns: undefined }
       verify_security_code: {
         Args: {
           p_code: string
