@@ -147,27 +147,35 @@ const AdminAuth = () => {
       });
       
       if (data?.success) {
-        // Re-authenticate and proceed to dashboard
-        const { error: signInError } = await signIn(validatedCredentials.email, validatedCredentials.password);
+        // Re-authenticate using direct Supabase call to avoid useAuth hook interference
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: validatedCredentials.email,
+          password: validatedCredentials.password
+        });
         
         if (signInError) {
           setErrors([signInError.message]);
           return;
         }
         
+        // Wait for session to be fully established before navigating
+        const { data: sessionData } = await supabase.auth.getSession();
+        
+        if (!sessionData?.session) {
+          setErrors(["Failed to establish session. Please try again."]);
+          return;
+        }
+        
         // Track login with user_id
         try {
-          const { data: sessionData } = await supabase.auth.getSession();
-          if (sessionData?.session?.user?.id) {
-            await supabase.functions.invoke('track-login', {
-              body: { user_id: sessionData.session.user.id }
-            });
-          }
+          await supabase.functions.invoke('track-login', {
+            body: { user_id: sessionData.session.user.id }
+          });
         } catch (trackError) {
           console.error('Failed to track login:', trackError);
         }
         
-        // Navigate to dashboard
+        // Navigate to dashboard only after session is confirmed
         navigate("/admin-dashboard");
       } else {
         setEmail2FAAttempts(prev => prev + 1);
