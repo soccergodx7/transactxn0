@@ -11,12 +11,26 @@ import {
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Vault, Lock, ChevronDown, Menu, X } from "lucide-react";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 const Header = () => {
   const location = useLocation();
   const { settings, isLoading } = useWebsiteSettings();
   const [isOpen, setIsOpen] = useState(false);
+  const [logoLoaded, setLogoLoaded] = useState(false);
+
+  // Preload logo image to prevent flash of fallback content
+  useEffect(() => {
+    if (settings?.logoUrl) {
+      const img = new Image();
+      img.onload = () => setLogoLoaded(true);
+      img.onerror = () => setLogoLoaded(true); // Show fallback on error
+      img.src = settings.logoUrl;
+    } else if (!isLoading && settings) {
+      // No logo URL, show fallback immediately
+      setLogoLoaded(true);
+    }
+  }, [settings?.logoUrl, isLoading, settings]);
   
   // Hide navigation if globally disabled in settings
   // Note: Login pages now respect the global setting too
@@ -28,7 +42,7 @@ const Header = () => {
         <div className="flex items-center justify-between">
           {/* Logo */}
           <Link to="/" className="flex items-center space-x-2 lg:space-x-3 group">
-            {!isLoading && (
+            {!isLoading && logoLoaded && (
               <>
                 {settings?.logoUrl ? (
                   <img 
