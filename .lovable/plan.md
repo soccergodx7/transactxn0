@@ -1,114 +1,110 @@
 
-# Fix: Transfer Email Notification & Currency Symbol Issues
+# Fix: Dynamic Currency Symbol in Debit Toast Notifications
 
-## Issues Identified
+## Problem Identified
 
-### Issue 1: Domestic Transfer Approval Email Not Sent
+When a user performs a domestic (Other Banks) or international transfer from a non-USD account (EUR or GBP), the debit toast notification always shows the `$` symbol regardless of the source account's actual currency.
 
-**Root Cause**: In `AdminPendingExternalTransfers.tsx`, when the admin clicks the quick approve button, there's a race condition:
+### Current Behavior (Broken)
+- EUR account transfer shows: `$100.00 has been debited...`
+- GBP account transfer shows: `$100.00 has been debited...`
 
-```typescript
-// Lines 248-251 (current broken code)
-onClick={() => {
-  setSelectedTransfer(transfer);  // Async - state doesn't update immediately
-  setAdminNotes("");
-  handleApproval(transfer.id, true);  // Runs immediately with stale state
-}}
-```
-
-When `handleApproval` runs, it checks `if (approve && selectedTransfer)` on line 123. Since React state updates are asynchronous, `selectedTransfer` is still `null` at this point, causing the email notification block to be skipped entirely.
-
-**Solution**: Modify `handleApproval` to accept the transfer data as a parameter instead of relying on the `selectedTransfer` state. This ensures the transfer data is available synchronously when the function executes.
+### Expected Behavior
+- EUR account transfer should show: `€100.00 has been debited...`
+- GBP account transfer should show: `£100.00 has been debited...`
 
 ---
 
-### Issue 2: Hardcoded Currency Symbol in Amount Fields
+## Technical Analysis
 
-**Affected Files**:
-| File | Current Label | Status |
-|------|---------------|--------|
-| `ExternalTransferForm.tsx` | `Amount ($)` | Needs fix |
-| `InternationalTransfer.tsx` | `Amount (USD) *` | Needs fix |
-| `InternalTransferForm.tsx` | Dynamic symbol | OK |
-| `IntraBankTransferForm.tsx` | Dynamic symbol | OK |
+### Affected Files & Lines
 
-**Solution**: Remove the hardcoded currency symbols from the amount field labels. Change to just "Amount" for simplicity and consistency across all transfer forms.
+| File | Line | Current Code | Issue |
+|------|------|--------------|-------|
+| `ExternalTransferForm.tsx` | 250 | ``$${formatAmount(amount)}`` | Hardcoded `$` symbol |
+| `InternationalTransfer.tsx` | 360 | ``$${parseFloat(formData.amount).toFixed(2)}`` | Hardcoded `$` symbol |
+
+### Available Utility Functions
+
+The `src/lib/utils.ts` file already provides the necessary functions:
+
+```typescript
+getCurrencySymbol(currency: string): string
+// Returns: '$' for USD, '€' for EUR, '£' for GBP
+
+formatCurrencyAmount(amount: number, currency: string = 'USD'): string
+// Returns: '$100.00', '€100.00', '£100.00' etc.
+```
+
+---
+
+## Solution
+
+Use `formatCurrencyAmount()` function to dynamically format the amount with the correct currency symbol based on the source account's currency.
 
 ---
 
 ## Technical Changes
 
-### 1. Fix Email Notification in AdminPendingExternalTransfers.tsx
+### 1. ExternalTransferForm.tsx
 
-**Modify handleApproval signature**:
+**Line 12 - Add import:**
 ```typescript
 // Before
-const handleApproval = async (transferId: string, approve: boolean) => {
+import { parseDecimalAmount, formatAmount, capitalizeAccountType, formatCurrencyAmount } from "@/lib/utils";
 
-// After  
-const handleApproval = async (transferId: string, approve: boolean, transfer?: PendingTransfer) => {
+// After (add getCurrencySymbol or use formatCurrencyAmount)
+// No change needed - formatCurrencyAmount is already imported
 ```
 
-**Update email notification block (around line 123)**:
+**Line 250 - Update toast description:**
 ```typescript
 // Before
-if (approve && selectedTransfer) {
+description: `$${formatAmount(amount)} has been debited from your account pending admin approval.`,
 
 // After
-const transferData = transfer || selectedTransfer;
-if (approve && transferData) {
+description: `${formatCurrencyAmount(amount, fromAccount?.currency || 'USD')} has been debited from your account pending admin approval.`,
 ```
 
-**Update quick approve button call**:
+### 2. InternationalTransfer.tsx
+
+**Line 14 - Add getCurrencySymbol import:**
 ```typescript
-// Before (line 251)
-handleApproval(transfer.id, true);
+// Before
+import { capitalizeAccountType, formatCurrencyAmount } from "@/lib/utils";
 
 // After
-handleApproval(transfer.id, true, transfer);
+import { capitalizeAccountType, formatCurrencyAmount, getCurrencySymbol } from "@/lib/utils";
 ```
+
+**Line 360 - Update toast description:**
+```typescript
+// Before
+description: `$${parseFloat(formData.amount).toFixed(2)} has been debited from your account and is pending approval.`,
+
+// After
+const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
+description: `${formatCurrencyAmount(parseFloat(formData.amount), fromAccount?.currency || 'USD')} has been debited from your account and is pending approval.`,
+```
+
+Note: The `fromAccount` variable is already defined earlier in the `processTransfer` function (line 316), so it can be reused.
 
 ---
 
-### 2. Fix Currency Symbol in ExternalTransferForm.tsx
-
-**Line 420**:
-```typescript
-// Before
-<Label htmlFor="amountExt">Amount ($)</Label>
-
-// After
-<Label htmlFor="amountExt">Amount</Label>
-```
-
----
-
-### 3. Fix Currency Symbol in InternationalTransfer.tsx
-
-**Line 622**:
-```typescript
-// Before
-<Label htmlFor="amount">Amount (USD) *</Label>
-
-// After
-<Label htmlFor="amount">Amount *</Label>
-```
-
----
-
-## Summary of Files to Edit
+## Summary of Changes
 
 | File | Change |
 |------|--------|
-| `src/components/admin/AdminPendingExternalTransfers.tsx` | Update `handleApproval` to accept transfer parameter |
-| `src/components/transfers/ExternalTransferForm.tsx` | Remove `($)` from amount label |
-| `src/components/transfers/InternationalTransfer.tsx` | Remove `(USD)` from amount label |
+| `src/components/transfers/ExternalTransferForm.tsx` | Update toast to use `formatCurrencyAmount()` with source account currency |
+| `src/components/transfers/InternationalTransfer.tsx` | Update toast to use `formatCurrencyAmount()` with source account currency |
 
 ---
 
 ## Expected Outcome
 
 After these changes:
-1. When an admin approves a domestic transfer (Other Banks), the user will receive a confirmation email
-2. Amount field labels will display as "Amount" or "Amount *" without any currency symbol, regardless of account currency
-3. The transfer forms will have consistent labeling across all transfer types
+1. Domestic (Other Banks) transfers from EUR accounts will show `€` symbol in toast
+2. Domestic (Other Banks) transfers from GBP accounts will show `£` symbol in toast
+3. International transfers from EUR accounts will show `€` symbol in toast
+4. International transfers from GBP accounts will show `£` symbol in toast
+5. USD account transfers will continue to show `$` symbol (no change)
