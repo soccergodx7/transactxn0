@@ -247,7 +247,7 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
       // Show account debit toast notification
       toast({
         title: "Account Debited",
-        description: `$${formatAmount(amount)} has been debited from your account pending admin approval.`,
+        description: `${formatCurrencyAmount(amount, fromAccount?.currency || 'USD')} has been debited from your account pending admin approval.`,
       });
 
       // Transition to confirmation page

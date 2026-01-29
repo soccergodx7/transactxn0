@@ -357,7 +357,7 @@ export const InternationalTransfer = () => {
       // Show success message confirming debit
       toast({
         title: "Transfer Submitted Successfully",
-        description: `$${parseFloat(formData.amount).toFixed(2)} has been debited from your account and is pending approval.`,
+        description: `${formatCurrencyAmount(parseFloat(formData.amount), fromAccount?.currency || 'USD')} has been debited from your account and is pending approval.`,
         variant: "default",
       });
 
