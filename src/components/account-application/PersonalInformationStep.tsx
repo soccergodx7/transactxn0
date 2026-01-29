@@ -25,10 +25,18 @@ export const PersonalInformationStep = ({ form }: PersonalInformationStepProps) 
     return new Date(year, month + 1, 0).getDate();
   };
 
-  const selectedDate = form.watch('dateOfBirth');
-  const isValidDate = selectedDate instanceof Date && !isNaN(selectedDate.getTime());
-  const selectedMonth = isValidDate ? selectedDate.getMonth() : 0;
-  const selectedYear = isValidDate ? selectedDate.getFullYear() : currentYear;
+  const normalizeDate = (value: unknown): Date | null => {
+    if (value instanceof Date && !isNaN(value.getTime())) return value;
+    if (typeof value === 'string' || typeof value === 'number') {
+      const d = new Date(value);
+      return !isNaN(d.getTime()) ? d : null;
+    }
+    return null;
+  };
+
+  const selectedDate = normalizeDate(form.watch('dateOfBirth'));
+  const selectedMonth = selectedDate ? selectedDate.getMonth() : 0;
+  const selectedYear = selectedDate ? selectedDate.getFullYear() : currentYear;
   const daysInMonth = getDaysInMonth(selectedMonth, selectedYear);
 
   return (
@@ -118,15 +126,18 @@ export const PersonalInformationStep = ({ form }: PersonalInformationStepProps) 
             <FormField
               control={form.control}
               name="dateOfBirth"
-              render={({ field }) => (
+            render={({ field }) => {
+              const dateValue = normalizeDate(field.value) ?? undefined;
+
+              return (
                 <FormItem>
                   <Select
                     onValueChange={(value) => {
-                      const date = field.value || new Date(2000, 0, 1);
+                      const date = normalizeDate(field.value) ?? new Date(2000, 0, 1);
                       const newDate = new Date(date.getFullYear(), parseInt(value), date.getDate());
                       field.onChange(newDate);
                     }}
-                    value={field.value ? field.value.getMonth().toString() : undefined}
+                    value={dateValue ? dateValue.getMonth().toString() : undefined}
                   >
                     <FormControl>
                       <SelectTrigger>
@@ -143,21 +154,25 @@ export const PersonalInformationStep = ({ form }: PersonalInformationStepProps) 
                   </Select>
                   <FormMessage />
                 </FormItem>
-              )}
+              );
+            }}
             />
 
             <FormField
               control={form.control}
               name="dateOfBirth"
-              render={({ field }) => (
+            render={({ field }) => {
+              const dateValue = normalizeDate(field.value) ?? undefined;
+
+              return (
                 <FormItem>
                   <Select
                     onValueChange={(value) => {
-                      const date = field.value || new Date(2000, 0, 1);
+                      const date = normalizeDate(field.value) ?? new Date(2000, 0, 1);
                       const newDate = new Date(date.getFullYear(), date.getMonth(), parseInt(value));
                       field.onChange(newDate);
                     }}
-                    value={field.value ? field.value.getDate().toString() : undefined}
+                    value={dateValue ? dateValue.getDate().toString() : undefined}
                   >
                     <FormControl>
                       <SelectTrigger>
@@ -174,21 +189,25 @@ export const PersonalInformationStep = ({ form }: PersonalInformationStepProps) 
                   </Select>
                   <FormMessage />
                 </FormItem>
-              )}
+              );
+            }}
             />
 
             <FormField
               control={form.control}
               name="dateOfBirth"
-              render={({ field }) => (
+            render={({ field }) => {
+              const dateValue = normalizeDate(field.value) ?? undefined;
+
+              return (
                 <FormItem>
                   <Select
                     onValueChange={(value) => {
-                      const date = field.value || new Date(2000, 0, 1);
+                      const date = normalizeDate(field.value) ?? new Date(2000, 0, 1);
                       const newDate = new Date(parseInt(value), date.getMonth(), date.getDate());
                       field.onChange(newDate);
                     }}
-                    value={field.value ? field.value.getFullYear().toString() : undefined}
+                    value={dateValue ? dateValue.getFullYear().toString() : undefined}
                   >
                     <FormControl>
                       <SelectTrigger>
@@ -205,7 +224,8 @@ export const PersonalInformationStep = ({ form }: PersonalInformationStepProps) 
                   </Select>
                   <FormMessage />
                 </FormItem>
-              )}
+              );
+            }}
             />
           </div>
         </div>
