@@ -87,21 +87,12 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
                 .eq('user_id', session.user.id)
                 .single();
               
-              if (mounted && profileData) {
+          if (mounted && profileData) {
                 const userRole = roleData?.role || 'user';
                 
-                // Check portal access rights immediately
-                const isAdminPortal = window.location.pathname.includes('admin');
-                
-                if (isAdminPortal && userRole !== 'admin') {
-                  // User accessing admin portal - sign out immediately
-                  await supabase.auth.signOut();
-                  return;
-                } else if (!isAdminPortal && userRole === 'admin') {
-                  // Admin accessing user portal - sign out immediately  
-                  await supabase.auth.signOut();
-                  return;
-                }
+                // Portal isolation logic removed from auth hook
+                // Each portal page (AdminDashboard, Dashboard) handles its own access control
+                // This prevents race conditions during 2FA re-authentication
                 
                 setProfile({ ...profileData, role: userRole });
                 setLoading(false);
