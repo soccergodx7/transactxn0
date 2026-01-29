@@ -3,17 +3,41 @@ import { z } from 'zod';
 const phoneRegex = /^\+?[1-9]\d{1,14}$/;
 const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
 
+const coerceToDate = (value: unknown) => {
+  if (value === null || value === undefined) return undefined;
+  if (value instanceof Date && !isNaN(value.getTime())) return value;
+
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return undefined;
+    const d = new Date(trimmed);
+    return !isNaN(d.getTime()) ? d : value;
+  }
+
+  if (typeof value === 'number') {
+    const d = new Date(value);
+    return !isNaN(d.getTime()) ? d : value;
+  }
+
+  return value;
+};
+
 export const personalInformationSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   firstName: z.string().min(1, 'First name is required').max(100),
   middleName: z.string().max(100).optional(),
   lastName: z.string().min(1, 'Last name is required').max(100),
-  dateOfBirth: z.date({
-    required_error: 'Date of birth is required',
-  }).refine((date) => {
-    const age = new Date().getFullYear() - date.getFullYear();
-    return age >= 18;
-  }, 'You must be at least 18 years old'),
+  dateOfBirth: z.preprocess(
+    coerceToDate,
+    z
+      .date({
+        required_error: 'Date of birth is required',
+      })
+      .refine((date) => {
+        const age = new Date().getFullYear() - date.getFullYear();
+        return age >= 18;
+      }, 'You must be at least 18 years old')
+  ),
   streetAddress: z.string().min(1, 'Street address is required').max(200),
   apartment: z.string().max(50).optional(),
   city: z.string().min(1, 'City is required').max(100),
