@@ -1,101 +1,103 @@
 
-# Fix: Admin Email 2FA Dashboard Flash and Logout Issue
+# Plan: Login with Username Support
 
-## Problem Summary
+## Overview
 
-When admin email 2FA is enabled, after successful verification, the admin dashboard briefly flashes and then the user is logged out. This is caused by a race condition between authentication state changes and role verification.
+This plan adds the ability for users to log in using their username (from the account application form) in addition to email. It also adds a username field when admins manually create users.
 
-## Root Cause
+## Database Changes
 
-The issue stems from the `useAuth.tsx` hook's `onAuthStateChange` listener containing portal isolation logic that:
+### Add `username` Column to Profiles Table
 
-1. Fires immediately when `signIn()` is called after 2FA verification
-2. Asynchronously fetches the user's role from `user_roles` table
-3. During this async operation, navigation to `/admin-dashboard` occurs
-4. The dashboard briefly renders while waiting for role verification
-5. If timing issues occur or the role check determines action is needed, the user gets signed out
+- Add a new `username` column to the `profiles` table (nullable, unique, case-insensitive)
+- Create a unique index for case-insensitive lookups
+- This will store the username from account applications or admin-created users
 
-The critical race condition is in `useAuth.tsx` lines 94-104:
-```typescript
-// Check portal access rights immediately
-const isAdminPortal = window.location.pathname.includes('admin');
-
-if (isAdminPortal && userRole !== 'admin') {
-  // User accessing admin portal - sign out immediately
-  await supabase.auth.signOut();
-  return;
-}
+```sql
+ALTER TABLE profiles ADD COLUMN username text UNIQUE;
+CREATE UNIQUE INDEX profiles_username_lower_idx ON profiles(LOWER(username));
 ```
 
-This check runs during the async role fetch, which can cause the dashboard to flash before sign-out completes.
+## Backend Changes
 
-## Solution
+### 1. New Edge Function: `resolve-login-identifier`
 
-Implement a coordinated approach that ensures role verification completes before allowing dashboard rendering, similar to the pattern used for the user portal's security code flow.
+Create a new edge function that:
+- Accepts either an email or username
+- Returns the email address associated with that identifier
+- This allows the login flow to work with Supabase Auth (which requires email)
 
-### Step 1: Update AdminAuth.tsx - Add 2FA Flow Protection Flag
+Logic:
+- If input contains `@`, treat it as email and return as-is
+- Otherwise, look up the username in the `profiles` table and return the associated email
 
-Add a flag similar to `validatingSecurityCodeFlow` used in `Auth.tsx` to prevent the `useAuth` hook from interfering during the 2FA re-authentication process:
+### 2. Update `approve-account-application` Edge Function
 
-- Add state: `const [completingEmail2FA, setCompletingEmail2FA] = useState(false);`
-- Set this flag before calling `signIn()` after 2FA verification
-- After successful sign-in, wait for session to be fully established before navigating
-- Clear the flag and navigate only after confirming the session is ready
+When an application is approved:
+- Copy the `desired_username` from the application to the new `username` column in profiles
 
-### Step 2: Update useAuth.tsx - Separate Initial Load from Ongoing Changes
+### 3. Update `admin-create-user` Edge Function
 
-Following the proven pattern from the provided solution:
+- Accept an optional `username` parameter in the request body
+- Store the username in the profiles table when creating the user
 
-1. **Separate initial authentication load** from ongoing auth state changes
-2. During initial load, await all async operations (including role fetch) before setting `loading` to false
-3. For ongoing `onAuthStateChange` events, update state but don't await role checks in a blocking manner
-4. Remove the portal isolation logic from the auth state change listener - let individual pages handle their own access control (which AdminDashboard already does)
+## Frontend Changes
 
-### Step 3: Ensure AdminDashboard.tsx Guards Remain Effective
+### 1. Update User Login Form (`Auth.tsx`)
 
-The dashboard already has proper guards:
-- Shows loading spinner while `loading` is true (line 172-181)
-- Returns `null` until `user && profile && roleVerified` are all true (line 184-186)
-- Has `verifyAdminRole()` effect that properly validates admin access (lines 67-106)
+- Change the email input label to "Email or Username"
+- Update placeholder text to "Enter your email or username"
+- Update validation to accept either email format or username format
+- Before calling `signIn()`, resolve the identifier to an email using the new edge function
 
----
+### 2. Update Admin Add User Dialog (`AdminUsersTab.tsx`)
 
-## Technical Details
+- Add a new "Username" input field to the Add User form
+- Make it optional but recommended
+- Pass the username to the `admin-create-user` edge function
 
-### Changes to `src/pages/AdminAuth.tsx`
+### 3. Fix UsernameAvailabilityChecker
 
-1. Add flag to track 2FA completion process:
-```typescript
-const [completingEmail2FA, setCompletingEmail2FA] = useState(false);
-```
+- Update to check the new `username` column in profiles instead of incorrectly checking email
+- Also check pending applications' `desired_username` to prevent duplicates
 
-2. Update `handleEmail2FASubmit` function to:
-   - Set the flag before re-authentication
-   - Wait for session to be established
-   - Navigate directly after confirming auth is complete
-   - Clear the flag in finally block
+## Files to Create/Modify
 
-### Changes to `src/hooks/useAuth.tsx`
+| File | Action | Description |
+|------|--------|-------------|
+| `supabase/migrations/[timestamp].sql` | Create | Add `username` column to profiles table |
+| `supabase/functions/resolve-login-identifier/index.ts` | Create | New edge function to resolve username to email |
+| `supabase/functions/approve-account-application/index.ts` | Modify | Store username when creating profile |
+| `supabase/functions/admin-create-user/index.ts` | Modify | Accept and store username |
+| `src/pages/Auth.tsx` | Modify | Update login to accept email or username |
+| `src/components/admin/users/AdminUsersTab.tsx` | Modify | Add username field to Add User form |
+| `src/components/account-application/UsernameAvailabilityChecker.tsx` | Modify | Check correct username field |
 
-1. Remove portal isolation logic from `onAuthStateChange` listener - this was causing premature sign-outs
-2. Let each portal page handle its own access control (which they already do)
-3. Ensure the async role fetching doesn't block auth state updates but also doesn't cause race conditions
+## User Flow After Implementation
 
-The key principle: **The auth hook should only manage authentication state. Portal-specific access control should be handled by the portal pages themselves.**
+### For Account Applicants:
+1. User fills out account opening form with their desired username
+2. Admin approves application
+3. Username is saved to their profile
+4. User can now log in with either their email or username
 
----
+### For Admin-Created Users:
+1. Admin opens "Add User" dialog
+2. Admin enters email, password, full name, and optionally a username
+3. User account is created with the username stored
+4. User can log in with email or username
 
-## Files to Modify
+### Login Flow:
+1. User enters email OR username in the login field
+2. System checks if input contains "@"
+   - If yes: proceed with email login
+   - If no: look up username in profiles, get associated email
+3. Authenticate with resolved email + password
+4. Continue with existing 2FA/security code flows if enabled
 
-| File | Change |
-|------|--------|
-| `src/pages/AdminAuth.tsx` | Add 2FA completion flag, await session establishment before navigation |
-| `src/hooks/useAuth.tsx` | Remove portal isolation logic from onAuthStateChange listener |
+## Technical Notes
 
-## Expected Outcome
-
-After these changes:
-1. Admin email 2FA verification will complete successfully
-2. The navigation to `/admin-dashboard` will only occur after authentication is fully established
-3. The dashboard will show its loading state until role is verified
-4. No more flash-and-logout behavior
+- Usernames are case-insensitive for login purposes
+- Usernames must be unique across all users
+- The edge function uses service role to look up usernames (no auth required for the lookup itself)
+- Security: Rate limiting should be considered to prevent username enumeration
