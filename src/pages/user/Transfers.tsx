@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { InternationalTransfer } from "@/components/transfers/InternationalTransfer";
 import { InternalTransferForm } from "@/components/transfers/InternalTransferForm";
 import { ExternalTransferForm } from "@/components/transfers/ExternalTransferForm";
+import { IntraBankTransferForm } from "@/components/transfers/IntraBankTransferForm";
 import { TransferHistory } from "@/components/transfers/TransferHistory";
 import type { Account, Transfer } from "@/components/transfers/types";
 
@@ -114,13 +115,21 @@ export const Transfers = () => {
 
         <TabsContent value="transfer" className="space-y-6">
           <Tabs defaultValue="internal" className="space-y-4">
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="internal">Between My Accounts</TabsTrigger>
-              <TabsTrigger value="external">To External Account</TabsTrigger>
+              <TabsTrigger value="intrabank">Transfer Within CIB</TabsTrigger>
+              <TabsTrigger value="external">To Another Bank (EEA)</TabsTrigger>
             </TabsList>
 
             <TabsContent value="internal">
               <InternalTransferForm 
+                accounts={accounts} 
+                onTransferComplete={handleTransferComplete} 
+              />
+            </TabsContent>
+
+            <TabsContent value="intrabank">
+              <IntraBankTransferForm 
                 accounts={accounts} 
                 onTransferComplete={handleTransferComplete} 
               />
