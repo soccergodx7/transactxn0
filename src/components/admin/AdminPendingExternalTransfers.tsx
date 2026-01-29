@@ -96,7 +96,7 @@ export const AdminPendingExternalTransfers = () => {
     }
   };
 
-  const handleApproval = async (transferId: string, approve: boolean) => {
+  const handleApproval = async (transferId: string, approve: boolean, transfer?: PendingTransfer) => {
     if (!approve && !adminNotes.trim()) {
       toast({
         title: "Error",
@@ -120,19 +120,20 @@ export const AdminPendingExternalTransfers = () => {
 
       if (result.success) {
         // Send approval notification email if transfer was approved
-        if (approve && selectedTransfer) {
+        const transferData = transfer || selectedTransfer;
+        if (approve && transferData) {
           try {
             await supabase.functions.invoke('send-transfer-notification', {
               body: {
-                user_id: selectedTransfer.user_id,
-                transfer_type: 'domestic',
-                notification_type: 'approved',
-                amount: selectedTransfer.amount,
-                reference_number: selectedTransfer.reference_number,
-                from_account: `${selectedTransfer.account_type} - ${selectedTransfer.account_number}`,
-                recipient_name: selectedTransfer.recipient_name,
-                recipient_account: selectedTransfer.recipient_account,
-                recipient_bank: selectedTransfer.bank_name || 'N/A'
+              user_id: transferData.user_id,
+              transfer_type: 'domestic',
+              notification_type: 'approved',
+              amount: transferData.amount,
+              reference_number: transferData.reference_number,
+              from_account: `${transferData.account_type} - ${transferData.account_number}`,
+              recipient_name: transferData.recipient_name,
+              recipient_account: transferData.recipient_account,
+              recipient_bank: transferData.bank_name || 'N/A'
               }
             });
             console.log('Transfer approval notification email sent');
@@ -248,7 +249,7 @@ export const AdminPendingExternalTransfers = () => {
                       onClick={() => {
                         setSelectedTransfer(transfer);
                         setAdminNotes("");
-                        handleApproval(transfer.id, true);
+                        handleApproval(transfer.id, true, transfer);
                       }}
                       disabled={loading}
                     >

@@ -417,7 +417,7 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="amountExt">Amount ($)</Label>
+              <Label htmlFor="amountExt">Amount</Label>
               <Input
                 id="amountExt"
                 type="number"
