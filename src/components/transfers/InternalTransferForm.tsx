@@ -8,11 +8,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { ArrowRightLeft, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { parseDecimalAmount, formatAmount, capitalizeAccountType, formatCurrencyAmount } from "@/lib/utils";
+import { parseDecimalAmount, formatAmount, capitalizeAccountType, formatCurrencyAmount, getCurrencySymbol } from "@/lib/utils";
 import { TransferReviewModal } from "./TransferReviewModal";
 import { TransferProgressModal } from "./TransferProgressModal";
 import { TransferConfirmation } from "./TransferConfirmation";
 import { AccountBlockedModal } from "./AccountBlockedModal";
+import { ExchangeRateModal, getExchangeRate, convertAmount } from "./ExchangeRateModal";
 
 
 interface Account {
@@ -35,9 +36,9 @@ interface InternalTransferFormProps {
 export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalTransferFormProps) => {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [transferStep, setTransferStep] = useState<'form' | 'review' | 'progress' | 'confirmation'>('form');
+  const [transferStep, setTransferStep] = useState<'form' | 'review' | 'exchange' | 'progress' | 'confirmation'>('form');
   const [transferResult, setTransferResult] = useState<any>(null);
-  const [hasProcessed, setHasProcessed] = useState(false); // Prevent double processing
+  const [hasProcessed, setHasProcessed] = useState(false);
   const [formData, setFormData] = useState({
     fromAccount: "",
     toAccount: "",
@@ -51,34 +52,32 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
   const [accountBlockedModalOpen, setAccountBlockedModalOpen] = useState(false);
   const [blockedAccountMessage, setBlockedAccountMessage] = useState("");
   
+  // Exchange rate state
+  const [showExchangeModal, setShowExchangeModal] = useState(false);
+  const [exchangeData, setExchangeData] = useState<{
+    fromCurrency: string;
+    toCurrency: string;
+    fromAmount: number;
+    toAmount: number;
+    exchangeRate: number;
+  } | null>(null);
 
   const validateForm = () => {
     const errors: {[key: string]: string} = {};
     
-    // Check required fields
     if (!formData.fromAccount) errors.fromAccount = 'Please select a source account';
     if (!formData.toAccount) errors.toAccount = 'Please select a destination account';
     if (!formData.amount) errors.amount = 'Please enter an amount';
     
-    // Validate amount
     const amount = parseFloat(formData.amount);
     if (formData.amount && (isNaN(amount) || amount <= 0)) {
       errors.amount = 'Please enter a valid amount greater than 0';
     }
 
-    // Check if same account
     if (formData.fromAccount === formData.toAccount && formData.fromAccount) {
       errors.toAccount = 'Cannot transfer to the same account';
     }
 
-    // Check if currencies match
-    const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
-    const toAccount = accounts.find(acc => acc.id === formData.toAccount);
-    if (fromAccount && toAccount && fromAccount.currency !== toAccount.currency) {
-      errors.toAccount = `Cannot transfer between different currencies (${fromAccount.currency} → ${toAccount.currency})`;
-    }
-
-    // Check sufficient balance
     const selectedAccount = accounts.find(acc => acc.id === formData.fromAccount);
     if (selectedAccount && amount > selectedAccount.balance) {
       errors.amount = 'Your account balance is insufficient for this transfer';
@@ -93,7 +92,6 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
     
     if (!validateForm()) return;
     
-    // Check if account is blocked for transfers
     const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
     if (fromAccount?.transfers_blocked) {
       setBlockedAccountMessage(fromAccount.transfers_blocked_message || "This account has been blocked for transfers. Please contact support.");
@@ -104,20 +102,62 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
     setTransferStep('review');
   };
 
+  const handleReviewConfirm = () => {
+    const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
+    const toAccount = accounts.find(acc => acc.id === formData.toAccount);
+    const fromCurrency = fromAccount?.currency || 'USD';
+    const toCurrency = toAccount?.currency || 'USD';
+    
+    // Check if currencies are different - show exchange rate popup
+    if (fromCurrency !== toCurrency) {
+      const amount = parseDecimalAmount(formData.amount);
+      const exchangeRate = getExchangeRate(fromCurrency, toCurrency);
+      const convertedAmount = convertAmount(amount, fromCurrency, toCurrency);
+      
+      setExchangeData({
+        fromCurrency,
+        toCurrency,
+        fromAmount: amount,
+        toAmount: convertedAmount,
+        exchangeRate
+      });
+      setTransferStep('exchange');
+      setShowExchangeModal(true);
+    } else {
+      // Same currency - proceed directly to progress
+      setTransferStep('progress');
+    }
+  };
+
+  const handleExchangeConfirm = () => {
+    setShowExchangeModal(false);
+    setTransferStep('progress');
+  };
+
   const processTransfer = async () => {
-    // This is called when Review → Confirm is clicked
-    // The actual DB call happens here, which will complete while progress shows
     setLoading(true);
     
     try {
       const amount = parseDecimalAmount(formData.amount);
+      const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
+      const toAccount = accounts.find(acc => acc.id === formData.toAccount);
+      const fromCurrency = fromAccount?.currency || 'USD';
+      const toCurrency = toAccount?.currency || 'USD';
       
-      // Use secure database function for internal transfer
+      // Calculate converted amount if currencies differ
+      const finalAmount = fromCurrency !== toCurrency 
+        ? convertAmount(amount, fromCurrency, toCurrency)
+        : amount;
+      
+      // Use secure database function for internal transfer with currency conversion
       const { data, error } = await (supabase as any)
-        .rpc('process_internal_transfer', {
+        .rpc('process_internal_transfer_with_conversion', {
           p_from_account_id: formData.fromAccount,
           p_to_account_id: formData.toAccount,
           p_amount: amount,
+          p_converted_amount: finalAmount,
+          p_from_currency: fromCurrency,
+          p_to_currency: toCurrency,
           p_description: formData.description || 'Internal transfer'
         });
 
@@ -133,13 +173,12 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
         return;
       }
 
-      // Store transfer result for confirmation page
-      const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
-      const toAccount = accounts.find(acc => acc.id === formData.toAccount);
-      
       setTransferResult({
         referenceNumber: data.transfer_id || `INT-${Date.now()}`,
         amount: amount,
+        convertedAmount: fromCurrency !== toCurrency ? finalAmount : undefined,
+        fromCurrency,
+        toCurrency: fromCurrency !== toCurrency ? toCurrency : undefined,
         fromAccount: `${capitalizeAccountType(fromAccount?.account_type || '')} - ${fromAccount?.account_number}`,
         toAccount: `${capitalizeAccountType(toAccount?.account_type || '')} - ${toAccount?.account_number}`,
         timestamp: new Date().toLocaleString(),
@@ -159,16 +198,11 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
     }
   };
 
-  const handleProgressComplete = () => {
-    // Transfer already completed in processTransfer, just move to confirmation
-    setTransferStep('confirmation');
-  };
-
-  const handleReviewConfirm = async () => {
-    // Start progress animation first
-    setTransferStep('progress');
-    // Then process the transfer while animation runs
+  const handleProgressComplete = async () => {
+    if (hasProcessed) return;
+    setHasProcessed(true);
     await processTransfer();
+    setTransferStep('confirmation');
   };
 
   const resetForm = () => {
@@ -181,7 +215,8 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
     setValidationErrors({});
     setTransferStep('form');
     setTransferResult(null);
-    setHasProcessed(false); // Reset processing flag
+    setHasProcessed(false);
+    setExchangeData(null);
     onTransferComplete();
   };
 
@@ -209,6 +244,10 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
       />
     );
   }
+
+  const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
+  const toAccount = accounts.find(acc => acc.id === formData.toAccount);
+  const showCurrencyWarning = fromAccount && toAccount && fromAccount.currency !== toAccount.currency;
 
   return (
     <>
@@ -256,15 +295,10 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                   </SelectTrigger>
                   <SelectContent>
                     {accounts
-                      .filter(acc => {
-                        const fromAcc = accounts.find(a => a.id === formData.fromAccount);
-                        return acc.id !== formData.fromAccount && 
-                               (!fromAcc || acc.currency === fromAcc.currency) &&
-                               !acc.hidden;
-                      })
+                      .filter(acc => acc.id !== formData.fromAccount && !acc.hidden)
                       .map((account) => (
                         <SelectItem key={account.id} value={account.id}>
-                          {capitalizeAccountType(account.account_type)} - {account.account_number}
+                          {capitalizeAccountType(account.account_type)} - {account.account_number} ({account.currency || 'USD'})
                         </SelectItem>
                       ))}
                   </SelectContent>
@@ -272,11 +306,16 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
                 {validationErrors.toAccount && (
                   <p className="text-sm text-red-500">{validationErrors.toAccount}</p>
                 )}
+                {showCurrencyWarning && (
+                  <p className="text-sm text-amber-600">
+                    Currency conversion will apply ({fromAccount.currency} → {toAccount.currency})
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="amount">Amount ($)</Label>
+              <Label htmlFor="amount">Amount ({getCurrencySymbol(fromAccount?.currency || 'USD')})</Label>
               <Input
                 id="amount"
                 type="number"
@@ -322,6 +361,25 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
         loading={loading}
       />
 
+      {/* Exchange Rate Modal */}
+      {exchangeData && (
+        <ExchangeRateModal
+          open={showExchangeModal}
+          onOpenChange={setShowExchangeModal}
+          fromCurrency={exchangeData.fromCurrency}
+          toCurrency={exchangeData.toCurrency}
+          fromAmount={exchangeData.fromAmount}
+          toAmount={exchangeData.toAmount}
+          exchangeRate={exchangeData.exchangeRate}
+          onConfirm={handleExchangeConfirm}
+          onCancel={() => {
+            setShowExchangeModal(false);
+            setTransferStep('review');
+          }}
+          loading={loading}
+        />
+      )}
+
       {/* Progress Modal */}
       <TransferProgressModal
         open={transferStep === 'progress'}
@@ -340,7 +398,6 @@ export const InternalTransferForm = ({ accounts, onTransferComplete }: InternalT
         onClose={() => setAccountBlockedModalOpen(false)}
         message={blockedAccountMessage}
       />
-
     </>
   );
 };
