@@ -177,17 +177,39 @@ export const AdminSettingsPage = () => {
   const handleSaveProfile = async () => {
     if (!editingAdmin) return;
     
+    // Prevent changing default admin email (would break the SUPER_ADMIN_EMAIL check)
+    if (isDefaultAdmin(editingAdmin.email) && editForm.email !== editingAdmin.email) {
+      toast({
+        title: "Cannot Change Default Admin Email",
+        description: "The default administrator email cannot be modified to preserve system access.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     setLoading(true);
     try {
-      const { error } = await supabase
+      // Update name in profiles (always allowed)
+      const { error: nameError } = await supabase
         .from('profiles')
-        .update({
-          full_name: editForm.full_name,
-          email: editForm.email
-        })
+        .update({ full_name: editForm.full_name })
         .eq('id', editingAdmin.id);
 
-      if (error) throw error;
+      if (nameError) throw nameError;
+      
+      // If email changed (for non-default admins), use edge function to update both auth.users and profiles
+      if (editForm.email !== editingAdmin.email) {
+        const { data, error } = await supabase.functions.invoke('admin-update-user-email', {
+          body: { 
+            user_id: editingAdmin.id, 
+            new_email: editForm.email 
+          }
+        });
+        
+        if (error || !data?.success) {
+          throw new Error(data?.error || 'Failed to update email');
+        }
+      }
 
       toast({
         title: "Profile Updated",
@@ -201,7 +223,7 @@ export const AdminSettingsPage = () => {
       console.error('Error updating profile:', error);
       toast({
         title: "Error",
-        description: "Failed to update profile",
+        description: error instanceof Error ? error.message : "Failed to update profile",
         variant: "destructive",
       });
     } finally {

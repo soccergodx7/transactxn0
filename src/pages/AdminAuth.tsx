@@ -5,17 +5,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Vault, Shield, Lock, AlertCircle, KeyRound } from "lucide-react";
+import { Vault, Shield, Lock, AlertCircle, KeyRound, Mail, RefreshCw } from "lucide-react";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import securityImage from "@/assets/security-lock.jpg";
+
 const AdminAuth = () => {
-  const {
-    signIn,
-    user,
-    profile
-  } = useAuth();
+  const { signIn, user, profile } = useAuth();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
@@ -24,6 +23,15 @@ const AdminAuth = () => {
   });
   const [errors, setErrors] = useState<string[]>([]);
   const [successMessage, setSuccessMessage] = useState("");
+  
+  // Email 2FA states
+  const [requiresEmail2FA, setRequiresEmail2FA] = useState(false);
+  const [email2FACode, setEmail2FACode] = useState("");
+  const [email2FAAttempts, setEmail2FAAttempts] = useState(0);
+  const [email2FASending, setEmail2FASending] = useState(false);
+  const [tempUserId, setTempUserId] = useState<string | null>(null);
+  const [validatedCredentials, setValidatedCredentials] = useState<{email: string; password: string} | null>(null);
+
   useEffect(() => {
     // Redirect if already logged in (admin check happens server-side)
     if (user && profile) {
@@ -31,6 +39,7 @@ const AdminAuth = () => {
       navigate("/admin-dashboard");
     }
   }, [user, profile, navigate]);
+
   const validateForm = () => {
     const newErrors: string[] = [];
 
@@ -50,20 +59,22 @@ const AdminAuth = () => {
     }
     return newErrors;
   };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors([]);
     setSuccessMessage("");
+    
     const validationErrors = validateForm();
     if (validationErrors.length > 0) {
       setErrors(validationErrors);
       return;
     }
+    
     setIsLoading(true);
     try {
-      const {
-        error
-      } = await signIn(formData.email, formData.password);
+      const { error } = await signIn(formData.email, formData.password);
+      
       if (error) {
         if (error.message === 'USER_LOGIN_RESTRICTED') {
           setErrors(["Regular user accounts cannot access the admin console. Please use the customer portal."]);
@@ -72,10 +83,46 @@ const AdminAuth = () => {
         } else {
           setErrors([error.message]);
         }
-      } else {
-        // Check if user has admin role after successful login
-        // The auth hook will handle redirection if they're an admin
+        return;
       }
+      
+      // Check if user has email 2FA enabled
+      const { data: email2faData } = await supabase.functions.invoke('check-email-2fa', {
+        body: { email: formData.email }
+      });
+      
+      if (email2faData?.requires_email_2fa) {
+        // Sign out and require 2FA verification
+        await supabase.auth.signOut();
+        setValidatedCredentials({ email: formData.email, password: formData.password });
+        setTempUserId(email2faData.user_id);
+        
+        // Send verification email
+        setEmail2FASending(true);
+        const { data: sendResult } = await supabase.functions.invoke('send-email-2fa', {
+          body: { email: formData.email }
+        });
+        setEmail2FASending(false);
+        
+        if (sendResult?.success) {
+          setRequiresEmail2FA(true);
+          setSuccessMessage("A verification code has been sent to your email.");
+        } else {
+          setErrors(["Failed to send verification code. Please try again."]);
+        }
+        return;
+      }
+      
+      // No 2FA required - track login
+      try {
+        await supabase.functions.invoke('track-login', {
+          body: { email: formData.email }
+        });
+      } catch (trackError) {
+        console.error('Failed to track login:', trackError);
+      }
+      
+      // Auth hook will handle redirection if they're an admin
     } catch (error) {
       console.error('Admin auth error:', error);
       setErrors(["An unexpected error occurred. Please try again."]);
@@ -83,10 +130,104 @@ const AdminAuth = () => {
       setIsLoading(false);
     }
   };
+
+  const handleEmail2FASubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tempUserId || email2FACode.length !== 6 || !validatedCredentials) return;
+    
+    setIsLoading(true);
+    setErrors([]);
+    
+    try {
+      const { data } = await supabase.functions.invoke('verify-email-2fa', {
+        body: { email: validatedCredentials.email, code: email2FACode }
+      });
+      
+      if (data?.success) {
+        // Re-authenticate and proceed to dashboard
+        const { error: signInError } = await signIn(validatedCredentials.email, validatedCredentials.password);
+        
+        if (signInError) {
+          setErrors([signInError.message]);
+          return;
+        }
+        
+        // Track login
+        try {
+          await supabase.functions.invoke('track-login', {
+            body: { email: validatedCredentials.email }
+          });
+        } catch (trackError) {
+          console.error('Failed to track login:', trackError);
+        }
+        
+        // Navigate to dashboard
+        navigate("/admin-dashboard");
+      } else {
+        setEmail2FAAttempts(prev => prev + 1);
+        setEmail2FACode("");
+        
+        if (data?.locked) {
+          setErrors(["Too many failed attempts. Please wait 15 minutes before trying again."]);
+          // Reset to login form
+          setRequiresEmail2FA(false);
+          setValidatedCredentials(null);
+          setTempUserId(null);
+          setEmail2FAAttempts(0);
+        } else if (data?.attempts_remaining !== undefined) {
+          setErrors([`Invalid verification code. ${data.attempts_remaining} attempts remaining.`]);
+        } else {
+          setErrors([data?.error || "Invalid verification code. Please try again."]);
+        }
+      }
+    } catch (error) {
+      console.error('2FA verification error:', error);
+      setErrors(["An unexpected error occurred. Please try again."]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResend2FACode = async () => {
+    if (!validatedCredentials) return;
+    
+    setEmail2FASending(true);
+    setErrors([]);
+    
+    try {
+      const { data: sendResult } = await supabase.functions.invoke('send-email-2fa', {
+        body: { email: validatedCredentials.email }
+      });
+      
+      if (sendResult?.success) {
+        setSuccessMessage("A new verification code has been sent to your email.");
+        setEmail2FACode("");
+      } else {
+        setErrors([sendResult?.error || "Failed to resend verification code."]);
+      }
+    } catch (error) {
+      console.error('Error resending 2FA code:', error);
+      setErrors(["Failed to resend verification code. Please try again."]);
+    } finally {
+      setEmail2FASending(false);
+    }
+  };
+
+  const handleBackToLogin = () => {
+    setRequiresEmail2FA(false);
+    setValidatedCredentials(null);
+    setTempUserId(null);
+    setEmail2FACode("");
+    setEmail2FAAttempts(0);
+    setErrors([]);
+    setSuccessMessage("");
+  };
+
   const handleForgotPassword = () => {
     setSuccessMessage("Please contact the system administrator for password reset assistance");
     setTimeout(() => setSuccessMessage(""), 7000);
   };
+
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({
       ...prev,
@@ -97,7 +238,9 @@ const AdminAuth = () => {
       setErrors([]);
     }
   };
-  return <div className="min-h-screen bg-background">
+
+  return (
+    <div className="min-h-screen bg-background">
       <Header />
       
       {/* Admin Auth Section */}
@@ -124,9 +267,10 @@ const AdminAuth = () => {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
               {/* Security Features */}
               <div className="order-2 lg:order-1 animate-slide-up">
-                <div className="w-full h-64 lg:h-80 rounded-lg bg-cover bg-center shadow-banking mb-6" style={{
-                backgroundImage: `url(${securityImage})`
-              }} />
+                <div 
+                  className="w-full h-64 lg:h-80 rounded-lg bg-cover bg-center shadow-banking mb-6" 
+                  style={{ backgroundImage: `url(${securityImage})` }} 
+                />
                 <div className="space-y-4">
                   <div className="flex items-center space-x-3 p-3 bg-card rounded-lg border">
                     <Shield className="h-6 w-6 text-primary" />
@@ -152,74 +296,219 @@ const AdminAuth = () => {
                 </div>
               </div>
 
-              {/* Admin Login Form */}
+              {/* Admin Login Form / 2FA Form */}
               <div className="order-1 lg:order-2 animate-fade-in">
-                <Card className="shadow-banking border-2">
-                  <CardHeader className="text-center">
-                    <CardTitle className="text-primary text-2xl flex items-center justify-center space-x-2">
-                      <Shield className="h-6 w-6" />
-                      <span>Admin Login</span>
-                    </CardTitle>
-                    <CardDescription>
-                      Enter your administrative credentials to access the system
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {/* Success Message */}
-                    {successMessage && <Alert className="mb-4 border-green-200 bg-green-50">
-                        <AlertCircle className="h-4 w-4 text-green-600" />
-                        <AlertDescription className="text-green-700">
-                          {successMessage}
-                        </AlertDescription>
-                      </Alert>}
+                {requiresEmail2FA ? (
+                  // Email 2FA Verification Form
+                  <Card className="shadow-banking border-2">
+                    <CardHeader className="text-center">
+                      <CardTitle className="text-primary text-2xl flex items-center justify-center space-x-2">
+                        <Mail className="h-6 w-6" />
+                        <span>Email Verification</span>
+                      </CardTitle>
+                      <CardDescription>
+                        Enter the 6-digit code sent to your email address
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {/* Success Message */}
+                      {successMessage && (
+                        <Alert className="mb-4 border-green-200 bg-green-50">
+                          <AlertCircle className="h-4 w-4 text-green-600" />
+                          <AlertDescription className="text-green-700">
+                            {successMessage}
+                          </AlertDescription>
+                        </Alert>
+                      )}
 
-                    {/* Error Messages */}
-                    {errors.length > 0 && <Alert className="mb-4 border-red-200 bg-red-50">
-                        <AlertCircle className="h-4 w-4 text-red-600" />
-                        <AlertDescription className="text-red-700">
-                          <ul className="list-disc pl-4 space-y-1">
-                            {errors.map((error, index) => <li key={index}>{error}</li>)}
-                          </ul>
-                        </AlertDescription>
-                      </Alert>}
+                      {/* Error Messages */}
+                      {errors.length > 0 && (
+                        <Alert className="mb-4 border-red-200 bg-red-50">
+                          <AlertCircle className="h-4 w-4 text-red-600" />
+                          <AlertDescription className="text-red-700">
+                            <ul className="list-disc pl-4 space-y-1">
+                              {errors.map((error, index) => (
+                                <li key={index}>{error}</li>
+                              ))}
+                            </ul>
+                          </AlertDescription>
+                        </Alert>
+                      )}
 
-                    <form onSubmit={handleSubmit} className="space-y-6">
-                      <div className="space-y-2">
-                        <Label htmlFor="admin-email">Admin Email</Label>
-                        <Input id="admin-email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="Enter admin email" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20 border-2" autoComplete="email" />
-                      </div>
-                      
-                      <div className="space-y-2">
-                        <Label htmlFor="admin-password">Admin Password</Label>
-                        <Input id="admin-password" type="password" value={formData.password} onChange={e => handleInputChange("password", e.target.value)} placeholder="Enter admin password" className="transition-all duration-200 focus:ring-2 focus:ring-primary/20 border-2" autoComplete="current-password" />
-                      </div>
+                      <form onSubmit={handleEmail2FASubmit} className="space-y-6">
+                        <div className="flex justify-center">
+                          <InputOTP 
+                            value={email2FACode} 
+                            onChange={setEmail2FACode} 
+                            maxLength={6}
+                          >
+                            <InputOTPGroup>
+                              <InputOTPSlot index={0} />
+                              <InputOTPSlot index={1} />
+                              <InputOTPSlot index={2} />
+                              <InputOTPSlot index={3} />
+                              <InputOTPSlot index={4} />
+                              <InputOTPSlot index={5} />
+                            </InputOTPGroup>
+                          </InputOTP>
+                        </div>
 
-                      
-                      <div className="flex items-center justify-between text-sm">
-                        <label className="flex items-center space-x-2 cursor-pointer">
-                          <input type="checkbox" className="rounded border-input" />
-                          <span className="text-muted-foreground">Secure session</span>
-                        </label>
-                        <button type="button" onClick={handleForgotPassword} className="text-primary hover:text-primary-dark hover:underline transition-colors">
-                          Forgot password?
-                        </button>
+                        <Button 
+                          type="submit" 
+                          variant="banking" 
+                          className="w-full hover-lift shadow-banking" 
+                          disabled={isLoading || email2FACode.length !== 6}
+                        >
+                          {isLoading ? (
+                            <div className="flex items-center space-x-2">
+                              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                              <span>Verifying...</span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center space-x-2">
+                              <Shield className="h-4 w-4" />
+                              <span>Verify Code</span>
+                            </div>
+                          )}
+                        </Button>
+                      </form>
+
+                      <div className="mt-6 space-y-3">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="w-full"
+                          onClick={handleResend2FACode}
+                          disabled={email2FASending}
+                        >
+                          {email2FASending ? (
+                            <div className="flex items-center space-x-2">
+                              <RefreshCw className="h-4 w-4 animate-spin" />
+                              <span>Sending...</span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center space-x-2">
+                              <RefreshCw className="h-4 w-4" />
+                              <span>Resend Code</span>
+                            </div>
+                          )}
+                        </Button>
+                        
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="w-full"
+                          onClick={handleBackToLogin}
+                        >
+                          Back to Login
+                        </Button>
                       </div>
-                      
-                      <Button type="submit" variant="banking" className="w-full hover-lift shadow-banking" disabled={isLoading} aria-describedby="admin-login-desc">
-                        {isLoading ? <div className="flex items-center space-x-2">
-                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                            <span>Authenticating...</span>
-                          </div> : <div className="flex items-center space-x-2">
-                            <Shield className="h-4 w-4" />
-                            <span>Access Admin Console</span>
-                          </div>}
-                      </Button>
-                      <p id="admin-login-desc" className="sr-only">
-                        Click to access the Capital Investment Bank administrative console
-                      </p>
-                    </form>
-                  </CardContent>
-                </Card>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  // Standard Login Form
+                  <Card className="shadow-banking border-2">
+                    <CardHeader className="text-center">
+                      <CardTitle className="text-primary text-2xl flex items-center justify-center space-x-2">
+                        <Shield className="h-6 w-6" />
+                        <span>Admin Login</span>
+                      </CardTitle>
+                      <CardDescription>
+                        Enter your administrative credentials to access the system
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {/* Success Message */}
+                      {successMessage && (
+                        <Alert className="mb-4 border-green-200 bg-green-50">
+                          <AlertCircle className="h-4 w-4 text-green-600" />
+                          <AlertDescription className="text-green-700">
+                            {successMessage}
+                          </AlertDescription>
+                        </Alert>
+                      )}
+
+                      {/* Error Messages */}
+                      {errors.length > 0 && (
+                        <Alert className="mb-4 border-red-200 bg-red-50">
+                          <AlertCircle className="h-4 w-4 text-red-600" />
+                          <AlertDescription className="text-red-700">
+                            <ul className="list-disc pl-4 space-y-1">
+                              {errors.map((error, index) => (
+                                <li key={index}>{error}</li>
+                              ))}
+                            </ul>
+                          </AlertDescription>
+                        </Alert>
+                      )}
+
+                      <form onSubmit={handleSubmit} className="space-y-6">
+                        <div className="space-y-2">
+                          <Label htmlFor="admin-email">Admin Email</Label>
+                          <Input 
+                            id="admin-email" 
+                            type="email" 
+                            value={formData.email} 
+                            onChange={e => handleInputChange("email", e.target.value)} 
+                            placeholder="Enter admin email" 
+                            className="transition-all duration-200 focus:ring-2 focus:ring-primary/20 border-2" 
+                            autoComplete="email" 
+                          />
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label htmlFor="admin-password">Admin Password</Label>
+                          <Input 
+                            id="admin-password" 
+                            type="password" 
+                            value={formData.password} 
+                            onChange={e => handleInputChange("password", e.target.value)} 
+                            placeholder="Enter admin password" 
+                            className="transition-all duration-200 focus:ring-2 focus:ring-primary/20 border-2" 
+                            autoComplete="current-password" 
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-between text-sm">
+                          <label className="flex items-center space-x-2 cursor-pointer">
+                            <input type="checkbox" className="rounded border-input" />
+                            <span className="text-muted-foreground">Secure session</span>
+                          </label>
+                          <button 
+                            type="button" 
+                            onClick={handleForgotPassword} 
+                            className="text-primary hover:text-primary-dark hover:underline transition-colors"
+                          >
+                            Forgot password?
+                          </button>
+                        </div>
+                        
+                        <Button 
+                          type="submit" 
+                          variant="banking" 
+                          className="w-full hover-lift shadow-banking" 
+                          disabled={isLoading} 
+                          aria-describedby="admin-login-desc"
+                        >
+                          {isLoading ? (
+                            <div className="flex items-center space-x-2">
+                              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                              <span>Authenticating...</span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center space-x-2">
+                              <Shield className="h-4 w-4" />
+                              <span>Access Admin Console</span>
+                            </div>
+                          )}
+                        </Button>
+                        <p id="admin-login-desc" className="sr-only">
+                          Click to access the Capital Investment Bank administrative console
+                        </p>
+                      </form>
+                    </CardContent>
+                  </Card>
+                )}
                 
                 <div className="mt-6 text-center">
                   <p className="text-sm text-muted-foreground">
@@ -239,6 +528,8 @@ const AdminAuth = () => {
       </section>
 
       <Footer />
-    </div>;
+    </div>
+  );
 };
+
 export default AdminAuth;
