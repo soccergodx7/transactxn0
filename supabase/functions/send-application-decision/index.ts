@@ -14,7 +14,8 @@ interface DecisionRequest {
   account_number?: string;
   account_type?: string;
   login_email?: string;
-  uses_application_password?: boolean;
+  // SECURITY: Temporary password is passed in memory only, never stored
+  temporary_password?: string;
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -29,7 +30,7 @@ const handler = async (req: Request): Promise<Response> => {
     );
 
     const request: DecisionRequest = await req.json();
-    const { application_id, decision, rejection_reason, account_number, account_type, login_email, uses_application_password } = request;
+    const { application_id, decision, rejection_reason, account_number, account_type, login_email, temporary_password } = request;
 
     console.log('Processing application decision:', { application_id, decision });
 
@@ -92,13 +93,11 @@ const handler = async (req: Request): Promise<Response> => {
         .replace(/_/g, ' ')
         .replace(/\b\w/g, (l: string) => l.toUpperCase());
       
-      // Mask password completely with asterisks
-      const passwordDisplay = '••••••••••••';
-      
-      // Password message based on whether application password was used
-      const passwordMessage = uses_application_password 
-        ? 'Use the password you created during your application.'
-        : 'A temporary password has been set. Please contact support if you need assistance.';
+      // SECURITY: Include the temporary password in the email
+      // This password was generated server-side and is only sent via email
+      // It is never stored in the database
+      const passwordDisplay = temporary_password || '(Password sent separately)';
+      const passwordMessage = 'Please change your password after your first login for security.';
 
       replacements['{{account_number}}'] = account_number || 'Pending Assignment';
       replacements['{account_number}'] = account_number || 'Pending Assignment';
@@ -109,6 +108,9 @@ const handler = async (req: Request): Promise<Response> => {
       replacements['{login_email}'] = login_email || application.email;
       replacements['{{username}}'] = login_email || application.email; // Backward compatibility
       replacements['{username}'] = login_email || application.email;
+      // SECURITY: Include the actual temporary password for user to login
+      replacements['{{temporary_password}}'] = passwordDisplay;
+      replacements['{temporary_password}'] = passwordDisplay;
       replacements['{{redacted_password}}'] = passwordDisplay;
       replacements['{redacted_password}'] = passwordDisplay;
       replacements['{{password_message}}'] = passwordMessage;
