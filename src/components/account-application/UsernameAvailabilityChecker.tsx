@@ -27,21 +27,36 @@ export const UsernameAvailabilityChecker = ({
       setStatus('checking');
 
       try {
-        // Check in profiles table if username exists
-        const { data, error } = await supabase
+        // Check if username exists in profiles table (case-insensitive)
+        const { data: existingProfile, error: profileError } = await supabase
           .from('profiles')
           .select('id')
-          .eq('email', debouncedUsername)
+          .ilike('username', debouncedUsername)
           .maybeSingle();
 
-        if (error) {
-          console.error('Error checking username:', error);
+        if (profileError) {
+          console.error('Error checking username in profiles:', profileError);
           setStatus('idle');
           onAvailabilityChange?.(false);
           return;
         }
 
-        const isAvailable = !data;
+        // Also check pending applications
+        const { data: existingApplication, error: appError } = await supabase
+          .from('account_applications')
+          .select('id')
+          .ilike('desired_username', debouncedUsername)
+          .eq('status', 'pending')
+          .maybeSingle();
+
+        if (appError) {
+          console.error('Error checking username in applications:', appError);
+          setStatus('idle');
+          onAvailabilityChange?.(false);
+          return;
+        }
+
+        const isAvailable = !existingProfile && !existingApplication;
         setStatus(isAvailable ? 'available' : 'taken');
         onAvailabilityChange?.(isAvailable);
       } catch (error) {

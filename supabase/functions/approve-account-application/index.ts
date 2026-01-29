@@ -169,7 +169,8 @@ const handler = async (req: Request): Promise<Response> => {
       address: [application.street_address, application.apartment, application.city, application.state, application.postal_code, application.country]
         .filter(Boolean)
         .join(', '),
-      date_of_birth: application.date_of_birth
+      date_of_birth: application.date_of_birth,
+      username: application.desired_username || null
     };
 
     // Use upsert with onConflict to handle the case where a trigger already created the profile

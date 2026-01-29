@@ -34,7 +34,7 @@ const Auth = () => {
   const [isLoading, setIsLoading] = useState(false);
   // Removed activeTab since we only have signin now
   const [formData, setFormData] = useState({
-    email: "",
+    identifier: "",
     password: ""
   });
   const [errors, setErrors] = useState<string[]>([]);
@@ -92,12 +92,11 @@ const Auth = () => {
   const validateForm = () => {
     const newErrors: string[] = [];
 
-    // Email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!formData.email) {
-      newErrors.push("Email is required");
-    } else if (!emailRegex.test(formData.email)) {
-      newErrors.push("Please enter a valid email address");
+    // Identifier validation (email or username)
+    if (!formData.identifier) {
+      newErrors.push("Email or username is required");
+    } else if (formData.identifier.length < 3) {
+      newErrors.push("Please enter a valid email or username");
     }
 
     // Password validation
@@ -107,6 +106,31 @@ const Auth = () => {
       newErrors.push("Password must be at least 8 characters");
     }
     return newErrors;
+  };
+
+  // Resolve identifier (email or username) to email
+  const resolveIdentifier = async (identifier: string): Promise<{ email: string | null; error: string | null }> => {
+    try {
+      // If it looks like an email, return as-is
+      if (identifier.includes('@')) {
+        return { email: identifier, error: null };
+      }
+
+      // Otherwise, resolve username to email via edge function
+      const { data, error } = await supabase.functions.invoke('resolve-login-identifier', {
+        body: { identifier }
+      });
+
+      if (error || data?.error) {
+        console.error('Error resolving identifier:', error || data?.error);
+        return { email: null, error: 'Invalid email or username' };
+      }
+
+      return { email: data.email, error: null };
+    } catch (error) {
+      console.error('Error resolving identifier:', error);
+      return { email: null, error: 'Failed to verify credentials' };
+    }
   };
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,8 +147,18 @@ const Auth = () => {
     try {
       console.log('Attempting sign in...');
       
-      // Attempt to sign in first - this prevents account enumeration
-      const { error: signInError } = await signIn(formData.email, formData.password);
+      // First, resolve the identifier to an email
+      const { email: resolvedEmail, error: resolveError } = await resolveIdentifier(formData.identifier);
+      
+      if (resolveError || !resolvedEmail) {
+        setErrors([resolveError || 'Invalid email or username']);
+        setValidatingSecurityCodeFlow(false);
+        setIsLoading(false);
+        return;
+      }
+      
+      // Attempt to sign in with resolved email
+      const { error: signInError } = await signIn(resolvedEmail, formData.password);
       
       if (signInError) {
         console.error('Sign in error:', signInError);
@@ -134,7 +168,7 @@ const Auth = () => {
           try {
             const { data: failedLoginData } = await supabase.functions.invoke(
               'track-failed-login',
-              { body: { email: formData.email } }
+              { body: { email: resolvedEmail } }
             );
             
             console.log('Failed login tracking result:', failedLoginData);
@@ -159,7 +193,7 @@ const Auth = () => {
           // Check account status after authentication failure
           const { data: statusData } = await supabase.functions.invoke(
             'check-account-status',
-            { body: { email: formData.email } }
+            { body: { email: resolvedEmail } }
           );
           
           // If account exists and is locked, show specific message
@@ -207,13 +241,13 @@ const Auth = () => {
       // After successful authentication, check if security code or email 2FA is required
       const { data: statusData } = await supabase.functions.invoke(
         'check-account-status',
-        { body: { email: formData.email } }
+        { body: { email: resolvedEmail } }
       );
       
       // Check for email 2FA first
       const { data: email2faData } = await supabase.functions.invoke(
         'check-email-2fa',
-        { body: { email: formData.email } }
+        { body: { email: resolvedEmail } }
       );
       
       if (email2faData?.requires_email_2fa) {
@@ -223,7 +257,7 @@ const Auth = () => {
         
         // Store validated credentials for re-authentication after email 2FA
         setValidatedCredentials({
-          email: formData.email,
+          email: resolvedEmail,
           password: formData.password
         });
         setTempUserId(email2faData.user_id);
@@ -233,7 +267,7 @@ const Auth = () => {
         try {
           const { data: sendResult, error: sendError } = await supabase.functions.invoke(
             'send-email-2fa',
-            { body: { email: formData.email } }
+            { body: { email: resolvedEmail } }
           );
           
           if (sendError || !sendResult?.success) {
@@ -264,7 +298,7 @@ const Auth = () => {
         
         // Store validated credentials for re-authentication after security code
         setValidatedCredentials({
-          email: formData.email,
+          email: resolvedEmail,
           password: formData.password
         });
         setTempUserId(statusData.user_id);
@@ -477,8 +511,10 @@ const Auth = () => {
   const handleForgotPassword = () => {
     setShowForgotPassword(true);
     setForgotPasswordStep('verify');
+    // Use identifier for forgot password - user can enter email or username
+    const identifierValue = formData.identifier || "";
     setForgotPasswordData({
-      email: formData.email || "",
+      email: identifierValue.includes('@') ? identifierValue : "",
       dateOfBirth: "",
       phoneLast4: "",
       resetCode: "",
@@ -741,8 +777,8 @@ const Auth = () => {
 
                     {!requiresSecurityCode && !requiresEmail2FA ? <form onSubmit={handleSubmit} className="space-y-6">
                       <div className="space-y-2 animate-slide-in-up [animation-delay:300ms] opacity-0 [animation-fill-mode:forwards]">
-                        <Label htmlFor="email">Email Address</Label>
-                        <Input id="email" type="email" value={formData.email} onChange={e => handleInputChange("email", e.target.value)} placeholder="Enter your email address" className="transition-all duration-300 focus:ring-2 focus:ring-primary/20 focus:scale-105" autoComplete="email" />
+                        <Label htmlFor="identifier">Email or Username</Label>
+                        <Input id="identifier" type="text" value={formData.identifier} onChange={e => handleInputChange("identifier", e.target.value)} placeholder="Enter your email or username" className="transition-all duration-300 focus:ring-2 focus:ring-primary/20 focus:scale-105" autoComplete="username" />
                       </div>
                       
                       <div className="space-y-2 animate-slide-in-up [animation-delay:400ms] opacity-0 [animation-fill-mode:forwards]">
