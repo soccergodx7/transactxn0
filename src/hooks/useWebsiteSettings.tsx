@@ -85,55 +85,12 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
 
   const fetchSettings = async () => {
     try {
-      // First try to get full settings (for admins) using existing RPC
-      const { data: fullData, error: fullError } = await supabase.rpc('get_website_settings');
-      
-      if (!fullError && fullData && fullData.length > 0) {
-        // Admin has full access
-        const settingsData = fullData[0];
-        setSettings({
-          bankName: settingsData.bank_name || 'Your Bank',
-          bankAddress: settingsData.bank_address || '123 Main Street, Cityville, ST 12345',
-          bankPhone: settingsData.bank_phone || '(555) 123-4567',
-          contactEmail: settingsData.support_email || 'info@yourbank.com',
-          logoUrl: settingsData.logo_url,
-          faviconUrl: settingsData.favicon_url,
-          footerLogoUrl: settingsData.footer_logo_url,
-          emailAlertsEnabled: (settingsData as any).email_alerts_enabled ?? false,
-          authEmailsEnabled: (settingsData as any).auth_emails_enabled ?? true,
-          showNavigationMenu: settingsData.show_navigation_menu ?? true,
-          websiteVisibility: settingsData.website_visibility ?? true,
-          showKycPage: settingsData.show_kyc_page ?? true,
-          // SMTP Settings
-          smtpEnabled: settingsData.smtp_enabled ?? false,
-          smtpHost: settingsData.smtp_host,
-          smtpPort: settingsData.smtp_port ?? 587,
-          smtpUsername: settingsData.smtp_username,
-          smtpPassword: settingsData.smtp_password,
-          smtpFromEmail: settingsData.smtp_from_email,
-          smtpFromName: settingsData.smtp_from_name,
-          smtpUseSsl: settingsData.smtp_use_ssl ?? true,
-          resendEnabled: settingsData.resend_enabled ?? false,
-          // Receipt Customization Settings
-          receiptHeaderColor: settingsData.receipt_header_color || '#003366',
-          receiptAccentColor: settingsData.receipt_accent_color || '#22c55e',
-          receiptTitle: settingsData.receipt_title || 'Transfer Confirmation Receipt',
-          receiptShowLogo: settingsData.receipt_show_logo ?? true,
-          receiptShowWatermark: settingsData.receipt_show_watermark ?? false,
-          receiptWatermarkText: settingsData.receipt_watermark_text || 'COPY',
-          receiptFooterDisclaimer: settingsData.receipt_footer_disclaimer || 'This is a computer-generated receipt and is valid without signature.',
-          receiptCustomMessage: settingsData.receipt_custom_message || null,
-          receiptReferencePrefix: settingsData.receipt_reference_prefix || 'TXN',
-        });
-        return;
-      }
-      
-      // Fallback to public settings (no sensitive data like SMTP credentials)
+      // First try public settings (safe for all users, no sensitive data)
       const { data: publicData, error: publicError } = await supabase.rpc('get_public_website_settings');
       
       if (!publicError && publicData && publicData.length > 0) {
         const settingsData = publicData[0];
-        setSettings({
+        const baseSettings: WebsiteSettings = {
           bankName: settingsData.bank_name || 'Your Bank',
           bankAddress: settingsData.bank_address || '123 Main Street, Cityville, ST 12345',
           bankPhone: settingsData.bank_phone || '(555) 123-4567',
@@ -141,13 +98,12 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           logoUrl: settingsData.logo_url,
           faviconUrl: settingsData.favicon_url,
           footerLogoUrl: settingsData.footer_logo_url,
-          // Public settings don't have email alert settings, default to false
-          emailAlertsEnabled: false,
-          authEmailsEnabled: true,
+          emailAlertsEnabled: false, // Not in public settings
+          authEmailsEnabled: true, // Default
           showNavigationMenu: settingsData.show_navigation_menu ?? true,
           websiteVisibility: settingsData.website_visibility ?? true,
           showKycPage: settingsData.show_kyc_page ?? true,
-          // SMTP Settings not available to public
+          // SMTP Settings not available in public settings
           smtpEnabled: false,
           smtpHost: null,
           smtpPort: 587,
@@ -167,7 +123,28 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           receiptFooterDisclaimer: settingsData.receipt_footer_disclaimer || 'This is a computer-generated receipt and is valid without signature.',
           receiptCustomMessage: settingsData.receipt_custom_message || null,
           receiptReferencePrefix: settingsData.receipt_reference_prefix || 'TXN',
-        });
+        };
+        
+        // Try to get full admin settings (will only succeed for admins)
+        const { data: adminData, error: adminError } = await supabase.rpc('get_website_settings');
+        
+        if (!adminError && adminData && adminData.length > 0) {
+          // Admin has full access - merge in sensitive settings
+          const adminSettings = adminData[0];
+          baseSettings.emailAlertsEnabled = adminSettings.email_alerts_enabled ?? false;
+          baseSettings.authEmailsEnabled = adminSettings.auth_emails_enabled ?? true;
+          baseSettings.smtpEnabled = adminSettings.smtp_enabled ?? false;
+          baseSettings.smtpHost = adminSettings.smtp_host;
+          baseSettings.smtpPort = adminSettings.smtp_port ?? 587;
+          baseSettings.smtpUsername = adminSettings.smtp_username;
+          baseSettings.smtpPassword = adminSettings.smtp_password;
+          baseSettings.smtpFromEmail = adminSettings.smtp_from_email;
+          baseSettings.smtpFromName = adminSettings.smtp_from_name;
+          baseSettings.smtpUseSsl = adminSettings.smtp_use_ssl ?? true;
+          baseSettings.resendEnabled = adminSettings.resend_enabled ?? false;
+        }
+        
+        setSettings(baseSettings);
         return;
       }
       
