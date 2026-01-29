@@ -34,11 +34,16 @@ const AdminAuth = () => {
 
   useEffect(() => {
     // Redirect if already logged in (admin check happens server-side)
+    // IMPORTANT: do NOT redirect while we're in the middle of a login or email-2FA flow.
+    // Otherwise, the user can briefly land on /admin-dashboard before AdminAuth signs them out
+    // to complete 2FA, causing the flash-and-logout behavior.
+    if (isLoading || requiresEmail2FA) return;
+
     if (user && profile) {
       // Server-side role validation will handle admin access
       navigate("/admin-dashboard");
     }
-  }, [user, profile, navigate]);
+  }, [user, profile, navigate, isLoading, requiresEmail2FA]);
 
   const validateForm = () => {
     const newErrors: string[] = [];
