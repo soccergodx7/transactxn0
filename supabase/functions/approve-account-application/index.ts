@@ -103,7 +103,8 @@ const handler = async (req: Request): Promise<Response> => {
     const userExists = existingUsers?.users?.some(u => u.email?.toLowerCase() === application.email.toLowerCase());
     
     if (userExists) {
-      throw new Error('A user with this email already exists');
+      // Use generic error to prevent email enumeration
+      throw new Error('Unable to process this application. Please contact support.');
     }
 
     // Use the password from the application form, or generate temp if not available

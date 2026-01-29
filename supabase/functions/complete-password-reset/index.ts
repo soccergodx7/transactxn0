@@ -102,11 +102,12 @@ const handler = async (req: Request): Promise<Response> => {
 
     const user = userData.users.find(u => u.email?.toLowerCase() === email.toLowerCase().trim());
     
+    // Use generic error message to prevent user enumeration
     if (!user) {
       console.log('User not found in auth');
       return new Response(JSON.stringify({ 
         success: false,
-        error: 'User not found' 
+        error: 'Password reset could not be completed. Please try again or request a new reset code.' 
       }), {
         status: 400,
         headers: { "Content-Type": "application/json", ...corsHeaders }
