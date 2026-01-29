@@ -147,9 +147,17 @@ const AdminAuth = () => {
     setErrors([]);
     
     try {
-      const { data } = await supabase.functions.invoke('verify-email-2fa', {
+      const { data, error: invokeError } = await supabase.functions.invoke('verify-email-2fa', {
         body: { email: validatedCredentials.email, code: email2FACode }
       });
+      
+      // Handle invoke-level errors (network issues, etc.)
+      if (invokeError && !data) {
+        console.error('2FA verification invoke error:', invokeError);
+        setErrors([invokeError.message || "Failed to verify code. Please try again."]);
+        setIsLoading(false);
+        return;
+      }
       
       if (data?.success) {
         // Re-authenticate using direct Supabase call to avoid useAuth hook interference
