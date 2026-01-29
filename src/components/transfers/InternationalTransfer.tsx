@@ -333,6 +333,27 @@ export const InternationalTransfer = () => {
         priority: formData.priority
       });
 
+      // Send email notification for transfer submission
+      try {
+        await supabase.functions.invoke('send-transfer-notification', {
+          body: {
+            user_id: user?.id,
+            transfer_type: 'international',
+            notification_type: 'submitted',
+            amount: parseFloat(formData.amount),
+            reference_number: responseData.reference_number,
+            from_account: `${capitalizeAccountType(fromAccount?.account_type || '')} - ${fromAccount?.account_number}`,
+            recipient_name: formData.recipientName,
+            recipient_bank: formData.bankName,
+            swift_code: formData.swiftCode || undefined
+          }
+        });
+        console.log('International transfer submission notification email sent');
+      } catch (emailError) {
+        console.error('Failed to send transfer notification email:', emailError);
+        // Don't fail the transfer if email fails
+      }
+
       // Show success message confirming debit
       toast({
         title: "Transfer Submitted Successfully",

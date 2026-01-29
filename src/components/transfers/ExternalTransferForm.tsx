@@ -222,6 +222,28 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
         message: data.message || "Transfer submitted for admin approval",
       });
 
+      // Send email notification for transfer submission
+      try {
+        await supabase.functions.invoke('send-transfer-notification', {
+          body: {
+            user_id: user?.id,
+            transfer_type: 'domestic',
+            notification_type: 'submitted',
+            amount: amount,
+            reference_number: data.reference_number || `EXT-${Date.now()}`,
+            from_account: `${capitalizeAccountType(fromAccount?.account_type || '')} - ${fromAccount?.account_number}`,
+            recipient_name: formData.recipientName,
+            recipient_account: formData.recipientAccount,
+            recipient_bank: formData.bankName,
+            routing_code: formData.routingCode
+          }
+        });
+        console.log('Transfer submission notification email sent');
+      } catch (emailError) {
+        console.error('Failed to send transfer notification email:', emailError);
+        // Don't fail the transfer if email fails
+      }
+
       // Show account debit toast notification
       toast({
         title: "Account Debited",

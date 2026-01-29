@@ -44,3 +44,6 @@ verify_jwt = false
 
 [functions.send-transaction-email]
 verify_jwt = false
+
+[functions.send-transfer-notification]
+verify_jwt = false
