@@ -16,6 +16,20 @@ interface TransactionEmailRequest {
   account_number: string;
   reference_number: string;
   new_balance: number;
+  currency?: string;
+}
+
+function getCurrencySymbol(currency: string): string {
+  const symbols: Record<string, string> = {
+    'USD': '$',
+    'EUR': '€',
+    'GBP': '£',
+    'JPY': '¥',
+    'CHF': 'CHF ',
+    'CAD': 'C$',
+    'AUD': 'A$',
+  };
+  return symbols[currency?.toUpperCase()] || '$';
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -36,7 +50,8 @@ const handler = async (req: Request): Promise<Response> => {
       description, 
       account_number, 
       reference_number, 
-      new_balance 
+      new_balance,
+      currency = 'USD'
     }: TransactionEmailRequest = await req.json();
 
     console.log('Processing email alert for transaction:', { user_id, transaction_type, amount });
@@ -103,21 +118,32 @@ const handler = async (req: Request): Promise<Response> => {
     const bankName = settingsData?.bank_name || 'Capital Investment Bank';
     const bankAddress = settingsData?.bank_address || '123 Main Street, Cityville, ST 12345';
     const contactEmail = settingsData?.support_email || 'info@capitalinvbank.com';
+    const bankEmail = settingsData?.bank_email || settingsData?.support_email || 'support@capitalinvbank.com';
+    const bankPhone = settingsData?.bank_phone || '';
+
+    // Get currency symbol for proper formatting
+    const currencySymbol = getCurrencySymbol(currency);
+    const formattedAmount = `${currencySymbol}${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const formattedBalance = `${currencySymbol}${new_balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
     // Process template variables
-    const templateVariables = {
+    const templateVariables: Record<string, string> = {
       user_name: userData.full_name,
       user_email: userData.email,
       bank_name: bankName,
       bank_address: bankAddress,
       contact_email: contactEmail,
+      bank_email: bankEmail,
+      bank_phone: bankPhone,
       transaction_type: transaction_type,
-      amount: amount.toFixed(2),
+      amount: formattedAmount,
       description: description,
       reference_number: reference_number,
-      new_balance: new_balance.toFixed(2),
+      new_balance: formattedBalance,
       account_number: account_number,
-      transaction_date: new Date().toLocaleString()
+      transaction_date: new Date().toLocaleString(),
+      currency: currency,
+      currency_symbol: currencySymbol
     };
 
     // Replace template variables
@@ -263,7 +289,7 @@ function getDefaultTemplate(isCredit: boolean): string {
       <div style="background: ${bgColor}; border: 2px solid ${borderColor}; border-radius: 12px; padding: 25px; margin-bottom: 25px; text-align: center;">
         <p style="font-size: 14px; color: ${textColor}; margin: 0 0 10px; text-transform: uppercase; letter-spacing: 1px;">Amount</p>
         <p style="font-size: 42px; font-weight: 700; color: ${accentColor}; margin: 0;">
-          ${transactionSign}$\{amount\}
+          ${transactionSign}{amount}
         </p>
       </div>
       
@@ -293,7 +319,7 @@ function getDefaultTemplate(isCredit: boolean): string {
           </tr>
           <tr>
             <td style="padding: 12px 0; font-size: 14px; color: #6b7280;">New Balance</td>
-            <td style="padding: 12px 0; font-size: 16px; color: #059669; font-weight: 700; text-align: right;">$\{new_balance\}</td>
+            <td style="padding: 12px 0; font-size: 16px; color: #059669; font-weight: 700; text-align: right;">{new_balance}</td>
           </tr>
         </table>
       </div>
