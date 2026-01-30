@@ -1,217 +1,217 @@
 
-# Fix International Transfer Issues
+# Restructure International Transfer PDF Receipt
 
 ## Overview
 
-This plan addresses three reported issues with international transfers:
-
-1. **PDF Receipt Missing Fields** - Important transfer details from the form are not included in the PDF receipt
-2. **Email Template Issues** - The submission email shows "undefined" for the source account and is missing the destination account number  
-3. **Confirmation Page Not Appearing** - After submitting a transfer, users are redirected back to the form instead of seeing the confirmation page
+This plan restructures the international transfer PDF receipt to have three distinct, well-organized sections matching professional banking standards. The current receipt mixes sender and recipient information together - we will separate them into clear sections.
 
 ---
 
-## Issue 1: PDF Receipt Missing Important Fields
+## Current Issues Identified
 
-### Current State
-
-Looking at the uploaded PDF receipt, it includes:
-- Transfer Type, Amount, Status, Processing Time, Date/Time, Reference Number
-- From Account, Recipient Name, Recipient Account, Bank Name, Description
-
-**Missing Fields** (compared to the form):
-- Correspondent Bank (intermediary bank)
-- Bank Address
-- IBAN
-- Priority (for international transfers)
-
-### Solution
-
-**File:** `src/lib/transferReceiptGenerator.ts`
-
-1. Add `correspondentBank` and `bankAddress` to the `TransferReceiptData` interface
-2. Include these fields in the Account Information section for international transfers
-
-**File:** `src/components/transfers/TransferConfirmation.tsx` and `src/components/transfers/InternationalTransfer.tsx`
-
-1. Pass `bankAddress` and `correspondentBank` in the `transferResult` object
+1. **Bank Name Missing** - The recipient's bank name (`bankName`) is present in the data interface but may not be rendering correctly
+2. **Description vs Reference** - Currently labeled "Description" but should be "Reference" showing the transfer reference/purpose
+3. **Single "Account Information" Section** - All sender/recipient info is mixed together
+4. **Missing Sender Name** - Only shows "From Account" but not the sender's full name
 
 ---
 
-## Issue 2: Email Template Issues
+## New Receipt Structure
 
-### Problem A: Source Account Shows "undefined"
+### Section 1: Sender Details
+| Field | Source |
+|-------|--------|
+| Account Holder | User's full name from profiles table |
+| Account Number | From account number |
+| Account Type | From account type (e.g., "Premium Checking") |
 
-Looking at the screenshot, the "From Account" shows `- undefined` in the submission email.
+### Section 2: Receiver Details  
+| Field | Source |
+|-------|--------|
+| Recipient Name | `recipientName` |
+| Account Number | `recipientAccount` |
+| Bank Name | `bankName` |
+| Bank Address | `bankAddress` |
+| Correspondent Bank | `correspondentBank` (if provided) |
+| SWIFT/BIC Code | `swiftCode` |
+| IBAN | `iban` (if provided) |
+| Recipient Address | `recipientAddress` (if provided) |
+| Country | `recipientCountry` |
 
-**Root Cause:** When the transfer is submitted from `InternationalTransfer.tsx`, it constructs the `from_account` string like this:
-```javascript
-from_account: `${capitalizeAccountType(fromAccount?.account_type || '')} - ${fromAccount?.account_number}`
-```
-
-However, `fromAccount` is found by looking up `currentFormData.fromAccount` (which is an account ID) in the `accounts` array. If the `accounts` array hasn't loaded yet or the lookup fails, `fromAccount` is `undefined`, resulting in ` - undefined`.
-
-**Solution:** Add a null check and fallback for when the account lookup fails.
-
-### Problem B: Missing Destination Account Number
-
-The email template shows Recipient name, SWIFT/BIC, and Destination Bank - but NOT the recipient's account number.
-
-**Current email invocation:**
-```javascript
-await supabase.functions.invoke('send-transfer-notification', {
-  body: {
-    user_id: user?.id,
-    transfer_type: 'international',
-    notification_type: 'submitted',
-    amount: parseFloat(currentFormData.amount),
-    reference_number: responseData.reference_number,
-    from_account: `${capitalizeAccountType(fromAccount?.account_type || '')} - ${fromAccount?.account_number}`,
-    recipient_name: currentFormData.recipientName,
-    recipient_bank: currentFormData.bankName,
-    swift_code: currentFormData.swiftCode || undefined
-    // MISSING: recipient_account
-  }
-});
-```
-
-**Solution:**
-
-1. **Frontend (`InternationalTransfer.tsx`):** Add `recipient_account: currentFormData.recipientAccountNumber` to the email invocation
-2. **Edge Function (`send-transfer-notification/index.ts`):** Already supports `recipient_account` in the interface and template variables
-3. **Email Template:** Update `international_transfer_submitted` and `international_transfer_approved` templates to include a row for "Destination Account" using `{recipient_account}`
+### Section 3: Transfer Information
+| Field | Source |
+|-------|--------|
+| Transfer Type | "International Wire Transfer" |
+| Amount | Formatted amount with currency |
+| Status | Current status |
+| Processing Time | Based on priority |
+| Priority | Transfer priority level |
+| Date & Time | Transaction timestamp |
+| Transaction Reference | System reference number |
+| Reference | `description` field (renamed from "Description") |
 
 ---
 
-## Issue 3: Confirmation Page Not Appearing
+## Implementation Details
 
-### Root Cause
+### File 1: `src/lib/transferReceiptGenerator.ts`
 
-Looking at the code flow:
+**Changes to `TransferReceiptData` interface:**
+- Add `senderName?: string` for the account holder's name
+- Add `senderAccountNumber?: string` for separate account number field
+- Add `senderAccountType?: string` for account type display
 
-```javascript
-const handleProgressComplete = useCallback(async () => {
-  if (hasProcessed) return;
-  setHasProcessed(true);
-  
-  await processTransfer();  // This can throw or set transferStep to 'form' on error
-  
-  setTransferStep('confirmation');  // Always runs, even if processTransfer failed
-}, [hasProcessed]);
+**Changes to `generateTransferReceipt` function:**
+
+For international transfers, replace the single "Account Information" section with three separate sections:
+
+```text
+1. Render "Sender Details" section header
+   - Account Holder: senderName
+   - Account Number: senderAccountNumber  
+   - Account Type: senderAccountType
+
+2. Render "Receiver Details" section header
+   - Recipient Name
+   - Account Number (recipientAccount)
+   - Bank Name (bankName)
+   - Bank Address (if provided)
+   - Correspondent Bank (if provided)
+   - SWIFT/BIC Code
+   - IBAN (if provided)
+   - Recipient Address (if provided)
+   - Country
+
+3. Modify "Transfer Details" section
+   - Keep: Transfer Type, Amount, Status, Processing Time, Date & Time, Transaction Reference
+   - Add: Priority
+   - Change "Description" to "Reference"
 ```
 
-The problem: `setTransferStep('confirmation')` runs unconditionally after `processTransfer()` completes, but:
+### File 2: `src/components/transfers/InternationalTransfer.tsx`
 
-1. If `processTransfer()` succeeds, it sets `transferResult` and the confirmation page should appear
-2. If `processTransfer()` fails with a catch block, it sets `transferStep('form')` - but then `handleProgressComplete` immediately overwrites this with `setTransferStep('confirmation')`
-3. This means `transferStep === 'confirmation'` but `transferResult` is still `null`, so the condition `transferStep === 'confirmation' && transferResult` is `false`, showing the form
+**Changes to `setTransferResult` call:**
+- Add `senderName` (fetch from user profile or use full name)
+- Add `senderAccountNumber` (from account lookup)
+- Add `senderAccountType` (from account lookup)
 
-**The Real Bug:** The confirmation page IS being set, but `transferResult` might be `null` if there's a subtle timing issue OR if `processTransfer` encounters an error and sets `transferStep('form')` which then gets immediately overwritten.
+We need to fetch the user's profile to get their full name. The component already has access to the account data, so we can extract the account number and type separately.
 
-Looking more carefully, there's also this issue: If the transfer succeeds but the email notification fails (which is caught separately), the flow continues. But if any error occurs in the main try block BEFORE `setTransferResult(...)` is called, then `transferResult` remains null.
+### File 3: `src/components/transfers/TransferConfirmation.tsx`
 
-**Solution:** Make `processTransfer()` return a boolean indicating success/failure, and only set `transferStep('confirmation')` if successful.
+**Changes to `TransferConfirmationProps` interface:**
+- Add `senderName?: string`
+- Add `senderAccountNumber?: string`  
+- Add `senderAccountType?: string`
 
-```javascript
-const processTransfer = async (): Promise<boolean> => {
-  setLoading(true);
-  try {
-    // ... existing code ...
-    setTransferResult({...});
-    // ... email notification (already in separate try/catch) ...
-    return true;  // Success
-  } catch (error) {
-    // ... error handling ...
-    setTransferStep('form');
-    return false;  // Failed
-  } finally {
-    setLoading(false);
-  }
-};
+**Changes to `handleDownloadReceipt`:**
+- Pass the new sender fields to `generateTransferReceipt`
 
-const handleProgressComplete = useCallback(async () => {
-  if (hasProcessed) return;
-  setHasProcessed(true);
+---
+
+## Technical Implementation
+
+### Step 1: Update Interface (`transferReceiptGenerator.ts`)
+
+```typescript
+interface TransferReceiptData {
+  // Existing fields...
   
-  const success = await processTransfer();
-  
-  if (success) {
-    setTransferStep('confirmation');
-  }
-  // If failed, processTransfer already set transferStep to 'form'
-}, [hasProcessed]);
+  // New sender details
+  senderName?: string;
+  senderAccountNumber?: string;
+  senderAccountType?: string;
+}
+```
+
+### Step 2: Restructure PDF Generation (International Only)
+
+For international transfers specifically, the receipt will render:
+
+1. **Sender Details Section** - New section with sender's name and account info
+2. **Receiver Details Section** - Renamed from "Account Information" with all recipient data
+3. **Transfer Information Section** - Renamed "Transfer Details" with transaction specifics
+
+The existing logic for internal and external transfers will remain unchanged to avoid breaking those flows.
+
+### Step 3: Update Frontend Components
+
+**InternationalTransfer.tsx:**
+- Fetch user profile to get `full_name`
+- Pass separate sender fields in `setTransferResult`:
+  - `senderName`: user's full name
+  - `senderAccountNumber`: from account's account_number
+  - `senderAccountType`: from account's account_type
+
+**TransferConfirmation.tsx:**
+- Update interface to accept new sender fields
+- Pass fields to receipt generator
+
+---
+
+## Visual Layout (Approximate)
+
+```text
+┌──────────────────────────────────────┐
+│  [LOGO]  BANK NAME                   │
+│          International Wire Receipt  │
+├──────────────────────────────────────┤
+│  ✓ Transfer Submitted Successfully   │
+│    Reference: TXN-ABC123             │
+├──────────────────────────────────────┤
+│  SENDER DETAILS                      │
+│  ─────────────────                   │
+│  Account Holder    John Smith        │
+│  Account Number    ****1234          │
+│  Account Type      Premium Checking  │
+├──────────────────────────────────────┤
+│  RECEIVER DETAILS                    │
+│  ─────────────────                   │
+│  Recipient Name    Jane Doe          │
+│  Account Number    DE89370400440...  │
+│  Bank Name         Deutsche Bank     │
+│  Bank Address      Frankfurt, DE     │
+│  SWIFT/BIC Code    DEUTDEFF         │
+│  IBAN              DE89370400440...  │
+│  Country           Germany           │
+├──────────────────────────────────────┤
+│  TRANSFER INFORMATION                │
+│  ─────────────────                   │
+│  Transfer Type     Intl Wire Transfer│
+│  Amount            $5,000.00         │
+│  Status            Submitted         │
+│  Priority          Normal            │
+│  Processing Time   2-5 business days │
+│  Date & Time       Jan 30, 2026      │
+│  Transaction Ref   TXN-ABC123        │
+│  Reference         Invoice Payment   │
+├──────────────────────────────────────┤
+│  ⚠ Important Notice...              │
+└──────────────────────────────────────┘
 ```
 
 ---
 
-## Implementation Summary
-
-### Files to Modify
+## Files to Modify
 
 1. **`src/lib/transferReceiptGenerator.ts`**
-   - Add `correspondentBank` and `bankAddress` to `TransferReceiptData` interface
-   - Include these fields in the PDF for international transfers
+   - Extend `TransferReceiptData` interface with sender fields
+   - Restructure international transfer receipt into 3 sections
+   - Rename "Description" to "Reference"
+   - Ensure Bank Name is displayed in Receiver Details
 
 2. **`src/components/transfers/InternationalTransfer.tsx`**
-   - Fix `processTransfer()` to return `boolean` for success/failure
-   - Update `handleProgressComplete` to check return value before setting confirmation step
-   - Add `recipient_account` to email notification call
-   - Include `bankAddress` and `correspondentBank` in `setTransferResult`
-   - Add null-check fallback for `fromAccount` when constructing account display string
+   - Fetch user profile for sender name
+   - Pass sender details to `setTransferResult`
 
 3. **`src/components/transfers/TransferConfirmation.tsx`**
-   - Accept and display `bankAddress` and `correspondentBank` for international transfers
-
-4. **Database** (if needed)
-   - Update `international_transfer_submitted` email template to include destination account row
-   - Update `international_transfer_approved` email template to include destination account row
+   - Update interface to accept sender details
+   - Pass sender fields to receipt generator
 
 ---
 
-## Technical Details
+## Backward Compatibility
 
-### PDF Receipt - New Fields Added
-
-For international transfers, the Account Information section will include:
-- From Account
-- Recipient Name
-- Recipient Account
-- Bank Name
-- Bank Address (NEW)
-- Correspondent Bank (NEW if provided)
-- SWIFT/BIC Code
-- IBAN
-- Recipient Country
-- Recipient Address
-- Description
-
-### Email Template Variable Additions
-
-The `{recipient_account}` variable is already defined in the edge function but not being passed from the frontend for international transfers. After the fix:
-- `{recipient_account}` will display the destination account number
-
-### Confirmation Page Fix
-
-The race condition is resolved by:
-1. Making `processTransfer` return a success boolean
-2. Only transitioning to confirmation step if `processTransfer` returns `true`
-3. If it returns `false`, the step is already set to `'form'` by the error handler
-
----
-
-## Testing Checklist
-
-After implementation:
-
-1. **PDF Receipt Test:**
-   - Perform an international transfer with all fields filled (including correspondent bank, IBAN)
-   - Download PDF and verify all fields are present
-
-2. **Email Test:**
-   - Check that submission email shows correct "From Account" (not "undefined")
-   - Verify destination account number appears in the email
-
-3. **Confirmation Page Test:**
-   - Submit an international transfer
-   - Verify the confirmation page appears with download receipt option
-   - Test with security code enabled as well
+- Internal and External transfer receipts will continue to use the existing layout
+- The new 3-section layout only applies to international transfers
+- All fields are optional to prevent breaking existing functionality
