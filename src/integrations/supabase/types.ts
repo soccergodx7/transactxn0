@@ -2013,29 +2013,16 @@ export type Database = {
             }
             Returns: Json
           }
-      process_intrabank_transfer:
-        | {
-            Args: {
-              p_amount: number
-              p_converted_amount: number
-              p_description?: string
-              p_from_account_id: string
-              p_to_account_id: string
-            }
-            Returns: Json
-          }
-        | {
-            Args: {
-              p_amount: number
-              p_converted_amount: number
-              p_description?: string
-              p_from_account_id: string
-              p_from_currency: string
-              p_to_account_id: string
-              p_to_currency: string
-            }
-            Returns: Json
-          }
+      process_intrabank_transfer: {
+        Args: {
+          p_amount: number
+          p_converted_amount: number
+          p_description?: string
+          p_from_account_id: string
+          p_to_account_id: string
+        }
+        Returns: Json
+      }
       reject_account_application: {
         Args: {
           p_admin_notes?: string
