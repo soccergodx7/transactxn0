@@ -309,9 +309,12 @@ export const TransferProgressModal = ({
               <div className="text-2xl font-bold text-primary mb-1">
                 ${transferData.amount.toFixed(2)}
               </div>
-              <div className="text-sm text-muted-foreground">
+            <div className="text-sm text-muted-foreground">
                 {transferType === 'internal' ? (
-                  `${transferData.fromAccountType} → ${transferData.toAccountType}`
+                  // Check if this is a Same Bank Transfer (has recipientName) or Between My Accounts (has account types)
+                  transferData.recipientName 
+                    ? `To ${transferData.recipientName}` 
+                    : `${transferData.fromAccountType} → ${transferData.toAccountType}`
                 ) : (
                   `To ${transferData.recipientName || 'Recipient'}`
                 )}
