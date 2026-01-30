@@ -231,14 +231,25 @@ export default function AccountApplication() {
       const review = reviewForm.getValues();
       if (identity.idDocument) formData.append('idDocument', identity.idDocument);
       if (identity.proofOfAddressDocument) formData.append('proofDocument', identity.proofOfAddressDocument);
+      // Helper to safely convert date values to ISO date strings
+      const toDateString = (value: unknown): string | undefined => {
+        if (!value) return undefined;
+        if (value instanceof Date) return value.toISOString().split('T')[0];
+        if (typeof value === 'string') {
+          const d = new Date(value);
+          return !isNaN(d.getTime()) ? d.toISOString().split('T')[0] : undefined;
+        }
+        return undefined;
+      };
+
       const applicationData = {
         ...personal,
         ...account,
         ...identity,
         ...security,
         ...review,
-        dateOfBirth: personal.dateOfBirth?.toISOString().split('T')[0],
-        proofOfAddressDate: identity.proofOfAddressDate?.toISOString().split('T')[0]
+        dateOfBirth: toDateString(personal.dateOfBirth),
+        proofOfAddressDate: toDateString(identity.proofOfAddressDate)
       };
       formData.append('data', JSON.stringify(applicationData));
       const {
