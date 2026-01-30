@@ -9,7 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Users, Search, CheckCircle, Lock, Edit, Plus, Trash2, UserPlus, CreditCard, Eye, EyeOff } from "lucide-react";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { Users, Search, CheckCircle, Lock, Edit, Plus, Trash2, UserPlus, CreditCard, Eye, EyeOff, Shield } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { UserEditModal } from "./UserEditModal";
@@ -69,6 +70,8 @@ export const AdminUsersTab = () => {
     nok_relationship: "",
     nok_phone_number: "",
     nok_email: "",
+    security_code: "",
+    confirm_security_code: "",
   });
   const [showPassword, setShowPassword] = useState(false);
   const [newAccountForm, setNewAccountForm] = useState<{
@@ -214,6 +217,34 @@ export const AdminUsersTab = () => {
       return;
     }
 
+    // Validate security code
+    if (!newUserForm.security_code || newUserForm.security_code.length !== 10) {
+      toast({
+        title: "Error",
+        description: "Security code must be exactly 10 digits",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!/^\d{10}$/.test(newUserForm.security_code)) {
+      toast({
+        title: "Error",
+        description: "Security code must contain only digits",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (newUserForm.security_code !== newUserForm.confirm_security_code) {
+      toast({
+        title: "Error",
+        description: "Security codes do not match",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       console.log('Creating user with:', { email: newUserForm.email, full_name: newUserForm.full_name });
       
@@ -225,6 +256,7 @@ export const AdminUsersTab = () => {
           full_name: newUserForm.full_name,
           username: newUserForm.username || undefined,
           role: newUserForm.role || 'user',
+          security_code: newUserForm.security_code,
         },
       });
 
@@ -290,6 +322,8 @@ export const AdminUsersTab = () => {
         nok_relationship: "",
         nok_phone_number: "",
         nok_email: "",
+        security_code: "",
+        confirm_security_code: "",
       });
       setShowPassword(false);
       setAddUserDialogOpen(false);
@@ -648,6 +682,84 @@ export const AdminUsersTab = () => {
                       <Eye className="h-4 w-4" />
                     )}
                   </Button>
+                </div>
+              </div>
+            </div>
+            
+            {/* Security Code Section */}
+            <div className="space-y-4 border-t pt-4">
+              <div className="flex items-center gap-2">
+                <Shield className="h-5 w-5 text-primary" />
+                <h3 className="text-lg font-semibold">Security Code Setup *</h3>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                This 10-digit code will be required during login verification and for secure transactions.
+              </p>
+              
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label>10-Digit Security Code *</Label>
+                  <div className="flex justify-center">
+                    <InputOTP
+                      maxLength={10}
+                      value={newUserForm.security_code}
+                      onChange={(value) => setNewUserForm(prev => ({ ...prev, security_code: value }))}
+                    >
+                      <InputOTPGroup className="gap-1">
+                        <InputOTPSlot index={0} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={1} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={2} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={3} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={4} className="w-8 h-10 text-center border rounded" />
+                      </InputOTPGroup>
+                      <span className="mx-2">-</span>
+                      <InputOTPGroup className="gap-1">
+                        <InputOTPSlot index={5} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={6} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={7} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={8} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={9} className="w-8 h-10 text-center border rounded" />
+                      </InputOTPGroup>
+                    </InputOTP>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Confirm Security Code *</Label>
+                  <div className="flex justify-center">
+                    <InputOTP
+                      maxLength={10}
+                      value={newUserForm.confirm_security_code}
+                      onChange={(value) => setNewUserForm(prev => ({ ...prev, confirm_security_code: value }))}
+                    >
+                      <InputOTPGroup className="gap-1">
+                        <InputOTPSlot index={0} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={1} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={2} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={3} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={4} className="w-8 h-10 text-center border rounded" />
+                      </InputOTPGroup>
+                      <span className="mx-2">-</span>
+                      <InputOTPGroup className="gap-1">
+                        <InputOTPSlot index={5} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={6} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={7} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={8} className="w-8 h-10 text-center border rounded" />
+                        <InputOTPSlot index={9} className="w-8 h-10 text-center border rounded" />
+                      </InputOTPGroup>
+                    </InputOTP>
+                  </div>
+                  {newUserForm.security_code && newUserForm.confirm_security_code && 
+                   newUserForm.security_code !== newUserForm.confirm_security_code && (
+                    <p className="text-sm text-destructive text-center">Security codes do not match</p>
+                  )}
+                  {newUserForm.security_code && newUserForm.confirm_security_code && 
+                   newUserForm.security_code === newUserForm.confirm_security_code && 
+                   newUserForm.security_code.length === 10 && (
+                    <p className="text-sm text-green-600 text-center flex items-center justify-center gap-1">
+                      <CheckCircle className="h-4 w-4" /> Security codes match
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

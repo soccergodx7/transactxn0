@@ -1919,6 +1919,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      hash_security_code: { Args: { p_code: string }; Returns: string }
       process_bill_payment: {
         Args: {
           p_account_id: string

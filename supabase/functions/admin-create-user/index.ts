@@ -67,11 +67,19 @@ Deno.serve(async (req) => {
     }
 
     // Parse request body
-    const { email, password, full_name, role = 'user', username } = await req.json()
+    const { email, password, full_name, role = 'user', username, security_code } = await req.json()
 
     if (!email || !password || !full_name) {
       return new Response(
         JSON.stringify({ error: 'Missing required fields' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // Validate security code is required and exactly 10 digits
+    if (!security_code || !/^\d{10}$/.test(security_code)) {
+      return new Response(
+        JSON.stringify({ error: 'Security code is required and must be exactly 10 digits' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
@@ -150,13 +158,52 @@ Deno.serve(async (req) => {
         }
       }
 
+      // Hash security code and create user_security record
+      console.log('Hashing security code for user:', user.user.id)
+      const { data: hashData, error: hashError } = await supabaseAdmin.rpc('hash_security_code', {
+        p_code: security_code
+      })
+
+      if (hashError) {
+        console.error('Error hashing security code:', hashError)
+        // Rollback user creation if security code hashing fails
+        await supabaseAdmin.auth.admin.deleteUser(user.user.id)
+        return new Response(
+          JSON.stringify({ error: 'Failed to process security code' }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+
+      // Create user_security record with security code and must_change_password flag
+      const { error: securityError } = await supabaseAdmin
+        .from('user_security')
+        .upsert({
+          user_id: user.user.id,
+          security_code_enabled: true,
+          security_code_hash: hashData,
+          security_code_for_transfers: true,
+          must_change_password: true,
+        }, { onConflict: 'user_id' })
+
+      if (securityError) {
+        console.error('Error creating user security record:', securityError)
+        // Rollback user creation if security record creation fails
+        await supabaseAdmin.auth.admin.deleteUser(user.user.id)
+        return new Response(
+          JSON.stringify({ error: 'Failed to configure security settings' }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+
+      console.log('User security record created successfully with security code enabled and must_change_password=true')
+
       // Log admin activity
       await supabaseAdmin
         .from('admin_activities')
         .insert({
           admin_id: requestingUser.id,
           action: 'user_created',
-          details: `Created user ${email}${username ? ` (username: ${username})` : ''} with role ${role}`
+          details: `Created user ${email}${username ? ` (username: ${username})` : ''} with role ${role} and security code enabled`
         })
     }
 
