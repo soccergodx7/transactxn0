@@ -1,166 +1,128 @@
 
-# Fix Email Template Variables and Currency Display
+# Fix International Transfer Security Code UUID Error
 
-## Issues to Fix
+## Problem Analysis
 
-### Issue 1: `{bank_email}` and `{bank_phone}` Not Rendering in Email Templates
-The `send-transaction-email` edge function doesn't include `bank_email` or `bank_phone` in its template variables, so these placeholders appear as literal text in emails.
+The error `"invalid input syntax for type uuid: """` occurs because when `processTransfer()` is called after security code verification, the `formData` state values are empty strings instead of the user's input.
 
-### Issue 2: Wrong Currency Symbol in Credit Alert for EUR Recipients
-When a Same Bank Transfer involves currency conversion (e.g., USD to EUR), the credit alert email shows the amount with a `$` symbol instead of the correct `€` symbol because:
-- The frontend doesn't pass the currency to the edge function
-- The edge function defaults to hardcoded `$` symbol
+### Root Cause: Stale Closure in `useCallback`
+
+The issue is in the `handleProgressComplete` callback (lines 403-417):
+
+```javascript
+const handleProgressComplete = useCallback(async () => {
+  if (hasProcessed) {
+    return;
+  }
+  setHasProcessed(true);
+  
+  await processTransfer();  // <-- Uses stale formData!
+  
+  setTransferStep('confirmation');
+}, [hasProcessed]);  // <-- Missing dependency: processTransfer or formData
+```
+
+**What happens:**
+1. On initial render, `handleProgressComplete` is created with `formData` empty
+2. User fills in the form
+3. User goes through review and security code verification
+4. `handleProgressComplete` is passed to `TransferProgressModal`
+5. When called, it still references the OLD `processTransfer` function that has the INITIAL empty `formData`
+
+The dependency array only includes `hasProcessed`, but the callback internally uses `processTransfer` which depends on `formData`. Since `hasProcessed` starts as `false` and stays `false` until the callback runs, the callback is never recreated with the updated `formData`.
 
 ---
 
-## Implementation Plan
+## Solution
 
-### Step 1: Update `send-transaction-email` Edge Function
+Use a **ref** to store the form data, ensuring `processTransfer` always accesses the current values regardless of when it's called. This is a common React pattern for handling asynchronous callbacks that need access to current state.
 
-**File:** `supabase/functions/send-transaction-email/index.ts`
+### Changes to `InternationalTransfer.tsx`
 
-**Changes:**
-
-1. **Add `currency` to the request interface:**
+**1. Add a ref to track current form data:**
 ```typescript
-interface TransactionEmailRequest {
-  user_id: string;
-  transaction_type: string;
-  amount: number;
-  description: string;
-  account_number: string;
-  reference_number: string;
-  new_balance: number;
-  currency?: string;  // NEW - optional, defaults to USD
+import { useState, useEffect, useCallback, useRef } from "react";
+
+// After state declarations:
+const formDataRef = useRef(formData);
+
+// Keep ref in sync with state:
+useEffect(() => {
+  formDataRef.current = formData;
+}, [formData]);
+```
+
+**2. Update `processTransfer` to use the ref:**
+Replace all `formData.X` references inside `processTransfer` with `formDataRef.current.X`:
+
+```typescript
+const processTransfer = async () => {
+  setLoading(true);
+  
+  try {
+    const currentFormData = formDataRef.current;  // Get current form data from ref
+    const amount = parseFloat(currentFormData.amount);
+    
+    // Use currentFormData throughout
+    const { data: limitCheck, error: limitError } = await (supabase as any).rpc('check_transfer_limit', {
+      p_account_id: currentFormData.fromAccount,
+      p_amount: amount
+    });
+    // ... rest of function uses currentFormData
+  }
 }
 ```
 
-2. **Add `bank_email` and `bank_phone` to template variables:**
-```typescript
-const bankEmail = settingsData?.bank_email || settingsData?.support_email || 'support@capitalinvbank.com';
-const bankPhone = settingsData?.bank_phone || '';
-
-const templateVariables = {
-  // ... existing variables
-  bank_email: bankEmail,      // NEW
-  bank_phone: bankPhone,      // NEW
-  // ...
-};
-```
-
-3. **Add currency symbol helper function:**
-```typescript
-function getCurrencySymbol(currency: string): string {
-  const symbols: Record<string, string> = {
-    'USD': '$',
-    'EUR': '€',
-    'GBP': '£'
-  };
-  return symbols[currency?.toUpperCase()] || '$';
-}
-```
-
-4. **Use currency in template variables:**
-```typescript
-const currencySymbol = getCurrencySymbol(currency || 'USD');
-
-const templateVariables = {
-  // ... existing
-  currency: currency || 'USD',
-  currency_symbol: currencySymbol,
-  amount: `${currencySymbol}${amount.toFixed(2)}`,  // Include symbol in amount
-  new_balance: `${currencySymbol}${new_balance.toFixed(2)}`,  // Include symbol in balance
-};
-```
-
-5. **Update the default template to use currency-aware amounts:**
-- Remove hardcoded `$` from the template
-- Use `{amount}` which now includes the currency symbol
-
 ---
 
-### Step 2: Update `IntraBankTransferForm.tsx` to Pass Currency
+## Alternative Solution (Simpler)
 
-**File:** `src/components/transfers/IntraBankTransferForm.tsx`
+Instead of using a ref, we could also fix this by including the necessary dependencies in `handleProgressComplete`. However, this has a downside: it would recreate the callback on every form change, potentially causing unnecessary re-renders of the `TransferProgressModal`.
 
-**Changes to `sendTransferEmailNotifications`:**
-
-1. **Debit alert (sender) - pass sender's currency:**
-```typescript
-await supabase.functions.invoke('send-transaction-email', {
-  body: {
-    user_id: result.from_user_id,
-    transaction_type: 'withdrawal',
-    amount: amount,
-    description: description || `Transfer to ${recipientName}`,
-    account_number: fromAccountNumber,
-    reference_number: result.reference_number,
-    new_balance: result.from_balance_after,
-    currency: fromCurrency  // NEW - sender's account currency
-  }
-});
-```
-
-2. **Credit alert (recipient) - pass recipient's currency:**
-```typescript
-await supabase.functions.invoke('send-transaction-email', {
-  body: {
-    user_id: result.to_user_id,
-    transaction_type: 'deposit',
-    amount: fromCurrency !== toCurrency ? finalAmount : amount,
-    description: `Transfer from ${result.from_name || 'sender'}`,
-    account_number: result.to_account_number,
-    reference_number: result.reference_number,
-    new_balance: result.to_balance_after,
-    currency: toCurrency  // NEW - recipient's account currency
-  }
-});
-```
-
----
-
-### Step 3: Check Other Edge Functions for Consistency
-
-Verify these functions also include `bank_email` and `bank_phone` in their template variables:
-- `send-transfer-notification/index.ts` - needs `bank_email` and `bank_phone` added
-- `send-email-2fa/index.ts` - check if needed
-- `send-password-reset/index.ts` - check if needed
+The ref approach is cleaner because:
+- No dependency array issues
+- The callback remains stable
+- Always accesses current state values
 
 ---
 
 ## Files to Modify
 
-1. **`supabase/functions/send-transaction-email/index.ts`**
-   - Add `currency` to request interface
-   - Add `bank_email`, `bank_phone`, `currency`, `currency_symbol` to template variables
-   - Update default template to remove hardcoded `$`
-   - Add `getCurrencySymbol` helper function
-
-2. **`src/components/transfers/IntraBankTransferForm.tsx`**
-   - Pass `currency: fromCurrency` in debit alert call
-   - Pass `currency: toCurrency` in credit alert call
-
-3. **`supabase/functions/send-transfer-notification/index.ts`** (if needed)
-   - Add `bank_email` and `bank_phone` to template variables
+1. **`src/components/transfers/InternationalTransfer.tsx`**
+   - Import `useRef`
+   - Add `formDataRef` ref
+   - Add effect to sync ref with state
+   - Update `processTransfer` to use `formDataRef.current`
 
 ---
 
-## Expected Outcome
+## Technical Details
 
-After these changes:
+### Why This Happens
 
-1. **Bank contact variables** - `{bank_email}` and `{bank_phone}` will render correctly in all transaction alert emails
+React's `useCallback` creates a memoized function that "remembers" the variables it closes over at creation time. When the dependency array doesn't include all referenced values, the callback uses stale values.
 
-2. **Currency symbols** - Credit alerts for EUR recipients will show `€` instead of `$`:
-   - Sender (USD account): Debit Alert shows `$500.00`
-   - Recipient (EUR account): Credit Alert shows `€467.29` (or whatever the converted amount is)
+In this case:
+- `handleProgressComplete` → depends on `processTransfer`
+- `processTransfer` → closes over `formData`
+- But `formData` isn't in `handleProgressComplete`'s dependency array
+- Result: When callback runs, it uses initial empty `formData`
+
+### Why Ref Works
+
+Refs are mutable containers whose `.current` value always reflects the latest assignment. By storing `formData` in a ref and reading from `formDataRef.current` inside the callback, we bypass the closure staleness problem because we're reading from a mutable reference rather than a closed-over constant.
 
 ---
 
 ## Testing Checklist
 
-1. Perform a Same Bank Transfer from USD to EUR account
-2. Verify sender receives debit alert with `$` symbol
-3. Verify recipient receives credit alert with `€` symbol
-4. Check that `{bank_email}` and `{bank_phone}` are replaced with actual values
-5. Test Same Bank Transfer between same currency accounts (USD to USD) still works correctly
+After implementing the fix:
+
+1. Enable security code for transfers in user security settings
+2. Navigate to International Transfer
+3. Fill out all required fields
+4. Submit and click "Confirm Transfer" in review modal
+5. Enter valid security code
+6. Verify transfer processes successfully without UUID errors
+7. Verify confirmation page shows correct transfer details
+8. Test without security code enabled to ensure that flow still works
