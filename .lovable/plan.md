@@ -1,185 +1,197 @@
 
 
-# Fix Plan: Transfer Animation Recycling Issue
+# Fix Plan: Same Bank Transfer Account Lookup
 
 ## Problem Summary
-The transfer animation for domestic transfers (and potentially international) recycles/loops before displaying the confirmation page. The animation restarts from the beginning instead of completing and transitioning to the confirmation screen.
-
----
+When a user attempts to do a Same Bank Transfer and enters a recipient's account number, the form shows "Account not found" even though the account exists. The Account Holder Name field is not auto-populated because the lookup query returns no results.
 
 ## Root Cause
 
-The `TransferProgressModal` component has a `useEffect` that controls the animation timing with these dependencies:
+The `accounts` table has Row-Level Security (RLS) policies that restrict users to only viewing their **own** accounts:
 
-```javascript
-useEffect(() => {
-  // Animation logic with setTimeout calls
-}, [open, onComplete, steps, totalSteps, transferType, transferCodes, isCancelled]);
+```sql
+-- Current RLS policy
+Policy: Users can view own accounts
+Command: SELECT
+Using Expression: (auth.uid() = user_id)
 ```
 
-**The Problem**: The `onComplete` callback is passed as an inline function reference from parent components. Since React creates a new function reference on every render, any state change in the parent (like `setLoading(true)`) causes:
+When the user `grabm0n3yz@gmail.com` attempts to look up account `CHK-000588232404` (owned by `icheckmymails@proton.me`), the query in `IntraBankTransferForm.tsx` returns no results because RLS blocks access to other users' accounts.
 
-1. Parent component re-renders
-2. New `onComplete` function reference is created
-3. `useEffect` in `TransferProgressModal` sees a changed dependency
-4. All existing timeouts are cleared (cleanup function runs)
-5. Animation restarts from step 0
+**Current code (lines 89-94):**
+```javascript
+const { data, error } = await supabase
+  .from("accounts")
+  .select("id, user_id, currency")
+  .eq("account_number", formData.recipientAccountNumber)
+  .eq("status", "active")
+  .maybeSingle();
+```
 
-This creates an infinite loop where the animation keeps restarting before it can complete.
-
----
+This query fails silently due to RLS, returning `null` for `data`.
 
 ## Technical Solution
 
-### 1. Memoize the `onComplete` Callbacks
+### Step 1: Create a Database Function for Recipient Lookup
 
-Wrap the `handleProgressComplete` function in `useCallback` in both transfer form components to ensure a stable function reference.
+Create a `SECURITY DEFINER` function that allows authenticated users to look up **limited** recipient account information without exposing sensitive data like balances:
 
-**File: `src/components/transfers/ExternalTransferForm.tsx`**
-
-```typescript
-import { useState, useEffect, useCallback } from "react";
-
-// Memoize to prevent animation restart on re-render
-const handleProgressComplete = useCallback(async () => {
-  if (hasProcessed) return;
-  setHasProcessed(true);
-  await processTransfer();
-}, [hasProcessed]);
-```
-
-**File: `src/components/transfers/InternationalTransfer.tsx`**
-
-```typescript
-import { useState, useEffect, useCallback } from "react";
-
-// Memoize to prevent animation restart on re-render
-const handleProgressComplete = useCallback(async () => {
-  if (hasProcessed) {
-    console.log('Transfer already processed, skipping duplicate call');
-    return;
-  }
-  setHasProcessed(true);
-  await processTransfer();
-  setTransferStep('confirmation');
-}, [hasProcessed]);
-```
-
-### 2. Remove `onComplete` from useEffect Dependencies
-
-Modify `TransferProgressModal.tsx` to use a ref for the `onComplete` callback instead of including it in the dependency array, preventing unnecessary effect re-runs.
-
-**File: `src/components/transfers/TransferProgressModal.tsx`**
-
-```typescript
-import { useEffect, useState, useRef } from "react";
-
-export const TransferProgressModal = ({ 
-  open, 
-  onComplete,
-  onCancel,
-  transferType, 
-  transferData,
-  userId
-}: TransferProgressModalProps) => {
-  // Use ref to store the latest onComplete without triggering re-renders
-  const onCompleteRef = useRef(onComplete);
+```sql
+CREATE OR REPLACE FUNCTION lookup_intrabank_recipient(
+  p_account_number TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = 'public'
+AS $$
+DECLARE
+  v_account_id UUID;
+  v_user_id UUID;
+  v_currency TEXT;
+  v_full_name TEXT;
+  v_caller_id UUID;
+BEGIN
+  -- Get the calling user's ID
+  v_caller_id := auth.uid();
   
-  // Keep ref updated with latest callback
-  useEffect(() => {
-    onCompleteRef.current = onComplete;
-  }, [onComplete]);
-
-  // ... rest of state declarations ...
-
-  const continueTransferProgress = () => {
-    // ... existing logic ...
-    
-    // Use ref instead of direct callback
-    setTimeout(() => {
-      onCompleteRef.current();
-    }, 1500);
-  };
-
-  useEffect(() => {
-    // ... existing animation logic ...
-    
-    // Replace all onComplete() calls with onCompleteRef.current()
-    
-    // IMPORTANT: Remove onComplete from dependency array
-  }, [open, steps, totalSteps, transferType, transferCodes, isCancelled]);
+  IF v_caller_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Not authenticated');
+  END IF;
   
-  // ...
-};
+  -- Look up the account
+  SELECT id, user_id, currency
+  INTO v_account_id, v_user_id, v_currency
+  FROM accounts
+  WHERE account_number = p_account_number
+    AND status = 'active'
+    AND hidden = false;
+  
+  IF v_account_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Account not found');
+  END IF;
+  
+  -- Check if it's the caller's own account
+  IF v_user_id = v_caller_id THEN
+    RETURN jsonb_build_object(
+      'success', false, 
+      'error', 'Cannot transfer to your own account. Use "Between My Accounts" instead.'
+    );
+  END IF;
+  
+  -- Get the account holder's name
+  SELECT full_name INTO v_full_name
+  FROM profiles
+  WHERE id = v_user_id;
+  
+  IF v_full_name IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Account holder not found');
+  END IF;
+  
+  -- Return limited information (no balance, just what's needed)
+  RETURN jsonb_build_object(
+    'success', true,
+    'account_id', v_account_id,
+    'full_name', v_full_name,
+    'currency', v_currency
+  );
+END;
+$$;
 ```
 
-### 3. Add Animation Completion Flag
+This function:
+- Uses `SECURITY DEFINER` to bypass RLS
+- Only returns the account ID, holder name, and currency (no balance exposure)
+- Validates the caller is authenticated
+- Prevents transfers to the user's own account
+- Excludes hidden accounts
 
-Add an additional guard in the modal to prevent the animation from restarting after it has completed:
+### Step 2: Update the Frontend Component
+
+Modify `IntraBankTransferForm.tsx` to use the new RPC function instead of a direct table query:
+
+**File: `src/components/transfers/IntraBankTransferForm.tsx`**
+
+Replace the `validateRecipientAccount` function (lines 76-136):
 
 ```typescript
-const [hasAnimationCompleted, setHasAnimationCompleted] = useState(false);
-
+// Validate recipient account when account number changes
 useEffect(() => {
-  if (!open) {
-    // Reset state including animation completion flag
-    setHasAnimationCompleted(false);
-    // ... other resets
-    return;
-  }
-
-  // Don't restart if already completed
-  if (hasAnimationCompleted) return;
+  const validateRecipientAccount = async () => {
+    if (!formData.recipientAccountNumber || formData.recipientAccountNumber.length < 5) {
+      setRecipientName(null);
+      setRecipientAccountId(null);
+      setRecipientCurrency(null);
+      setRecipientError(null);
+      return;
+    }
+    
+    setValidatingRecipient(true);
+    setRecipientError(null);
+    
+    try {
+      // Use the secure RPC function to look up recipient
+      const { data, error } = await supabase.rpc('lookup_intrabank_recipient', {
+        p_account_number: formData.recipientAccountNumber
+      });
+      
+      if (error) throw error;
+      
+      if (!data.success) {
+        setRecipientName(null);
+        setRecipientAccountId(null);
+        setRecipientCurrency(null);
+        setRecipientError(data.error);
+        return;
+      }
+      
+      setRecipientName(data.full_name);
+      setRecipientAccountId(data.account_id);
+      setRecipientCurrency(data.currency || "USD");
+      setRecipientError(null);
+    } catch (error) {
+      console.error("Error validating recipient:", error);
+      setRecipientName(null);
+      setRecipientAccountId(null);
+      setRecipientCurrency(null);
+      setRecipientError("Error validating account");
+    } finally {
+      setValidatingRecipient(false);
+    }
+  };
   
-  // ... animation logic ...
-  
-  if (index === totalSteps - 1) {
-    setIsComplete(true);
-    setHasAnimationCompleted(true); // Mark as complete to prevent restart
-    // ...
-  }
-}, [open, steps, totalSteps, transferType, transferCodes, isCancelled, hasAnimationCompleted]);
+  const debounceTimer = setTimeout(validateRecipientAccount, 500);
+  return () => clearTimeout(debounceTimer);
+}, [formData.recipientAccountNumber]);
 ```
 
----
+## Security Considerations
+
+The `lookup_intrabank_recipient` function is designed with security in mind:
+
+| Exposed Data | Hidden Data |
+|--------------|-------------|
+| Account ID (needed for transfer) | Balance |
+| Account holder name | Email |
+| Currency | Phone |
+| | Address |
+| | Transaction history |
+
+Only the minimum required information is returned to complete a transfer.
 
 ## Files to Modify
 
-1. **`src/components/transfers/TransferProgressModal.tsx`**
-   - Use `useRef` for `onComplete` callback
-   - Remove `onComplete` from `useEffect` dependencies
-   - Add `hasAnimationCompleted` state guard
-
-2. **`src/components/transfers/ExternalTransferForm.tsx`**
-   - Import `useCallback` from React
-   - Wrap `handleProgressComplete` in `useCallback`
-
-3. **`src/components/transfers/InternationalTransfer.tsx`**
-   - Import `useCallback` from React
-   - Wrap `handleProgressComplete` in `useCallback`
-
----
+1. **Database Migration** - Create `lookup_intrabank_recipient` function
+2. **`src/components/transfers/IntraBankTransferForm.tsx`** - Update to use RPC instead of direct query
 
 ## Verification Steps
 
 After implementation:
 
-1. **Test Domestic Transfer (Other Banks)**:
-   - Fill out the external transfer form
-   - Confirm the review modal
-   - Watch the progress animation
-   - Verify it completes all 4 steps without restarting
-   - Confirm the confirmation page displays with receipt download option
-
-2. **Test International Transfer**:
-   - Fill out the international transfer form
-   - Complete any security code prompts
-   - Watch the progress animation
-   - Verify it completes without recycling
-   - Confirm the confirmation page displays correctly
-
-3. **Edge Cases**:
-   - Test with security code enabled for transfers
-   - Test cancellation during animation
-   - Test multiple transfers in succession
+1. Log in as `grabm0n3yz@gmail.com`
+2. Navigate to Transfers > Same Bank Transfer
+3. Enter recipient account number `CHK-000588232404`
+4. Verify the Account Holder Name auto-populates with "Jimmy Jones"
+5. Complete the transfer form and submit
+6. Confirm the transfer processes successfully
 
