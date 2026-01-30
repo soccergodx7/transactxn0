@@ -1,153 +1,129 @@
 
+## What’s actually causing the “Processing Internal Transfer” dialog to get stuck
 
-# Fix Plan: Same Bank Transfer Progress Modal and Transaction Recording
+The progress dialog is driven by `TransferProgressModal.tsx`. For internal/external transfers, it schedules a “completion” timeout that calls the parent `onComplete()`.
 
-## Problem Summary
+However, **right before scheduling the completion callback, the modal sets `hasAnimationCompleted` state to `true`.** Because `hasAnimationCompleted` is included in the `useEffect` dependency array, that state change triggers the effect to re-run, which triggers the **cleanup function to run first**, which **clears all timeouts (including the completion timeout)**.
 
-Two issues identified in the Same Bank Transfer flow:
+Result:
+- The progress UI can reach 100% and show “Redirecting…”
+- But `onComplete()` never fires
+- So the parent never runs `processTransfer()`
+- So **no transactions are posted**
+- And the modal **stays stuck** (because `transferStep` never changes away from `"progress"`)
 
-1. **"undefined → undefined" Display**: The Transfer Progress Modal shows `fromAccountType → toAccountType` for internal transfers, but the Same Bank Transfer form doesn't pass these values. It only passes `recipientName`.
-
-2. **Transaction Not Posted**: The `process_intrabank_transfer` database function only creates a record in the `transfers` table but NOT in the `transactions` table. This causes:
-   - The dialog appears stuck because the confirmation page may wait for transaction data
-   - Transaction history doesn't show the transfer
-
----
-
-## Root Cause Analysis
-
-### Issue 1: Undefined Display
-
-**TransferProgressModal.tsx (lines 313-314):**
-```typescript
-{transferType === 'internal' ? (
-  `${transferData.fromAccountType} → ${transferData.toAccountType}`
-) : (
-  `To ${transferData.recipientName || 'Recipient'}`
-)}
-```
-
-**IntraBankTransferForm.tsx (lines 462-465):**
-```typescript
-transferData={{
-  amount: parseDecimalAmount(formData.amount),
-  recipientName: recipientName || undefined,
-  // Missing: fromAccountType, toAccountType
-}}
-```
-
-The modal logic assumes `internal` transfers always have account types (for "Between My Accounts" transfers), but Same Bank Transfers are also passed as `internal` type with a `recipientName` instead.
-
-### Issue 2: Missing Transaction Records
-
-**process_intrabank_transfer function (lines 127-135):**
-```sql
--- Create transfer record
-INSERT INTO transfers (from_account_id, to_account_id, amount, description, status, reference_number)
-VALUES (...)
-```
-
-The function only inserts into `transfers` table but NOT into `transactions` table. The transactions table is what feeds the transaction history page.
+This explains both symptoms you’re seeing.
 
 ---
 
-## Technical Solution
+## Implementation Plan (Frontend)
 
-### Fix 1: Update TransferProgressModal Display Logic
+### 1) Fix `TransferProgressModal` so it can’t cancel its own completion callback
+**File:** `src/components/transfers/TransferProgressModal.tsx`
 
-Modify the display logic in `TransferProgressModal.tsx` to handle Same Bank Transfers (when `recipientName` is provided for internal transfers):
+**Goal:** Ensure the completion callback always fires for internal/external transfers.
 
-```typescript
-<div className="text-sm text-muted-foreground">
-  {transferType === 'internal' ? (
-    // Check if this is a Same Bank Transfer (has recipientName) or Between My Accounts (has account types)
-    transferData.recipientName 
-      ? `To ${transferData.recipientName}` 
-      : `${transferData.fromAccountType} → ${transferData.toAccountType}`
-  ) : (
-    `To ${transferData.recipientName || 'Recipient'}`
-  )}
-</div>
-```
+**Approach (recommended):**
+- Replace the `hasAnimationCompleted` *state* with a `useRef` guard (ex: `hasAnimationCompletedRef.current`).
+- Keep all timeout IDs in a `useRef` array/map so cleanup only happens when:
+  - modal closes (`open` becomes false), or
+  - component unmounts
+- Do not include “completion guard state” in effect dependencies in a way that causes the effect to re-run and clear timeouts before the completion callback executes.
 
-### Fix 2: Update Database Function to Create Transaction Records
+**Concrete changes:**
+- Introduce:
+  - `const timeoutsRef = useRef<number[]>([])` (or `ReturnType<typeof setTimeout>[]`)
+  - `const hasAnimationCompletedRef = useRef(false)`
+- Add helper:
+  - `clearAllTimeouts()` to clear + reset `timeoutsRef.current`
+- In the main `useEffect`:
+  - First call `clearAllTimeouts()` when opening starts (to avoid stray timers)
+  - Schedule step timers and the final completion timer
+  - Push every timeout id into `timeoutsRef.current`
+- On final step:
+  - schedule completion timer to:
+    - set UI complete state
+    - set `hasAnimationCompletedRef.current = true`
+    - call `onCompleteRef.current()`
 
-Modify the `process_intrabank_transfer` function to create transaction records for both the sender (debit) and receiver (credit), similar to the `process_internal_transfer_with_conversion` function.
+**Important:** Apply the same fix to the “international continuation” path (`continueTransferProgress`) so it uses the same timeout tracking and can’t leak timers.
 
-Add two transaction inserts:
-
-```sql
--- Generate unique reference numbers for each transaction
-v_debit_reference := v_reference_number || '-DEB';
-v_credit_reference := v_reference_number || '-CRE';
-
--- Create DEBIT transaction for source account
-INSERT INTO transactions (
-  account_id,
-  transaction_type,
-  amount,
-  balance_after,
-  description,
-  status,
-  completed_at,
-  reference_number
-) VALUES (
-  p_from_account_id,
-  'withdrawal',
-  -p_amount,
-  (SELECT balance FROM accounts WHERE id = p_from_account_id),
-  p_description,
-  'completed',
-  now(),
-  v_debit_reference
-);
-
--- Create CREDIT transaction for destination account
-INSERT INTO transactions (
-  account_id,
-  transaction_type,
-  amount,
-  balance_after,
-  description,
-  status,
-  completed_at,
-  reference_number
-) VALUES (
-  p_to_account_id,
-  'deposit',
-  p_converted_amount,
-  (SELECT balance FROM accounts WHERE id = p_to_account_id),
-  p_description,
-  'completed',
-  now(),
-  v_credit_reference
-);
-```
+**Expected outcome:** the modal will reliably call `onComplete()` and close/redirect as designed.
 
 ---
 
-## Files to Modify
+### 2) Make Same Bank Transfer completion handler robust (avoid “progress forever” if RPC errors)
+**File:** `src/components/transfers/IntraBankTransferForm.tsx`
 
-1. **`src/components/transfers/TransferProgressModal.tsx`**
-   - Update the display logic (line 313-317) to check for `recipientName` before falling back to account types
+Even after fixing the progress modal, we should ensure the flow is resilient:
 
-2. **Database Migration** 
-   - Create or replace `process_intrabank_transfer` function to insert transaction records for both sender and receiver
+- Wrap `handleProgressComplete` in `useCallback` (same pattern used in External/International)
+- Make `processTransfer()` return a boolean success flag
+- Only advance to `"confirmation"` when transfer succeeded and `transferResult` is set
+- If the transfer fails, return to `"form"` and reset `hasProcessed` so the user can retry
+
+**Why:** right now `handleProgressComplete` unconditionally sets `"confirmation"` after awaiting `processTransfer()`, which can create inconsistent states.
+
+**Expected outcome:** if backend fails, user sees a failure toast and the UI returns cleanly instead of getting stuck or showing no confirmation.
 
 ---
 
-## Verification Steps
+## Implementation Plan (Backend)
 
-After implementation:
+### 3) Remove the duplicate overloaded `process_intrabank_transfer` function to prevent ambiguity
+Your backend currently has **two** `process_intrabank_transfer` functions (two signatures). This is risky for RPC calls and debugging.
 
-1. Log in as `grabm0n3yz@gmail.com`
-2. Navigate to Transfers → Same Bank Transfer
-3. Enter recipient account `CHK-000588232404`
-4. Confirm the Account Holder Name shows "Jimmy Jones"
-5. Enter amount (e.g., $100)
-6. Submit and go through the review modal
-7. **Verify**: Progress modal shows "To Jimmy Jones" (not "undefined → undefined")
-8. **Verify**: Animation completes and redirects to confirmation page
-9. **Verify**: Transaction appears in Transactions page for the sender
-10. Log in as recipient and verify transaction appears in their history
+**Goal:** leave only one authoritative function (the newer one that inserts into `transactions`).
 
+**Migration steps:**
+- `DROP FUNCTION public.process_intrabank_transfer(uuid,uuid,numeric,numeric,text,text,text);` (the older 7-arg version)
+- Keep/ensure the 5-arg version exists and is the one that:
+  - debits/credits accounts
+  - inserts into `transfers`
+  - inserts into `transactions`
+
+---
+
+### 4) Add an authorization check inside `process_intrabank_transfer` (important security fix)
+Because the function is `SECURITY DEFINER`, it must enforce who can debit the source account.
+
+Add:
+- `v_caller_id := auth.uid()`
+- Return error if caller is null
+- Return error if `v_from_user_id != v_caller_id`
+
+This prevents any authenticated user from debiting arbitrary accounts by UUID.
+
+---
+
+## Verification Checklist (End-to-End)
+
+After changes:
+
+1) Log in as a normal user
+2) Go to Transfers → Same Bank Transfer
+3) Enter a valid recipient account number, verify name auto-populates
+4) Submit → Review → Confirm
+5) On progress modal:
+   - progresses to 100%
+   - closes
+   - redirects to confirmation page
+6) Go to Transactions page:
+   - verify a new **withdrawal** row exists for the sender with recipient info
+7) (Optional) Log in as recipient and verify a **deposit** row exists
+8) Also test External Transfer + Internal Transfer progress modals to ensure they didn’t regress (this progress-modal bug can affect them too)
+
+---
+
+## Files that will be changed (when implementing)
+- `src/components/transfers/TransferProgressModal.tsx`
+- `src/components/transfers/IntraBankTransferForm.tsx`
+- `supabase/migrations/*.sql` (to drop old overload + harden/confirm the correct function)
+
+---
+
+## Why this should fix your exact report
+- The stuck modal happens because the modal cancels its own “call parent onComplete” timeout.
+- If onComplete never fires, Same Bank Transfer never calls `processTransfer()`.
+- If `processTransfer()` never runs, no transaction is inserted, and the UI never transitions away from progress.
+- Fixing the modal timing/cleanup guarantees the callback fires and the transfer is processed.
