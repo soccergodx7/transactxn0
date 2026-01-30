@@ -330,6 +330,19 @@ export const InternationalTransfer = () => {
       const fromAccountDisplay = fromAccount 
         ? `${capitalizeAccountType(fromAccount.account_type)} - ${fromAccount.account_number}`
         : 'N/A';
+
+      // Fetch user profile for sender name
+      let senderName = '';
+      try {
+        const { data: profileData } = await supabase
+          .from('profiles')
+          .select('full_name')
+          .eq('id', user?.id)
+          .single();
+        senderName = profileData?.full_name || '';
+      } catch (err) {
+        console.error('Error fetching profile for receipt:', err);
+      }
       
       setTransferResult({
         referenceNumber: responseData.reference_number,
@@ -348,7 +361,11 @@ export const InternationalTransfer = () => {
         currency: 'USD',
         timestamp: new Date().toLocaleString(),
         status: 'submitted',
-        priority: currentFormData.priority
+        priority: currentFormData.priority,
+        // Sender details for PDF receipt
+        senderName: senderName,
+        senderAccountNumber: fromAccount?.account_number || '',
+        senderAccountType: fromAccount ? capitalizeAccountType(fromAccount.account_type) : '',
       });
 
       // Send email notification for transfer submission

@@ -22,6 +22,10 @@ interface TransferReceiptData {
   description?: string;
   transactionType: 'internal' | 'external' | 'international';
   currency?: string;
+  // Sender details for international transfers
+  senderName?: string;
+  senderAccountNumber?: string;
+  senderAccountType?: string;
 }
 
 interface BankSettings {
@@ -265,117 +269,211 @@ export const generateTransferReceipt = async (
   
   yPosition += 24;
 
-  // Transfer Details Section
-  checkPageSpace(50);
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(headerR, headerG, headerB);
-  doc.text('Transfer Details', margin, yPosition);
-  yPosition += 4;
+  // For international transfers, use 3-section layout
+  if (data.transactionType === 'international') {
+    // SECTION 1: Sender Details
+    checkPageSpace(40);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(headerR, headerG, headerB);
+    doc.text('Sender Details', margin, yPosition);
+    yPosition += 4;
 
-  // Main details table
-  const mainDetails: [string, string][] = [
-    ['Transfer Type', getTransferTypeLabel(data.transactionType)],
-    ['Amount', `$${formatAmount(data.amount)}${data.currency && data.currency !== 'USD' ? ` (${data.currency})` : ''}`],
-    ['Status', getStatusLabel(data.status)],
-    ['Processing Time', getProcessingTime(data.transactionType, data.priority)],
-    ['Date & Time', data.timestamp],
-    ['Reference Number', displayReference],
-  ];
+    const senderDetails: [string, string][] = [];
+    if (data.senderName) {
+      senderDetails.push(['Account Holder', data.senderName]);
+    }
+    if (data.senderAccountNumber) {
+      senderDetails.push(['Account Number', data.senderAccountNumber]);
+    }
+    if (data.senderAccountType) {
+      senderDetails.push(['Account Type', data.senderAccountType]);
+    }
+    // Fallback if sender details not provided
+    if (senderDetails.length === 0) {
+      senderDetails.push(['From Account', data.fromAccount]);
+    }
 
-  if (data.priority) {
-    mainDetails.push(['Priority', data.priority.charAt(0).toUpperCase() + data.priority.slice(1)]);
-  }
+    autoTable(doc, {
+      startY: yPosition,
+      head: [],
+      body: senderDetails,
+      theme: 'plain',
+      styles: { fontSize: 9, cellPadding: 2 },
+      columnStyles: {
+        0: { fontStyle: 'bold', cellWidth: 42, textColor: [60, 60, 60] },
+        1: { cellWidth: 'auto', textColor: [30, 30, 30] },
+      },
+      margin: { left: margin, right: margin },
+    });
+    yPosition = (doc as any).lastAutoTable.finalY + 8;
 
-  autoTable(doc, {
-    startY: yPosition,
-    head: [],
-    body: mainDetails,
-    theme: 'plain',
-    styles: {
-      fontSize: 9,
-      cellPadding: 2,
-    },
-    columnStyles: {
-      0: { fontStyle: 'bold', cellWidth: 42, textColor: [60, 60, 60] },
-      1: { cellWidth: 'auto', textColor: [30, 30, 30] },
-    },
-    margin: { left: margin, right: margin },
-  });
+    // SECTION 2: Receiver Details
+    checkPageSpace(60);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(headerR, headerG, headerB);
+    doc.text('Receiver Details', margin, yPosition);
+    yPosition += 4;
 
-  yPosition = (doc as any).lastAutoTable.finalY + 8;
-
-  // Account Information Section
-  checkPageSpace(50);
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(headerR, headerG, headerB);
-  doc.text('Account Information', margin, yPosition);
-  yPosition += 4;
-
-  const accountDetails: [string, string][] = [
-    ['From Account', data.fromAccount],
-  ];
-
-  if (data.transactionType === 'internal') {
-    accountDetails.push(['To Account', data.toAccount || '-']);
-  } else {
-    accountDetails.push(['Recipient Name', data.recipientName || '-']);
+    const receiverDetails: [string, string][] = [
+      ['Recipient Name', data.recipientName || '-'],
+    ];
     if (data.recipientAccount) {
-      accountDetails.push(['Recipient Account', data.recipientAccount]);
+      receiverDetails.push(['Account Number', data.recipientAccount]);
     }
-    accountDetails.push(['Bank Name', data.bankName || '-']);
-    
-    // Add routing code for external transfers
-    if (data.transactionType === 'external' && data.routingCode) {
-      accountDetails.push(['Routing/Sort Code', data.routingCode]);
+    receiverDetails.push(['Bank Name', data.bankName || '-']);
+    if (data.bankAddress) {
+      receiverDetails.push(['Bank Address', data.bankAddress]);
     }
-    
-    if (data.transactionType === 'international') {
-      // Add bank address for international transfers
-      if (data.bankAddress) {
-        accountDetails.push(['Bank Address', data.bankAddress]);
+    if (data.correspondentBank) {
+      receiverDetails.push(['Correspondent Bank', data.correspondentBank]);
+    }
+    if (data.swiftCode) {
+      receiverDetails.push(['SWIFT/BIC Code', data.swiftCode]);
+    }
+    if (data.iban) {
+      receiverDetails.push(['IBAN', data.iban]);
+    }
+    if (data.recipientAddress) {
+      receiverDetails.push(['Recipient Address', data.recipientAddress]);
+    }
+    if (data.recipientCountry) {
+      receiverDetails.push(['Country', data.recipientCountry]);
+    }
+
+    autoTable(doc, {
+      startY: yPosition,
+      head: [],
+      body: receiverDetails,
+      theme: 'plain',
+      styles: { fontSize: 9, cellPadding: 2 },
+      columnStyles: {
+        0: { fontStyle: 'bold', cellWidth: 42, textColor: [60, 60, 60] },
+        1: { cellWidth: 'auto', textColor: [30, 30, 30] },
+      },
+      margin: { left: margin, right: margin },
+    });
+    yPosition = (doc as any).lastAutoTable.finalY + 8;
+
+    // SECTION 3: Transfer Information
+    checkPageSpace(50);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(headerR, headerG, headerB);
+    doc.text('Transfer Information', margin, yPosition);
+    yPosition += 4;
+
+    const transferInfo: [string, string][] = [
+      ['Transfer Type', getTransferTypeLabel(data.transactionType)],
+      ['Amount', `$${formatAmount(data.amount)}${data.currency && data.currency !== 'USD' ? ` (${data.currency})` : ''}`],
+      ['Status', getStatusLabel(data.status)],
+    ];
+    if (data.priority) {
+      transferInfo.push(['Priority', data.priority.charAt(0).toUpperCase() + data.priority.slice(1)]);
+    }
+    transferInfo.push(['Processing Time', getProcessingTime(data.transactionType, data.priority)]);
+    transferInfo.push(['Date & Time', data.timestamp]);
+    transferInfo.push(['Transaction Reference', displayReference]);
+    if (data.description) {
+      transferInfo.push(['Reference', data.description]);
+    }
+
+    autoTable(doc, {
+      startY: yPosition,
+      head: [],
+      body: transferInfo,
+      theme: 'plain',
+      styles: { fontSize: 9, cellPadding: 2 },
+      columnStyles: {
+        0: { fontStyle: 'bold', cellWidth: 42, textColor: [60, 60, 60] },
+        1: { cellWidth: 'auto', textColor: [30, 30, 30] },
+      },
+      margin: { left: margin, right: margin },
+    });
+    yPosition = (doc as any).lastAutoTable.finalY + 8;
+
+  } else {
+    // Original layout for internal and external transfers
+    // Transfer Details Section
+    checkPageSpace(50);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(headerR, headerG, headerB);
+    doc.text('Transfer Details', margin, yPosition);
+    yPosition += 4;
+
+    const mainDetails: [string, string][] = [
+      ['Transfer Type', getTransferTypeLabel(data.transactionType)],
+      ['Amount', `$${formatAmount(data.amount)}${data.currency && data.currency !== 'USD' ? ` (${data.currency})` : ''}`],
+      ['Status', getStatusLabel(data.status)],
+      ['Processing Time', getProcessingTime(data.transactionType, data.priority)],
+      ['Date & Time', data.timestamp],
+      ['Reference Number', displayReference],
+    ];
+
+    if (data.priority) {
+      mainDetails.push(['Priority', data.priority.charAt(0).toUpperCase() + data.priority.slice(1)]);
+    }
+
+    autoTable(doc, {
+      startY: yPosition,
+      head: [],
+      body: mainDetails,
+      theme: 'plain',
+      styles: { fontSize: 9, cellPadding: 2 },
+      columnStyles: {
+        0: { fontStyle: 'bold', cellWidth: 42, textColor: [60, 60, 60] },
+        1: { cellWidth: 'auto', textColor: [30, 30, 30] },
+      },
+      margin: { left: margin, right: margin },
+    });
+    yPosition = (doc as any).lastAutoTable.finalY + 8;
+
+    // Account Information Section
+    checkPageSpace(50);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(headerR, headerG, headerB);
+    doc.text('Account Information', margin, yPosition);
+    yPosition += 4;
+
+    const accountDetails: [string, string][] = [
+      ['From Account', data.fromAccount],
+    ];
+
+    if (data.transactionType === 'internal') {
+      accountDetails.push(['To Account', data.toAccount || '-']);
+    } else {
+      accountDetails.push(['Recipient Name', data.recipientName || '-']);
+      if (data.recipientAccount) {
+        accountDetails.push(['Recipient Account', data.recipientAccount]);
       }
-      // Add correspondent bank if provided
-      if (data.correspondentBank) {
-        accountDetails.push(['Correspondent Bank', data.correspondentBank]);
-      }
-      if (data.swiftCode) {
-        accountDetails.push(['SWIFT/BIC Code', data.swiftCode]);
-      }
-      if (data.iban) {
-        accountDetails.push(['IBAN', data.iban]);
-      }
-      if (data.recipientCountry) {
-        accountDetails.push(['Recipient Country', data.recipientCountry]);
-      }
-      if (data.recipientAddress) {
-        accountDetails.push(['Recipient Address', data.recipientAddress]);
+      accountDetails.push(['Bank Name', data.bankName || '-']);
+      
+      if (data.routingCode) {
+        accountDetails.push(['Routing/Sort Code', data.routingCode]);
       }
     }
+
+    if (data.description) {
+      accountDetails.push(['Description', data.description]);
+    }
+
+    autoTable(doc, {
+      startY: yPosition,
+      head: [],
+      body: accountDetails,
+      theme: 'plain',
+      styles: { fontSize: 9, cellPadding: 2 },
+      columnStyles: {
+        0: { fontStyle: 'bold', cellWidth: 42, textColor: [60, 60, 60] },
+        1: { cellWidth: 'auto', textColor: [30, 30, 30] },
+      },
+      margin: { left: margin, right: margin },
+    });
+    yPosition = (doc as any).lastAutoTable.finalY + 8;
   }
-
-  if (data.description) {
-    accountDetails.push(['Description', data.description]);
-  }
-
-  autoTable(doc, {
-    startY: yPosition,
-    head: [],
-    body: accountDetails,
-    theme: 'plain',
-    styles: {
-      fontSize: 9,
-      cellPadding: 2,
-    },
-    columnStyles: {
-      0: { fontStyle: 'bold', cellWidth: 42, textColor: [60, 60, 60] },
-      1: { cellWidth: 'auto', textColor: [30, 30, 30] },
-    },
-    margin: { left: margin, right: margin },
-  });
-
-  yPosition = (doc as any).lastAutoTable.finalY + 8;
 
   // Important Notice for International/External Transfers
   if (data.transactionType !== 'internal') {

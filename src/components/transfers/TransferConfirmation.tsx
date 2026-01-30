@@ -43,6 +43,10 @@ interface TransferConfirmationProps {
     recipientAddress?: string;
     description?: string;
     currency?: string;
+    // Sender details for international transfer receipts
+    senderName?: string;
+    senderAccountNumber?: string;
+    senderAccountType?: string;
   };
   onReturnToTransfers: () => void;
   onReturnToDashboard: () => void;
@@ -100,6 +104,10 @@ export const TransferConfirmation = ({
           description: transferData.description,
           transactionType: transferType,
           currency: transferData.currency,
+          // Pass sender details for international transfer receipts
+          senderName: transferData.senderName,
+          senderAccountNumber: transferData.senderAccountNumber,
+          senderAccountType: transferData.senderAccountType,
         },
         {
           bankName: settings.bankName,
