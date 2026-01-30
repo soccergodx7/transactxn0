@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.50.3';
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.50.3";
 import { Resend } from "npm:resend@2.0.0";
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 
@@ -21,20 +21,20 @@ function generateVerificationCode(): string {
 async function getLocationFromIP(ip: string): Promise<string> {
   try {
     // Skip for localhost/private IPs
-    if (ip === '127.0.0.1' || ip === 'localhost' || ip.startsWith('192.168.') || ip.startsWith('10.') || ip === '::1') {
-      return 'Local Network';
+    if (ip === "127.0.0.1" || ip === "localhost" || ip.startsWith("192.168.") || ip.startsWith("10.") || ip === "::1") {
+      return "Local Network";
     }
-    
+
     const response = await fetch(`http://ip-api.com/json/${ip}?fields=status,country,city`);
     const data = await response.json();
-    
-    if (data.status === 'success') {
-      return `${data.city || 'Unknown City'}, ${data.country || 'Unknown Country'}`;
+
+    if (data.status === "success") {
+      return `${data.city || "Unknown City"}, ${data.country || "Unknown Country"}`;
     }
-    return 'Unknown Location';
+    return "Unknown Location";
   } catch (error) {
-    console.error('Error fetching location:', error);
-    return 'Unknown Location';
+    console.error("Error fetching location:", error);
+    return "Unknown Location";
   }
 }
 
@@ -44,59 +44,60 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    );
+    const supabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 
     const { email }: Email2FARequest = await req.json();
 
     // Get client IP from headers
-    const clientIP = req.headers.get('cf-connecting-ip') || 
-                     req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-                     req.headers.get('x-real-ip') || 
-                     'Unknown';
+    const clientIP =
+      req.headers.get("cf-connecting-ip") ||
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip") ||
+      "Unknown";
 
-    console.log('Processing email 2FA for:', email, 'IP:', clientIP);
+    console.log("Processing email 2FA for:", email, "IP:", clientIP);
 
     // Get user details
     const { data: userData, error: userError } = await supabase
-      .from('profiles')
-      .select('id, email, full_name')
-      .eq('email', email)
+      .from("profiles")
+      .select("id, email, full_name")
+      .eq("email", email)
       .single();
 
     if (userError || !userData) {
-      console.error('Error fetching user data:', userError);
-      return new Response(JSON.stringify({ error: 'User not found' }), {
+      console.error("Error fetching user data:", userError);
+      return new Response(JSON.stringify({ error: "User not found" }), {
         status: 404,
-        headers: { "Content-Type": "application/json", ...corsHeaders }
+        headers: { "Content-Type": "application/json", ...corsHeaders },
       });
     }
 
     // Check if email 2FA is enabled for this user
     const { data: securityData, error: securityError } = await supabase
-      .from('user_security')
-      .select('email_2fa_enabled, email_2fa_last_sent_at')
-      .eq('user_id', userData.id)
+      .from("user_security")
+      .select("email_2fa_enabled, email_2fa_last_sent_at")
+      .eq("user_id", userData.id)
       .single();
 
-    if (securityError && securityError.code !== 'PGRST116') {
-      console.error('Error fetching security data:', securityError);
-      return new Response(JSON.stringify({ error: 'Security settings not found' }), {
+    if (securityError && securityError.code !== "PGRST116") {
+      console.error("Error fetching security data:", securityError);
+      return new Response(JSON.stringify({ error: "Security settings not found" }), {
         status: 404,
-        headers: { "Content-Type": "application/json", ...corsHeaders }
+        headers: { "Content-Type": "application/json", ...corsHeaders },
       });
     }
 
     if (!securityData?.email_2fa_enabled) {
-      return new Response(JSON.stringify({ 
-        requires_2fa: false,
-        message: 'Email 2FA not enabled for this user' 
-      }), {
-        status: 200,
-        headers: { "Content-Type": "application/json", ...corsHeaders }
-      });
+      return new Response(
+        JSON.stringify({
+          requires_2fa: false,
+          message: "Email 2FA not enabled for this user",
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json", ...corsHeaders },
+        },
+      );
     }
 
     // Rate limiting: prevent sending more than 1 email per minute
@@ -104,15 +105,18 @@ const handler = async (req: Request): Promise<Response> => {
       const lastSent = new Date(securityData.email_2fa_last_sent_at);
       const now = new Date();
       const diffSeconds = (now.getTime() - lastSent.getTime()) / 1000;
-      
+
       if (diffSeconds < 60) {
-        return new Response(JSON.stringify({ 
-          error: 'Please wait before requesting another code',
-          wait_seconds: Math.ceil(60 - diffSeconds)
-        }), {
-          status: 429,
-          headers: { "Content-Type": "application/json", ...corsHeaders }
-        });
+        return new Response(
+          JSON.stringify({
+            error: "Please wait before requesting another code",
+            wait_seconds: Math.ceil(60 - diffSeconds),
+          }),
+          {
+            status: 429,
+            headers: { "Content-Type": "application/json", ...corsHeaders },
+          },
+        );
       }
     }
 
@@ -125,45 +129,45 @@ const handler = async (req: Request): Promise<Response> => {
 
     // Store the verification code in database
     const { error: updateError } = await supabase
-      .from('user_security')
+      .from("user_security")
       .update({
         email_2fa_code: verificationCode,
         email_2fa_code_expires_at: expiresAt.toISOString(),
-        email_2fa_last_sent_at: new Date().toISOString()
+        email_2fa_last_sent_at: new Date().toISOString(),
       })
-      .eq('user_id', userData.id);
+      .eq("user_id", userData.id);
 
     if (updateError) {
-      console.error('Error storing verification code:', updateError);
-      return new Response(JSON.stringify({ error: 'Failed to generate verification code' }), {
+      console.error("Error storing verification code:", updateError);
+      return new Response(JSON.stringify({ error: "Failed to generate verification code" }), {
         status: 500,
-        headers: { "Content-Type": "application/json", ...corsHeaders }
+        headers: { "Content-Type": "application/json", ...corsHeaders },
       });
     }
 
     // Get website settings for branding and SMTP - query table directly with service role
     const { data: settingsData, error: settingsError } = await supabase
-      .from('website_settings')
-      .select('*')
+      .from("website_settings")
+      .select("*")
       .limit(1)
       .single();
-    
+
     if (settingsError) {
-      console.error('Error fetching website settings:', settingsError);
+      console.error("Error fetching website settings:", settingsError);
     }
-    
+
     const settings = settingsData;
 
-    const bankName = settings?.bank_name || 'Capital Investment Bank';
-    const bankAddress = settings?.bank_address || '123 Main Street, Cityville, ST 12345';
-    const contactEmail = settings?.support_email || settings?.bank_email || 'support@bank.com';
+    const bankName = settings?.bank_name || "Capital Investment Bank";
+    const bankAddress = settings?.bank_address || "123 Main Street, Cityville, ST 12345";
+    const contactEmail = settings?.support_email || settings?.bank_email || "support@capinvbank.com";
 
     // Get email template
     const { data: templateData } = await supabase
-      .from('email_templates')
-      .select('*')
-      .eq('template_name', 'email_2fa_login')
-      .eq('is_active', true)
+      .from("email_templates")
+      .select("*")
+      .eq("template_name", "email_2fa_login")
+      .eq("is_active", true)
       .single();
 
     let processedSubject = `Login Verification Code - ${bankName}`;
@@ -184,17 +188,18 @@ const handler = async (req: Request): Promise<Response> => {
       verification_code: verificationCode,
       login_ip: clientIP,
       login_location: location,
-      login_time: new Date().toLocaleString('en-US', { 
-        dateStyle: 'full', 
-        timeStyle: 'short',
-        timeZone: 'UTC'
-      }) + ' UTC'
+      login_time:
+        new Date().toLocaleString("en-US", {
+          dateStyle: "full",
+          timeStyle: "short",
+          timeZone: "UTC",
+        }) + " UTC",
     };
 
     // Replace template variables (handle both {var} and {{var}} formats)
     Object.entries(templateVariables).forEach(([key, value]) => {
-      const regex1 = new RegExp(`\\{${key}\\}`, 'g');
-      const regex2 = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
+      const regex1 = new RegExp(`\\{${key}\\}`, "g");
+      const regex2 = new RegExp(`\\{\\{${key}\\}\\}`, "g");
       processedSubject = processedSubject.replace(regex1, value).replace(regex2, value);
       processedHtml = processedHtml.replace(regex1, value).replace(regex2, value);
     });
@@ -217,21 +222,33 @@ const handler = async (req: Request): Promise<Response> => {
     const resendConfigured = resendEnabled && resendApiKey;
 
     if (!smtpConfigured && !resendConfigured) {
-      console.error('No email provider configured. SMTP enabled:', smtpEnabled, 'SMTP configured:', !!smtpHost, 'Resend enabled:', resendEnabled, 'Resend key exists:', !!resendApiKey);
-      return new Response(JSON.stringify({ 
-        success: false, 
-        error: 'Email provider not configured. Please configure SMTP or Resend in Admin Website Settings.' 
-      }), {
-        status: 400,
-        headers: { "Content-Type": "application/json", ...corsHeaders }
-      });
+      console.error(
+        "No email provider configured. SMTP enabled:",
+        smtpEnabled,
+        "SMTP configured:",
+        !!smtpHost,
+        "Resend enabled:",
+        resendEnabled,
+        "Resend key exists:",
+        !!resendApiKey,
+      );
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Email provider not configured. Please configure SMTP or Resend in Admin Website Settings.",
+        }),
+        {
+          status: 400,
+          headers: { "Content-Type": "application/json", ...corsHeaders },
+        },
+      );
     }
 
     let emailResult;
 
     // Try SMTP first if enabled and configured
     if (smtpConfigured) {
-      console.log('Sending 2FA email via SMTP:', smtpHost);
+      console.log("Sending 2FA email via SMTP:", smtpHost);
       try {
         const client = new SMTPClient({
           connection: {
@@ -246,7 +263,10 @@ const handler = async (req: Request): Promise<Response> => {
         });
 
         // Minify HTML to prevent Quoted-Printable encoding issues (=20 artifacts)
-        const minifiedHtml = processedHtml.replace(/\n/g, '').replace(/\s{2,}/g, ' ').trim();
+        const minifiedHtml = processedHtml
+          .replace(/\n/g, "")
+          .replace(/\s{2,}/g, " ")
+          .trim();
 
         await client.send({
           from: `${smtpFromName} <${smtpFromEmail}>`,
@@ -257,19 +277,22 @@ const handler = async (req: Request): Promise<Response> => {
         });
 
         await client.close();
-        emailResult = { success: true, method: 'smtp' };
+        emailResult = { success: true, method: "smtp" };
         console.log("2FA email sent successfully via SMTP");
       } catch (smtpError: any) {
-        console.error('SMTP failed:', smtpError);
+        console.error("SMTP failed:", smtpError);
         // Only fallback to Resend if configured
         if (!resendConfigured) {
-          return new Response(JSON.stringify({ 
-            success: false, 
-            error: 'SMTP email sending failed. Please check SMTP configuration in Admin Website Settings.' 
-          }), {
-            status: 500,
-            headers: { "Content-Type": "application/json", ...corsHeaders }
-          });
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: "SMTP email sending failed. Please check SMTP configuration in Admin Website Settings.",
+            }),
+            {
+              status: 500,
+              headers: { "Content-Type": "application/json", ...corsHeaders },
+            },
+          );
         }
       }
     }
@@ -283,30 +306,35 @@ const handler = async (req: Request): Promise<Response> => {
         subject: processedSubject,
         html: processedHtml,
       });
-      
-      emailResult = { success: true, method: 'resend', email_id: emailResponse.data?.id };
+
+      emailResult = { success: true, method: "resend", email_id: emailResponse.data?.id };
       console.log("2FA email sent successfully via Resend:", emailResponse);
     }
 
-    return new Response(JSON.stringify({ 
-      success: true,
-      requires_2fa: true,
-      message: 'Verification code sent to your email',
-      user_id: userData.id
-    }), {
-      status: 200,
-      headers: { "Content-Type": "application/json", ...corsHeaders }
-    });
-
+    return new Response(
+      JSON.stringify({
+        success: true,
+        requires_2fa: true,
+        message: "Verification code sent to your email",
+        user_id: userData.id,
+      }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json", ...corsHeaders },
+      },
+    );
   } catch (error: any) {
     console.error("Error sending 2FA email:", error);
-    return new Response(JSON.stringify({ 
-      success: false, 
-      error: error.message 
-    }), {
-      status: 500,
-      headers: { "Content-Type": "application/json", ...corsHeaders }
-    });
+    return new Response(
+      JSON.stringify({
+        success: false,
+        error: error.message,
+      }),
+      {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...corsHeaders },
+      },
+    );
   }
 };
 

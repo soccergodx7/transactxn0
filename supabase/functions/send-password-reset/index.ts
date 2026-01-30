@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.50.3';
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.50.3";
 import { Resend } from "npm:resend@2.0.0";
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 
@@ -20,22 +20,19 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    );
+    const supabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 
     const { email, reset_code, user_name }: SendPasswordResetRequest = await req.json();
 
-    console.log('Sending password reset email to:', email);
+    console.log("Sending password reset email to:", email);
 
     // Get website settings for branding and email provider
-    const { data: settingsData } = await supabase.rpc('get_website_settings');
+    const { data: settingsData } = await supabase.rpc("get_website_settings");
     const settings = settingsData?.[0];
 
-    const bankName = settings?.bank_name || 'Capital Investment Bank';
-    const bankAddress = settings?.bank_address || '123 Main Street, Cityville, ST 12345';
-    const contactEmail = settings?.support_email || settings?.bank_email || 'support@bank.com';
+    const bankName = settings?.bank_name || "Capital Investment Bank";
+    const bankAddress = settings?.bank_address || "123 Main Street, Cityville, ST 12345";
+    const contactEmail = settings?.support_email || settings?.bank_email || "support@capinvbank.com";
 
     // CRITICAL: Authentication emails should ALWAYS be sent regardless of email_alerts_enabled
     // Only check if a provider is available
@@ -55,14 +52,14 @@ const handler = async (req: Request): Promise<Response> => {
       reset_code,
       bank_name: bankName,
       bank_address: bankAddress,
-      contact_email: contactEmail
+      contact_email: contactEmail,
     });
 
     let emailResult;
 
     // Try SMTP first if enabled
     if (smtpEnabled && smtpHost && smtpUsername && smtpPassword) {
-      console.log('Sending password reset email via SMTP:', smtpHost);
+      console.log("Sending password reset email via SMTP:", smtpHost);
       try {
         const client = new SMTPClient({
           connection: {
@@ -85,10 +82,10 @@ const handler = async (req: Request): Promise<Response> => {
         });
 
         await client.close();
-        emailResult = { success: true, method: 'smtp' };
+        emailResult = { success: true, method: "smtp" };
         console.log("Password reset email sent successfully via SMTP");
       } catch (smtpError: any) {
-        console.error('SMTP failed, will try Resend:', smtpError);
+        console.error("SMTP failed, will try Resend:", smtpError);
         emailResult = null;
       }
     }
@@ -97,9 +94,9 @@ const handler = async (req: Request): Promise<Response> => {
     if (!emailResult && resendEnabled) {
       const resendApiKey = Deno.env.get("RESEND_API_KEY");
       if (!resendApiKey) {
-        throw new Error('No email sending method available - Resend API key not configured');
+        throw new Error("No email sending method available - Resend API key not configured");
       }
-      
+
       const resend = new Resend(resendApiKey);
       const emailResponse = await resend.emails.send({
         from: `${bankName} <onboarding@resend.dev>`,
@@ -107,32 +104,37 @@ const handler = async (req: Request): Promise<Response> => {
         subject: subject,
         html: htmlContent,
       });
-      
-      emailResult = { success: true, method: 'resend', email_id: emailResponse.data?.id };
+
+      emailResult = { success: true, method: "resend", email_id: emailResponse.data?.id };
       console.log("Password reset email sent successfully via Resend:", emailResponse);
     }
 
     if (!emailResult) {
-      throw new Error('No email provider available');
+      throw new Error("No email provider available");
     }
 
-    return new Response(JSON.stringify({ 
-      success: true,
-      message: 'Password reset email sent successfully'
-    }), {
-      status: 200,
-      headers: { "Content-Type": "application/json", ...corsHeaders }
-    });
-
+    return new Response(
+      JSON.stringify({
+        success: true,
+        message: "Password reset email sent successfully",
+      }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json", ...corsHeaders },
+      },
+    );
   } catch (error: any) {
     console.error("Error sending password reset email:", error);
-    return new Response(JSON.stringify({ 
-      success: false, 
-      error: error.message 
-    }), {
-      status: 500,
-      headers: { "Content-Type": "application/json", ...corsHeaders }
-    });
+    return new Response(
+      JSON.stringify({
+        success: false,
+        error: error.message,
+      }),
+      {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...corsHeaders },
+      },
+    );
   }
 };
 
