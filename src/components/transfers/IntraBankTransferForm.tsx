@@ -221,6 +221,15 @@ export const IntraBankTransferForm = ({ accounts, onTransferComplete }: IntraBan
         to_currency?: string;
         amount?: number;
         converted_amount?: number;
+        // Email notification fields
+        from_user_id?: string;
+        to_user_id?: string;
+        from_balance_after?: number;
+        to_balance_after?: number;
+        from_account_number?: string;
+        to_account_number?: string;
+        from_name?: string;
+        to_name?: string;
       };
 
       if (!result.success) {
@@ -246,6 +255,18 @@ export const IntraBankTransferForm = ({ accounts, onTransferComplete }: IntraBan
         description: formData.description || undefined,
       });
 
+      // Send email notifications (don't block on failure)
+      sendTransferEmailNotifications({
+        result,
+        amount,
+        finalAmount,
+        fromCurrency,
+        toCurrency,
+        fromAccountNumber: fromAccount?.account_number || "",
+        description: formData.description,
+        recipientName: recipientName || "",
+      });
+
       toast({
         title: "Transfer Successful",
         description: `Transfer to ${recipientName} completed successfully.`,
@@ -264,6 +285,72 @@ export const IntraBankTransferForm = ({ accounts, onTransferComplete }: IntraBan
       setLoading(false);
     }
   }, [formData, accounts, recipientAccountId, recipientCurrency, recipientName, exchangeData, toast]);
+
+  // Send debit/credit email notifications after successful transfer
+  const sendTransferEmailNotifications = async (params: {
+    result: {
+      from_user_id?: string;
+      to_user_id?: string;
+      from_balance_after?: number;
+      to_balance_after?: number;
+      from_account_number?: string;
+      to_account_number?: string;
+      from_name?: string;
+      to_name?: string;
+      reference_number?: string;
+    };
+    amount: number;
+    finalAmount: number;
+    fromCurrency: string;
+    toCurrency: string;
+    fromAccountNumber: string;
+    description: string;
+    recipientName: string;
+  }) => {
+    const { result, amount, finalAmount, fromCurrency, toCurrency, fromAccountNumber, description, recipientName } = params;
+
+    // Send DEBIT alert to sender
+    if (result.from_user_id) {
+      try {
+        await supabase.functions.invoke('send-transaction-email', {
+          body: {
+            user_id: result.from_user_id,
+            transaction_type: 'withdrawal',
+            amount: amount,
+            description: description || `Transfer to ${recipientName}`,
+            account_number: fromAccountNumber,
+            reference_number: result.reference_number,
+            new_balance: result.from_balance_after
+          }
+        });
+        console.log('Debit alert sent to sender');
+      } catch (emailError) {
+        console.error('Failed to send debit alert:', emailError);
+        // Don't fail the transfer if email fails
+      }
+    }
+
+    // Send CREDIT alert to recipient
+    if (result.to_user_id) {
+      try {
+        await supabase.functions.invoke('send-transaction-email', {
+          body: {
+            user_id: result.to_user_id,
+            transaction_type: 'deposit',
+            amount: fromCurrency !== toCurrency ? finalAmount : amount,
+            description: `Transfer from ${result.from_name || 'sender'}`,
+            account_number: result.to_account_number,
+            reference_number: result.reference_number,
+            new_balance: result.to_balance_after
+          }
+        });
+        console.log('Credit alert sent to recipient');
+      } catch (emailError) {
+        console.error('Failed to send credit alert:', emailError);
+        // Don't fail the transfer if email fails
+      }
+    }
+  };
 
   const handleProgressComplete = useCallback(async () => {
     if (hasProcessed) return;
