@@ -56,8 +56,8 @@ export interface IdentityVerification {
 
 export interface Security {
   desiredUsername: string;
-  password: string;
-  confirmPassword: string;
+  securityCode: string;
+  confirmSecurityCode: string;
   nextOfKinName: string;
   nextOfKinRelationship: string;
   nextOfKinPhone: string;

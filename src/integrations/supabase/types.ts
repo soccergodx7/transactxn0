@@ -57,6 +57,7 @@ export type Database = {
           rejection_reason: string | null
           reviewed_at: string | null
           reviewed_by: string | null
+          security_code_hash: string | null
           source_of_funds: string | null
           state: string
           status: string
@@ -109,6 +110,7 @@ export type Database = {
           rejection_reason?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
+          security_code_hash?: string | null
           source_of_funds?: string | null
           state: string
           status?: string
@@ -161,6 +163,7 @@ export type Database = {
           rejection_reason?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
+          security_code_hash?: string | null
           source_of_funds?: string | null
           state?: string
           status?: string
@@ -1445,6 +1448,7 @@ export type Database = {
           last_login_ip: string | null
           last_updated: string | null
           login_attempts: number | null
+          must_change_password: boolean | null
           previous_login_at: string | null
           previous_login_ip: string | null
           security_code_enabled: boolean | null
@@ -1471,6 +1475,7 @@ export type Database = {
           last_login_ip?: string | null
           last_updated?: string | null
           login_attempts?: number | null
+          must_change_password?: boolean | null
           previous_login_at?: string | null
           previous_login_ip?: string | null
           security_code_enabled?: boolean | null
@@ -1497,6 +1502,7 @@ export type Database = {
           last_login_ip?: string | null
           last_updated?: string | null
           login_attempts?: number | null
+          must_change_password?: boolean | null
           previous_login_at?: string | null
           previous_login_ip?: string | null
           security_code_enabled?: boolean | null

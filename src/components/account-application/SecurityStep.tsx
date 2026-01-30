@@ -3,16 +3,17 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { Security, RELATIONSHIPS } from '@/types/accountApplication';
-import { PasswordStrengthMeter } from './PasswordStrengthMeter';
 import { UsernameAvailabilityChecker } from './UsernameAvailabilityChecker';
+import { Shield, Info } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 
 interface SecurityStepProps {
   form: UseFormReturn<Security>;
 }
 
 export const SecurityStep = ({ form }: SecurityStepProps) => {
-  const password = form.watch('password');
   const username = form.watch('desiredUsername');
 
   return (
@@ -21,12 +22,23 @@ export const SecurityStep = ({ form }: SecurityStepProps) => {
         <div>
           <h2 className="text-2xl font-semibold mb-2">Security & Next of Kin</h2>
           <p className="text-muted-foreground">
-            Set up your internet banking credentials and provide emergency contact information.
+            Set up your security code and provide emergency contact information.
           </p>
         </div>
 
+        <Alert className="bg-primary/5 border-primary/20">
+          <Info className="h-4 w-4" />
+          <AlertDescription>
+            Your login password will be generated automatically and sent to your email when your account is approved. 
+            The security code you create below will be used as an additional layer of protection for your account.
+          </AlertDescription>
+        </Alert>
+
         <div className="space-y-4 p-4 border rounded-lg">
-          <h3 className="text-lg font-semibold">Internet Banking Credentials</h3>
+          <h3 className="text-lg font-semibold flex items-center gap-2">
+            <Shield className="h-5 w-5" />
+            Account Credentials
+          </h3>
           
           <FormField
             control={form.control}
@@ -48,14 +60,36 @@ export const SecurityStep = ({ form }: SecurityStepProps) => {
 
           <FormField
             control={form.control}
-            name="password"
+            name="securityCode"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Password *</FormLabel>
+                <FormLabel>10-Digit Security Code *</FormLabel>
                 <FormControl>
-                  <Input type="password" placeholder="Enter a strong password" {...field} />
+                  <InputOTP
+                    maxLength={10}
+                    value={field.value || ''}
+                    onChange={field.onChange}
+                    containerClassName="justify-start"
+                  >
+                    <InputOTPGroup>
+                      <InputOTPSlot index={0} />
+                      <InputOTPSlot index={1} />
+                      <InputOTPSlot index={2} />
+                      <InputOTPSlot index={3} />
+                      <InputOTPSlot index={4} />
+                    </InputOTPGroup>
+                    <InputOTPGroup>
+                      <InputOTPSlot index={5} />
+                      <InputOTPSlot index={6} />
+                      <InputOTPSlot index={7} />
+                      <InputOTPSlot index={8} />
+                      <InputOTPSlot index={9} />
+                    </InputOTPGroup>
+                  </InputOTP>
                 </FormControl>
-                <PasswordStrengthMeter password={password} />
+                <FormDescription>
+                  Create a 10-digit numeric code for additional account security. This code will be required during login and for sensitive transactions.
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -63,13 +97,36 @@ export const SecurityStep = ({ form }: SecurityStepProps) => {
 
           <FormField
             control={form.control}
-            name="confirmPassword"
+            name="confirmSecurityCode"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Confirm Password *</FormLabel>
+                <FormLabel>Confirm Security Code *</FormLabel>
                 <FormControl>
-                  <Input type="password" placeholder="Re-enter your password" {...field} />
+                  <InputOTP
+                    maxLength={10}
+                    value={field.value || ''}
+                    onChange={field.onChange}
+                    containerClassName="justify-start"
+                  >
+                    <InputOTPGroup>
+                      <InputOTPSlot index={0} />
+                      <InputOTPSlot index={1} />
+                      <InputOTPSlot index={2} />
+                      <InputOTPSlot index={3} />
+                      <InputOTPSlot index={4} />
+                    </InputOTPGroup>
+                    <InputOTPGroup>
+                      <InputOTPSlot index={5} />
+                      <InputOTPSlot index={6} />
+                      <InputOTPSlot index={7} />
+                      <InputOTPSlot index={8} />
+                      <InputOTPSlot index={9} />
+                    </InputOTPGroup>
+                  </InputOTP>
                 </FormControl>
+                <FormDescription>
+                  Re-enter your security code to confirm.
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}

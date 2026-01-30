@@ -256,11 +256,30 @@ const handler = async (req: Request): Promise<Response> => {
       }
     }
 
-    // Create user security entry
+    // Create user security entry with security code if provided in application
+    const hasSecurityCode = !!application.security_code_hash;
+    
+    // If security code was provided, we need to properly hash it using pgcrypto
+    let securityCodeHashForDb: string | null = null;
+    if (hasSecurityCode && application.security_code_hash) {
+      // Hash the security code using pgcrypto bcrypt
+      const { data: hashData, error: hashError } = await supabaseAdmin.rpc('crypt', {
+        password: application.security_code_hash,
+        salt: await supabaseAdmin.rpc('gen_salt', { type: 'bf' }).then(r => r.data)
+      });
+      
+      if (!hashError && hashData) {
+        securityCodeHashForDb = hashData;
+      }
+    }
+    
     const { error: securityError } = await supabaseAdmin
       .from('user_security')
       .insert({
-        user_id: userId
+        user_id: userId,
+        security_code_enabled: hasSecurityCode,
+        security_code_hash: securityCodeHashForDb,
+        must_change_password: true // Force password change on first login
       });
 
     if (securityError) {

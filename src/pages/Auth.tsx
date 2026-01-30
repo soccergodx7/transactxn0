@@ -74,21 +74,29 @@ const Auth = () => {
   
   // Flag to prevent redirect race condition during security code validation
   const [validatingSecurityCodeFlow, setValidatingSecurityCodeFlow] = useState(false);
+  // State for mandatory password change
+  const [mustChangePassword, setMustChangePassword] = useState(false);
+  const [newPasswordData, setNewPasswordData] = useState({
+    newPassword: '',
+    confirmPassword: ''
+  });
+  
   useEffect(() => {
     console.log('Auth useEffect triggered:', {
       user: !!user,
       requiresSecurityCode,
       isAccountLocked,
       validatingSecurityCodeFlow,
+      mustChangePassword,
       userEmail: user?.email
     });
     // Only redirect if already logged in AND not in any 2FA flow AND account is not locked
-    // AND not currently validating security code requirements
-    if (user && !requiresSecurityCode && !requiresEmail2FA && !isAccountLocked && !validatingSecurityCodeFlow) {
+    // AND not currently validating security code requirements AND not requiring password change
+    if (user && !requiresSecurityCode && !requiresEmail2FA && !isAccountLocked && !validatingSecurityCodeFlow && !mustChangePassword) {
       console.log('Redirecting to dashboard');
       navigate("/dashboard");
     }
-  }, [user, navigate, requiresSecurityCode, isAccountLocked, validatingSecurityCodeFlow]);
+  }, [user, navigate, requiresSecurityCode, isAccountLocked, validatingSecurityCodeFlow, mustChangePassword]);
   const validateForm = () => {
     const newErrors: string[] = [];
 
@@ -315,6 +323,20 @@ const Auth = () => {
           await supabase.functions.invoke('track-login', {
             body: { user_id: sessionData.session.user.id }
           });
+          
+          // Check if user must change password (first login after approval)
+          const { data: securityData } = await supabase
+            .from('user_security')
+            .select('must_change_password')
+            .eq('user_id', sessionData.session.user.id)
+            .single();
+            
+          if (securityData?.must_change_password) {
+            console.log('User must change password on first login');
+            setMustChangePassword(true);
+            setValidatingSecurityCodeFlow(false);
+            return;
+          }
         }
       } catch (trackError) {
         console.error('Error tracking login:', trackError);
@@ -404,8 +426,73 @@ const Auth = () => {
     setTempUserId(null);
     setSecurityCodeAttempts(0);
     setValidatedCredentials(null);
+    setMustChangePassword(false);
+    setNewPasswordData({ newPassword: '', confirmPassword: '' });
     setErrors([]);
     setSuccessMessage("");
+  };
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrors([]);
+    
+    const { newPassword, confirmPassword } = newPasswordData;
+    
+    // Validate password
+    if (!newPassword || newPassword.length < 8) {
+      setErrors(["Password must be at least 8 characters"]);
+      return;
+    }
+    
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+    if (!passwordRegex.test(newPassword)) {
+      setErrors(["Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character (@$!%*?&)"]);
+      return;
+    }
+    
+    if (newPassword !== confirmPassword) {
+      setErrors(["Passwords do not match"]);
+      return;
+    }
+    
+    setIsLoading(true);
+    
+    try {
+      // Update the user's password
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword
+      });
+      
+      if (updateError) {
+        throw updateError;
+      }
+      
+      // Get current session to update must_change_password flag
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData?.session?.user?.id) {
+        // Clear the must_change_password flag
+        await supabase
+          .from('user_security')
+          .update({ 
+            must_change_password: false,
+            updated_at: new Date().toISOString()
+          })
+          .eq('user_id', sessionData.session.user.id);
+      }
+      
+      // Clear state and redirect
+      setMustChangePassword(false);
+      setNewPasswordData({ newPassword: '', confirmPassword: '' });
+      setSuccessMessage("Password updated successfully!");
+      
+      // Navigate to dashboard
+      navigate("/dashboard");
+    } catch (error: any) {
+      console.error('Error updating password:', error);
+      setErrors([error.message || "Failed to update password. Please try again."]);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleEmail2FASubmit = async (e: React.FormEvent) => {
@@ -775,7 +862,39 @@ const Auth = () => {
                         </AlertDescription>
                       </Alert>}
 
-                    {!requiresSecurityCode && !requiresEmail2FA ? <form onSubmit={handleSubmit} className="space-y-6">
+                    {mustChangePassword ? <form onSubmit={handlePasswordChange} className="space-y-6">
+                        <div className="text-center space-y-2 animate-scale-in">
+                          <div className="animate-pulse-glow">
+                            <KeyRound className="h-8 w-8 text-primary mx-auto" />
+                          </div>
+                          <h3 className="text-lg font-medium animate-slide-in-up [animation-delay:100ms] opacity-0 [animation-fill-mode:forwards]">Change Your Password</h3>
+                          <p className="text-sm text-muted-foreground animate-slide-in-up [animation-delay:200ms] opacity-0 [animation-fill-mode:forwards]">
+                            For your security, please create a new password. This is required on your first login.
+                          </p>
+                        </div>
+
+                        <div className="space-y-2 animate-slide-in-up [animation-delay:300ms] opacity-0 [animation-fill-mode:forwards]">
+                          <Label htmlFor="newPassword">New Password</Label>
+                          <Input id="newPassword" type="password" value={newPasswordData.newPassword} onChange={e => setNewPasswordData(prev => ({ ...prev, newPassword: e.target.value }))} placeholder="Enter new password" className="transition-all duration-300 focus:ring-2 focus:ring-primary/20" autoComplete="new-password" />
+                          <p className="text-xs text-muted-foreground">
+                            Must be at least 8 characters with uppercase, lowercase, number, and special character
+                          </p>
+                        </div>
+                        
+                        <div className="space-y-2 animate-slide-in-up [animation-delay:400ms] opacity-0 [animation-fill-mode:forwards]">
+                          <Label htmlFor="confirmNewPassword">Confirm New Password</Label>
+                          <Input id="confirmNewPassword" type="password" value={newPasswordData.confirmPassword} onChange={e => setNewPasswordData(prev => ({ ...prev, confirmPassword: e.target.value }))} placeholder="Confirm new password" className="transition-all duration-300 focus:ring-2 focus:ring-primary/20" autoComplete="new-password" />
+                        </div>
+
+                        <div className="space-y-3 animate-slide-in-up [animation-delay:500ms] opacity-0 [animation-fill-mode:forwards]">
+                          <Button type="submit" variant="banking" className="w-full transition-all duration-300 hover:scale-105 active:scale-95" disabled={isLoading || !newPasswordData.newPassword || !newPasswordData.confirmPassword}>
+                            {isLoading ? <div className="flex items-center space-x-2">
+                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                <span>Updating Password...</span>
+                              </div> : "Set New Password"}
+                          </Button>
+                        </div>
+                      </form> : !requiresSecurityCode && !requiresEmail2FA ? <form onSubmit={handleSubmit} className="space-y-6">
                       <div className="space-y-2 animate-slide-in-up [animation-delay:300ms] opacity-0 [animation-fill-mode:forwards]">
                         <Label htmlFor="identifier">Email or Username</Label>
                         <Input id="identifier" type="text" value={formData.identifier} onChange={e => handleInputChange("identifier", e.target.value)} placeholder="Enter your email or username" className="transition-all duration-300 focus:ring-2 focus:ring-primary/20 focus:scale-105" autoComplete="username" />
