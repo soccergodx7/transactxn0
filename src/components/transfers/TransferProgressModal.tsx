@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -6,7 +6,6 @@ import { CheckCircle, Clock, Globe, Building, ArrowRight } from "lucide-react";
 import { TransferCodeVerification } from "./TransferCodeVerification";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-
 interface TransferProgressModalProps {
   open: boolean;
   onComplete: () => void;
@@ -66,6 +65,15 @@ export const TransferProgressModal = ({
   const [transferCodes, setTransferCodes] = useState<TransferCode[]>([]);
   const [isProcessingCodes, setIsProcessingCodes] = useState(false);
   const [isCancelled, setIsCancelled] = useState(false);
+  const [hasAnimationCompleted, setHasAnimationCompleted] = useState(false);
+
+  // Use ref to store the latest onComplete without triggering re-renders
+  const onCompleteRef = useRef(onComplete);
+  
+  // Keep ref updated with latest callback
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   const steps = progressSteps[transferType];
   const totalSteps = steps.length;
@@ -170,9 +178,10 @@ export const TransferProgressModal = ({
         
         if (index === totalSteps - 1) {
           setIsComplete(true);
+          setHasAnimationCompleted(true);
           // Complete after a brief pause to show final state
           setTimeout(() => {
-            onComplete();
+            onCompleteRef.current();
           }, 1500);
         }
       }, accumulatedDelay);
@@ -198,11 +207,12 @@ export const TransferProgressModal = ({
       setCurrentCodeIndex(0);
       setIsProcessingCodes(false);
       setIsCancelled(false);
+      setHasAnimationCompleted(false);
       return;
     }
 
-    // If cancelled, don't proceed
-    if (isCancelled) {
+    // If cancelled or already completed, don't proceed
+    if (isCancelled || hasAnimationCompleted) {
       return;
     }
 
@@ -214,17 +224,18 @@ export const TransferProgressModal = ({
         accumulatedDelay += step.delay;
         
         const timeout = setTimeout(() => {
-          // Check if cancelled before updating
-          if (isCancelled) return;
+          // Check if cancelled or already completed before updating
+          if (isCancelled || hasAnimationCompleted) return;
           
           setCurrentStep(index + 1);
           setProgress(((index + 1) / totalSteps) * 100);
           
           if (index === totalSteps - 1) {
             setIsComplete(true);
+            setHasAnimationCompleted(true);
             const completeTimeout = setTimeout(() => {
               if (!isCancelled) {
-                onComplete();
+                onCompleteRef.current();
               }
             }, 1500);
             timeouts.push(completeTimeout);
@@ -237,14 +248,14 @@ export const TransferProgressModal = ({
       // For international transfers with codes, start the process
       // First step: "Validating SWIFT details"
       const firstStepTimeout = setTimeout(() => {
-        if (isCancelled) return;
+        if (isCancelled || hasAnimationCompleted) return;
         
         setCurrentStep(1);
         setProgress((1 / totalSteps) * 100);
         
         // After first step, show code verification
         const codeTimeout = setTimeout(() => {
-          if (isCancelled) return;
+          if (isCancelled || hasAnimationCompleted) return;
           setIsProcessingCodes(true);
           setShowCodeVerification(true);
         }, 500);
@@ -258,7 +269,7 @@ export const TransferProgressModal = ({
     return () => {
       timeouts.forEach(clearTimeout);
     };
-  }, [open, onComplete, steps, totalSteps, transferType, transferCodes, isCancelled]);
+  }, [open, steps, totalSteps, transferType, transferCodes, isCancelled, hasAnimationCompleted]);
 
   const getTransferIcon = () => {
     switch (transferType) {
