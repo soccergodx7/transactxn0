@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
 interface WebsiteSettings {
@@ -82,6 +82,10 @@ const DEFAULT_SETTINGS: WebsiteSettings = {
 export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) => {
   const [settings, setSettings] = useState<WebsiteSettings | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  
+  // Use a ref to access current settings in fetchSettings without stale closure
+  const settingsRef = React.useRef<WebsiteSettings | null>(null);
+  settingsRef.current = settings;
 
   const fetchSettings = async () => {
     try {
@@ -99,21 +103,22 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
           faviconUrl: settingsData.favicon_url,
           footerLogoUrl: settingsData.footer_logo_url,
           // Preserve existing admin settings if we have them (prevents overwriting on failed admin RPC)
-          emailAlertsEnabled: settings?.emailAlertsEnabled ?? false,
-          authEmailsEnabled: settings?.authEmailsEnabled ?? true,
+          // Use settingsRef to access current state without stale closure
+          emailAlertsEnabled: settingsRef.current?.emailAlertsEnabled ?? false,
+          authEmailsEnabled: settingsRef.current?.authEmailsEnabled ?? true,
           showNavigationMenu: settingsData.show_navigation_menu ?? true,
           websiteVisibility: settingsData.website_visibility ?? true,
           showKycPage: settingsData.show_kyc_page ?? true,
           // SMTP Settings - preserve existing values if admin call fails
-          smtpEnabled: settings?.smtpEnabled ?? false,
-          smtpHost: settings?.smtpHost ?? null,
-          smtpPort: settings?.smtpPort ?? 587,
-          smtpUsername: settings?.smtpUsername ?? null,
-          smtpPassword: settings?.smtpPassword ?? null,
-          smtpFromEmail: settings?.smtpFromEmail ?? null,
-          smtpFromName: settings?.smtpFromName ?? null,
-          smtpUseSsl: settings?.smtpUseSsl ?? true,
-          resendEnabled: settings?.resendEnabled ?? false,
+          smtpEnabled: settingsRef.current?.smtpEnabled ?? false,
+          smtpHost: settingsRef.current?.smtpHost ?? null,
+          smtpPort: settingsRef.current?.smtpPort ?? 587,
+          smtpUsername: settingsRef.current?.smtpUsername ?? null,
+          smtpPassword: settingsRef.current?.smtpPassword ?? null,
+          smtpFromEmail: settingsRef.current?.smtpFromEmail ?? null,
+          smtpFromName: settingsRef.current?.smtpFromName ?? null,
+          smtpUseSsl: settingsRef.current?.smtpUseSsl ?? true,
+          resendEnabled: settingsRef.current?.resendEnabled ?? false,
           // Receipt Customization Settings
           receiptHeaderColor: settingsData.receipt_header_color || '#003366',
           receiptAccentColor: settingsData.receipt_accent_color || '#22c55e',
