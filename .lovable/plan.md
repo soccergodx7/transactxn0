@@ -1,153 +1,169 @@
 
+# Plan: Add Security Code to Admin "Add New User" Form
 
-# Plan: Enforce Security Code and Mandatory Password Change on First Login
+## Overview
 
-## Problem Summary
-
-After account approval, users should be:
-1. Required to enter their security code (set during application) on first login
-2. Presented with a mandatory password change dialog after security code verification
-
-Currently, the security code verification flow and email 2FA flow skip the password change check, navigating directly to the dashboard.
+Add a required 10-digit numeric security code field to the Admin "Add New User" dialog. This security code will be hashed and stored in the `user_security` table upon user creation, enabling security code verification for the new user's first login (along with the `must_change_password` flag).
 
 ---
 
-## Current Flow Analysis
+## Current State
 
-| Step | Current Behavior | Expected Behavior |
-|------|-----------------|-------------------|
-| 1. User logs in with temp password | Works correctly | No change needed |
-| 2. Security code prompt appears | Works correctly | No change needed |
-| 3. After security code verified | Navigates to dashboard | Should check `must_change_password` |
-| 4. Password change prompt | Only shown for direct login | Should also show after security code/2FA |
+| Component | Current Behavior |
+|-----------|-----------------|
+| `AdminUsersTab.tsx` | Collects email, password, full_name, username, phone, date_of_birth, address, role, and next-of-kin info |
+| `admin-create-user` edge function | Creates auth user, profile, role, and username. Does NOT create `user_security` record with security code |
+| New user login | User can log in with just password (no security code required) |
 
----
+## Expected Behavior
 
-## Solution
-
-Modify the `handleSecurityCodeSubmit` and `handleEmail2FASubmit` functions in `Auth.tsx` to check for `must_change_password` after successful verification, instead of navigating directly to the dashboard.
-
----
-
-## File Changes
-
-### `src/pages/Auth.tsx`
-
-**Change 1: Update `handleSecurityCodeSubmit` (around lines 376-398)**
-
-After successful security code verification and re-authentication, add a check for `must_change_password`:
-
-```text
-Current flow (lines 376-398):
-  1. Verify security code
-  2. Sign in user
-  3. Track login IP
-  4. Clear all security states
-  5. Let navigation happen automatically via useAuth
-
-New flow:
-  1. Verify security code
-  2. Sign in user
-  3. Track login IP
-  4. Check if must_change_password is true
-  5. If yes: set mustChangePassword state to true (show password change form)
-  6. If no: clear states and navigate to dashboard
-```
-
-**Change 2: Update `handleEmail2FASubmit` (around lines 534-556)**
-
-After successful email 2FA verification:
-
-```text
-Current flow (lines 534-556):
-  1. Verify email code
-  2. Sign in user
-  3. Track login IP
-  4. Clear email 2FA states
-  5. Navigate directly to dashboard
-
-New flow:
-  1. Verify email code
-  2. Sign in user
-  3. Track login IP
-  4. Check if must_change_password is true
-  5. If yes: set mustChangePassword state to true (show password change form)
-  6. If no: clear states and navigate to dashboard
-```
+| Component | New Behavior |
+|-----------|-------------|
+| `AdminUsersTab.tsx` | Additional required 10-digit security code field (with confirmation) using InputOTP component |
+| `admin-create-user` edge function | Hash the security code and create `user_security` record with `security_code_enabled=true`, `security_code_hash`, and `must_change_password=true` |
+| New user login | User must verify security code after password, then change password on first login |
 
 ---
 
-## Technical Details
+## Files to Modify
 
-### Code Changes for `handleSecurityCodeSubmit`
+### 1. `src/components/admin/users/AdminUsersTab.tsx`
 
-After the login tracking (around line 388), add:
-
+**Add to form state (line 59-72):**
 ```typescript
-// Check if user must change password (first login after approval)
-const { data: securityData } = await supabase
-  .from('user_security')
-  .select('must_change_password')
-  .eq('user_id', sessionData.session.user.id)
-  .single();
-
-if (securityData?.must_change_password) {
-  // Keep user signed in but show password change form
-  setRequiresSecurityCode(false);
-  setSecurityCode("");
-  setTempUserId(null);
-  setSecurityCodeAttempts(0);
-  setValidatedCredentials(null);
-  setMustChangePassword(true);
-  return;
-}
+const [newUserForm, setNewUserForm] = useState({
+  // ... existing fields
+  security_code: "",           // NEW
+  confirm_security_code: "",   // NEW
+});
 ```
 
-### Code Changes for `handleEmail2FASubmit`
+**Add import for InputOTP:**
+```typescript
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { Shield } from "lucide-react";
+```
 
-After the login tracking (around line 545), add the same check before clearing states and navigating.
+**Update validation in `handleAddUser` (line 199):**
+- Add validation for security code (required, exactly 10 digits, must match confirmation)
+
+**Update API call (lines 221-229):**
+- Pass `security_code` to the edge function
+
+**Add UI fields after Password field (around line 652):**
+- Add a "Security Code Setup" section with:
+  - 10-digit InputOTP for security code (required)
+  - 10-digit InputOTP for confirmation (required)
+  - Explanatory text about the security code purpose
+
+**Reset form state (line 280-293):**
+- Include `security_code: ""` and `confirm_security_code: ""`
 
 ---
 
-## Flow Diagram After Fix
+### 2. `supabase/functions/admin-create-user/index.ts`
+
+**Update request parsing (line 70):**
+```typescript
+const { email, password, full_name, role = 'user', username, security_code } = await req.json()
+```
+
+**Add validation:**
+- Validate `security_code` is exactly 10 digits if provided
+- Make it required (return 400 error if missing)
+
+**After user creation (around line 151), add security record creation:**
+```typescript
+// Hash security code and create user_security record
+const { data: hashData } = await supabaseAdmin.rpc('hash_security_code', {
+  p_code: security_code
+});
+
+const { error: securityError } = await supabaseAdmin
+  .from('user_security')
+  .upsert({
+    user_id: user.user.id,
+    security_code_enabled: true,
+    security_code_hash: hashData,
+    security_code_for_transfers: true,
+    must_change_password: true,
+  }, { onConflict: 'user_id' });
+```
+
+---
+
+## Database Functions Required
+
+Check if `hash_security_code` RPC function exists. If not, we need to create it:
+
+```sql
+CREATE OR REPLACE FUNCTION hash_security_code(p_code text)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  RETURN crypt(p_code, gen_salt('bf'));
+END;
+$$;
+```
+
+---
+
+## UI Layout for Security Code Section
+
+The security code section will be placed after the Password field and before the Full Name field:
 
 ```text
-User Login → Enter Temp Password → Security Code Prompt
-                                         ↓
-                              Verify Security Code
-                                         ↓
-                              Check must_change_password
-                                    ↙        ↘
-                                 Yes           No
-                                  ↓             ↓
-                          Show Password    Navigate to
-                          Change Dialog     Dashboard
-                                  ↓
-                          User Sets New Password
-                                  ↓
-                          Clear must_change_password
-                                  ↓
-                          Navigate to Dashboard
++------------------------------------------+
+| Security Code Setup                       |
+| 🛡️                                       |
+|                                          |
+| 10-Digit Security Code *                 |
+| [0][1][2][3][4] [5][6][7][8][9]          |
+| "This code will be required during        |
+|  login verification"                      |
+|                                          |
+| Confirm Security Code *                   |
+| [0][1][2][3][4] [5][6][7][8][9]          |
+| "Re-enter your security code to confirm"  |
++------------------------------------------+
 ```
 
 ---
 
-## User Experience After Fix
+## Validation Rules
 
-1. **First Login**: User enters temporary password from email
-2. **Security Code**: User enters 10-digit security code set during application
-3. **Password Change Dialog**: Modal appears requiring new password
-4. **Dashboard**: User can now access their account
-5. **Security Settings**: User can disable security code for future logins if desired
+| Field | Validation |
+|-------|-----------|
+| `security_code` | Required, exactly 10 digits, numeric only |
+| `confirm_security_code` | Required, must match `security_code` |
 
 ---
 
-## Summary
+## User Flow After Implementation
 
-| File | Change |
-|------|--------|
-| `src/pages/Auth.tsx` | Add `must_change_password` check after security code verification |
-| `src/pages/Auth.tsx` | Add `must_change_password` check after email 2FA verification |
+1. Admin opens "Add New User" dialog
+2. Admin fills required fields: email, password, full name
+3. Admin enters and confirms 10-digit security code (required)
+4. Admin fills optional fields (phone, DOB, address, NOK)
+5. Admin clicks "Create User"
+6. Edge function creates:
+   - Auth user
+   - Profile
+   - Role
+   - User security record with hashed security code and `must_change_password=true`
+7. New user logs in with password
+8. New user is prompted for security code
+9. New user must change password
+10. New user accesses dashboard
 
-No backend changes needed - the `must_change_password` flag is already being set correctly by the `approve-account-application` edge function.
+---
 
+## Summary of Changes
+
+| File | Action | Description |
+|------|--------|-------------|
+| `src/components/admin/users/AdminUsersTab.tsx` | Modify | Add security code input fields with InputOTP, validation, and form state |
+| `supabase/functions/admin-create-user/index.ts` | Modify | Accept security_code, hash it, create user_security record |
+| Database migration (if needed) | Create | Add `hash_security_code` function if not exists |
