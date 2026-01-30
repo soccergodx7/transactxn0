@@ -70,6 +70,18 @@ export const WebsiteSettings = () => {
   // Initialize form data when settings load
   useEffect(() => {
     if (settings) {
+      // Guard: Don't overwrite form data with stale defaults if admin settings failed to load
+      // Check if we have valid admin settings (at least one email provider should be enabled)
+      const hasValidAdminSettings = settings.smtpEnabled || settings.resendEnabled || settings.emailAlertsEnabled;
+      const formHasProviderEnabled = formData.smtpEnabled || formData.resendEnabled;
+      
+      // If settings show both providers disabled but form has one enabled, skip update
+      // This prevents overwriting valid form state with bad defaults from failed admin RPC
+      if (!hasValidAdminSettings && formHasProviderEnabled) {
+        console.warn('Skipping form update: admin settings may not have loaded correctly');
+        return;
+      }
+      
       setFormData({
         bankName: settings.bankName,
         bankAddress: settings.bankAddress,
@@ -122,6 +134,16 @@ export const WebsiteSettings = () => {
 
   // Autosave function for toggle switches - passes complete form data to prevent overwriting
   const autoSaveToggle = async (updatedFormData: typeof formData) => {
+    // Guard: Don't autosave if settings context has stale/default values
+    // If both providers are disabled in settings but form has one enabled, skip save
+    const settingsHasProvider = settings?.smtpEnabled || settings?.resendEnabled;
+    const formHasProvider = updatedFormData.smtpEnabled || updatedFormData.resendEnabled;
+    
+    if (!settingsHasProvider && formHasProvider) {
+      console.warn('Skipping autosave: settings context may have stale admin data');
+      return;
+    }
+    
     setIsAutoSaving(true);
     try {
       await updateSettings({
