@@ -56,9 +56,21 @@ const handler = async (req: Request): Promise<Response> => {
       reference_number 
     });
 
-    // Check if email alerts are enabled
-    const { data: settingsData } = await supabase.rpc('get_website_settings');
-    const emailAlertsEnabled = settingsData?.[0]?.email_alerts_enabled;
+    // Get settings directly using service role (bypasses RLS)
+    const { data: settingsData, error: settingsError } = await supabase
+      .from('website_settings')
+      .select('*')
+      .single();
+
+    if (settingsError) {
+      console.error('Error fetching settings:', settingsError);
+      return new Response(JSON.stringify({ error: 'Failed to fetch settings' }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...corsHeaders }
+      });
+    }
+
+    const emailAlertsEnabled = settingsData?.email_alerts_enabled;
 
     if (!emailAlertsEnabled) {
       console.log('Email alerts are disabled globally');
@@ -108,10 +120,10 @@ const handler = async (req: Request): Promise<Response> => {
       });
     }
 
-    // Get bank settings for branding
-    const bankName = settingsData?.[0]?.bank_name || 'Capital Investment Bank';
-    const bankAddress = settingsData?.[0]?.bank_address || '123 Main Street, Cityville, ST 12345';
-    const contactEmail = settingsData?.[0]?.support_email || settingsData?.[0]?.bank_email || 'support@capitalinvbank.com';
+    // Get bank settings for branding (direct access, not array)
+    const bankName = settingsData?.bank_name || 'Capital Investment Bank';
+    const bankAddress = settingsData?.bank_address || '123 Main Street, Cityville, ST 12345';
+    const contactEmail = settingsData?.support_email || settingsData?.bank_email || 'support@capitalinvbank.com';
 
     // Process template variables
     const templateVariables: Record<string, string> = {
@@ -142,26 +154,28 @@ const handler = async (req: Request): Promise<Response> => {
       processedHtml = processedHtml.replace(singleBrace, value).replace(doubleBrace, value);
     });
 
-    // Check if SMTP is enabled
-    const smtpEnabled = settingsData?.[0]?.smtp_enabled;
-    const smtpHost = settingsData?.[0]?.smtp_host;
-    const smtpUsername = settingsData?.[0]?.smtp_username;
-    const smtpPassword = settingsData?.[0]?.smtp_password;
-    const smtpPort = settingsData?.[0]?.smtp_port || 587;
-    const smtpUseSsl = settingsData?.[0]?.smtp_use_ssl ?? true;
-    const smtpFromEmail = settingsData?.[0]?.smtp_from_email || smtpUsername;
-    const smtpFromName = settingsData?.[0]?.smtp_from_name || bankName;
+    // Check if SMTP is enabled - access directly from settingsData (not array)
+    const smtpEnabled = settingsData?.smtp_enabled;
+    const smtpHost = settingsData?.smtp_host;
+    const smtpUsername = settingsData?.smtp_username;
+    const smtpPassword = settingsData?.smtp_password;
+    const smtpPort = settingsData?.smtp_port || 587;
+    const smtpFromEmail = settingsData?.smtp_from_email || smtpUsername;
+    const smtpFromName = settingsData?.smtp_from_name || bankName;
+
+    // TLS configuration: Port 465 = Implicit TLS, Port 587/25 = STARTTLS
+    const useImplicitTLS = smtpPort === 465;
 
     let emailResult;
 
     if (smtpEnabled && smtpHost && smtpUsername && smtpPassword) {
-      console.log('Sending email via SMTP:', smtpHost);
+      console.log('Sending email via SMTP:', smtpHost, 'port:', smtpPort, 'TLS:', useImplicitTLS);
       try {
         const client = new SMTPClient({
           connection: {
             hostname: smtpHost,
             port: smtpPort,
-            tls: smtpUseSsl,
+            tls: useImplicitTLS,
             auth: {
               username: smtpUsername,
               password: smtpPassword,
