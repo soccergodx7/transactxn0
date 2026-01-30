@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 const phoneRegex = /^\+?[1-9]\d{1,14}$/;
-const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
 
 const coerceToDate = (value: unknown) => {
   if (value === null || value === undefined) return undefined;
@@ -130,19 +129,21 @@ export const securitySchema = z.object({
     .min(3, 'Username must be at least 3 characters')
     .max(50, 'Username must be less than 50 characters')
     .regex(/^[a-zA-Z0-9_]+$/, 'Username can only contain letters, numbers, and underscores'),
-  password: z.string()
-    .min(8, 'Password must be at least 8 characters')
-    .regex(passwordRegex, 'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character'),
-  confirmPassword: z.string(),
+  securityCode: z.string()
+    .length(10, 'Security code must be exactly 10 digits')
+    .regex(/^\d+$/, 'Security code must contain only numbers'),
+  confirmSecurityCode: z.string()
+    .length(10, 'Security code must be exactly 10 digits')
+    .regex(/^\d+$/, 'Security code must contain only numbers'),
   nextOfKinName: z.string().min(1, 'Next of kin name is required').max(200),
   nextOfKinRelationship: z.string().min(1, 'Relationship is required'),
   nextOfKinPhone: z.string().regex(phoneRegex, 'Invalid phone number format'),
   nextOfKinEmail: z.string().email('Invalid email address').max(255),
   nextOfKinAddress: z.string().max(300).optional(),
   marketingConsent: z.boolean().default(false),
-}).refine((data) => data.password === data.confirmPassword, {
-  message: "Passwords don't match",
-  path: ["confirmPassword"],
+}).refine((data) => data.securityCode === data.confirmSecurityCode, {
+  message: "Security codes don't match",
+  path: ["confirmSecurityCode"],
 });
 
 export const reviewAndSubmitSchema = z.object({

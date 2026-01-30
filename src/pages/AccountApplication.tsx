@@ -76,8 +76,8 @@ export default function AccountApplication() {
     resolver: zodResolver(securitySchema),
     defaultValues: {
       desiredUsername: '',
-      password: '',
-      confirmPassword: '',
+      securityCode: '',
+      confirmSecurityCode: '',
       nextOfKinName: '',
       nextOfKinRelationship: '',
       nextOfKinPhone: '',
@@ -128,8 +128,8 @@ export default function AccountApplication() {
     });
     securityForm.reset({
       desiredUsername: '',
-      password: '',
-      confirmPassword: '',
+      securityCode: '',
+      confirmSecurityCode: '',
       nextOfKinName: '',
       nextOfKinRelationship: '',
       nextOfKinPhone: '',

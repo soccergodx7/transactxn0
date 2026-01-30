@@ -145,23 +145,7 @@ export const ApplicationDetailsDialog = ({
         throw new Error(data?.error || 'Failed to approve application');
       }
 
-      // Send approval email notification with account details
-      try {
-        await supabase.functions.invoke('send-application-decision', {
-          body: {
-            application_id: application.id,
-            decision: 'approved',
-            account_number: data.account_number,
-            account_type: application.account_type,
-            login_email: application.email,
-            uses_application_password: data.uses_application_password,
-            admin_notes: adminNotes,
-          }
-        });
-      } catch (emailError) {
-        console.error('Error sending approval email:', emailError);
-        // Don't fail the approval if email fails
-      }
+      // Note: Approval email with temporary password is sent by the edge function
 
       toast({
         title: "Success",
