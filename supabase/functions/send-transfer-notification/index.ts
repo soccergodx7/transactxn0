@@ -125,14 +125,19 @@ const handler = async (req: Request): Promise<Response> => {
     const bankAddress = settingsData?.bank_address || '123 Main Street, Cityville, ST 12345';
     const contactEmail = settingsData?.support_email || settingsData?.bank_email || 'support@capitalinvbank.com';
 
-    // Process template variables
+    // Process template variables - format amount with thousands separator
+    const formattedAmount = amount.toLocaleString('en-US', { 
+      minimumFractionDigits: 2, 
+      maximumFractionDigits: 2 
+    });
+    
     const templateVariables: Record<string, string> = {
       user_name: userData.full_name,
       user_email: userData.email,
       bank_name: bankName,
       bank_address: bankAddress,
       contact_email: contactEmail,
-      amount: amount.toFixed(2),
+      amount: formattedAmount,
       reference_number: reference_number || 'N/A',
       from_account: from_account || 'N/A',
       recipient_name: recipient_name || 'N/A',
