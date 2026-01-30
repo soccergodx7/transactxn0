@@ -5,9 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Building, Send, CheckCircle, XCircle, Loader2 } from "lucide-react";
+import { Send, CheckCircle, XCircle, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { parseDecimalAmount, formatCurrencyAmount, capitalizeAccountType, getCurrencySymbol } from "@/lib/utils";
 import { TransferReviewModal } from "./TransferReviewModal";
@@ -31,7 +30,6 @@ interface IntraBankTransferFormProps {
   onTransferComplete: () => void;
 }
 export const IntraBankTransferForm = ({ accounts, onTransferComplete }: IntraBankTransferFormProps) => {
-  const { user } = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [transferStep, setTransferStep] = useState<"form" | "review" | "exchange" | "progress" | "confirmation">(
@@ -85,41 +83,27 @@ export const IntraBankTransferForm = ({ accounts, onTransferComplete }: IntraBan
       setValidatingRecipient(true);
       setRecipientError(null);
       try {
-        // Look up account by account number within this bank
-        const { data, error } = await supabase
-          .from("accounts")
-          .select("id, user_id, currency")
-          .eq("account_number", formData.recipientAccountNumber)
-          .eq("status", "active")
-          .maybeSingle();
+        // Use the secure RPC function to look up recipient (bypasses RLS safely)
+        const { data, error } = await supabase.rpc('lookup_intrabank_recipient', {
+          p_account_number: formData.recipientAccountNumber
+        });
+        
         if (error) throw error;
-        if (!data) {
+        
+        // Cast the JSON response to the expected shape
+        const result = data as { success: boolean; error?: string; full_name?: string; account_id?: string; currency?: string };
+        
+        if (!result.success) {
           setRecipientName(null);
           setRecipientAccountId(null);
           setRecipientCurrency(null);
-          setRecipientError("Account not found");
+          setRecipientError(result.error || "Account not found");
           return;
         }
-
-        // Check if it's the user's own account
-        if (data.user_id === user?.id) {
-          setRecipientName(null);
-          setRecipientAccountId(null);
-          setRecipientCurrency(null);
-          setRecipientError("Cannot transfer to your own account. Use 'Between My Accounts' instead.");
-          return;
-        }
-
-        // Get the recipient's name from profiles
-        const { data: profileData, error: profileError } = await supabase
-          .from("profiles")
-          .select("full_name")
-          .eq("id", data.user_id)
-          .single();
-        if (profileError) throw profileError;
-        setRecipientName(profileData.full_name);
-        setRecipientAccountId(data.id);
-        setRecipientCurrency(data.currency || "USD");
+        
+        setRecipientName(result.full_name || null);
+        setRecipientAccountId(result.account_id || null);
+        setRecipientCurrency(result.currency || "USD");
         setRecipientError(null);
       } catch (error) {
         console.error("Error validating recipient:", error);
@@ -133,7 +117,7 @@ export const IntraBankTransferForm = ({ accounts, onTransferComplete }: IntraBan
     };
     const debounceTimer = setTimeout(validateRecipientAccount, 500);
     return () => clearTimeout(debounceTimer);
-  }, [formData.recipientAccountNumber, user?.id]);
+  }, [formData.recipientAccountNumber]);
   const validateForm = () => {
     const errors: {
       [key: string]: string;
