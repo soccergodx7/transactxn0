@@ -1,129 +1,194 @@
 
-## What’s actually causing the “Processing Internal Transfer” dialog to get stuck
+# Implement Email Notifications for Same Bank Transfers
 
-The progress dialog is driven by `TransferProgressModal.tsx`. For internal/external transfers, it schedules a “completion” timeout that calls the parent `onComplete()`.
+## Overview
 
-However, **right before scheduling the completion callback, the modal sets `hasAnimationCompleted` state to `true`.** Because `hasAnimationCompleted` is included in the `useEffect` dependency array, that state change triggers the effect to re-run, which triggers the **cleanup function to run first**, which **clears all timeouts (including the completion timeout)**.
+This feature will send transaction alert emails when a Same Bank Transfer is processed:
+- **Debit Alert** → sent to the **sender** (person initiating the transfer)
+- **Credit Alert** → sent to the **recipient** (person receiving the funds)
 
-Result:
-- The progress UI can reach 100% and show “Redirecting…”
-- But `onComplete()` never fires
-- So the parent never runs `processTransfer()`
-- So **no transactions are posted**
-- And the modal **stays stuck** (because `transferStep` never changes away from `"progress"`)
+## Current System Analysis
 
-This explains both symptoms you’re seeing.
+### Existing Infrastructure
+- `send-transaction-email` edge function already exists and handles debit/credit alerts
+- Email templates `credit_alert` and `debit_alert` already exist in the database
+- The `process_intrabank_transfer` database function successfully:
+  - Returns sender/recipient user IDs and account details
+  - Returns the new balances after transfer
+  - Returns reference number and other transaction details
 
----
+### Data Available After Transfer
+The RPC result from `process_intrabank_transfer` provides:
+- `reference_number` - unique transfer reference
+- `amount` / `converted_amount` - transfer amounts
+- `from_currency` / `to_currency` - currencies involved
 
-## Implementation Plan (Frontend)
+Additional data available in component state:
+- `formData.fromAccount` - sender's account ID
+- `recipientAccountId` - recipient's account ID  
+- `recipientName` - recipient's name
+- Source account details from `accounts` array
 
-### 1) Fix `TransferProgressModal` so it can’t cancel its own completion callback
-**File:** `src/components/transfers/TransferProgressModal.tsx`
+## Implementation Plan
 
-**Goal:** Ensure the completion callback always fires for internal/external transfers.
+### 1. Modify the database function to return user IDs and balances
 
-**Approach (recommended):**
-- Replace the `hasAnimationCompleted` *state* with a `useRef` guard (ex: `hasAnimationCompletedRef.current`).
-- Keep all timeout IDs in a `useRef` array/map so cleanup only happens when:
-  - modal closes (`open` becomes false), or
-  - component unmounts
-- Do not include “completion guard state” in effect dependencies in a way that causes the effect to re-run and clear timeouts before the completion callback executes.
+**File:** `supabase/migrations/[new_migration].sql`
 
-**Concrete changes:**
-- Introduce:
-  - `const timeoutsRef = useRef<number[]>([])` (or `ReturnType<typeof setTimeout>[]`)
-  - `const hasAnimationCompletedRef = useRef(false)`
-- Add helper:
-  - `clearAllTimeouts()` to clear + reset `timeoutsRef.current`
-- In the main `useEffect`:
-  - First call `clearAllTimeouts()` when opening starts (to avoid stray timers)
-  - Schedule step timers and the final completion timer
-  - Push every timeout id into `timeoutsRef.current`
-- On final step:
-  - schedule completion timer to:
-    - set UI complete state
-    - set `hasAnimationCompletedRef.current = true`
-    - call `onCompleteRef.current()`
+Update `process_intrabank_transfer` to include additional fields in its return JSON:
+- `from_user_id` - sender's user ID (for debit alert)
+- `to_user_id` - recipient's user ID (for credit alert)
+- `from_balance_after` - sender's new balance
+- `to_balance_after` - recipient's new balance
+- `from_account_number` - sender's account number
+- `to_account_number` - recipient's account number
 
-**Important:** Apply the same fix to the “international continuation” path (`continueTransferProgress`) so it uses the same timeout tracking and can’t leak timers.
+```sql
+RETURN jsonb_build_object(
+  'success', true,
+  'transfer_id', v_transfer_id,
+  'reference_number', v_reference_number,
+  'from_currency', v_from_currency,
+  'to_currency', v_to_currency,
+  'amount', p_amount,
+  'converted_amount', p_converted_amount,
+  -- New fields for email notifications:
+  'from_user_id', v_from_user_id,
+  'to_user_id', v_to_user_id,
+  'from_balance_after', v_from_balance,
+  'to_balance_after', v_to_balance,
+  'from_account_number', v_sender_account,
+  'to_account_number', v_recipient_account
+);
+```
 
-**Expected outcome:** the modal will reliably call `onComplete()` and close/redirect as designed.
+### 2. Update IntraBankTransferForm to send email notifications
 
----
-
-### 2) Make Same Bank Transfer completion handler robust (avoid “progress forever” if RPC errors)
 **File:** `src/components/transfers/IntraBankTransferForm.tsx`
 
-Even after fixing the progress modal, we should ensure the flow is resilient:
+After a successful transfer in the `processTransfer` function, invoke the `send-transaction-email` edge function twice:
 
-- Wrap `handleProgressComplete` in `useCallback` (same pattern used in External/International)
-- Make `processTransfer()` return a boolean success flag
-- Only advance to `"confirmation"` when transfer succeeded and `transferResult` is set
-- If the transfer fails, return to `"form"` and reset `hasProcessed` so the user can retry
+```typescript
+// After setTransferResult({...}) and before the success toast
 
-**Why:** right now `handleProgressComplete` unconditionally sets `"confirmation"` after awaiting `processTransfer()`, which can create inconsistent states.
+// 1. Send DEBIT alert to sender
+try {
+  await supabase.functions.invoke('send-transaction-email', {
+    body: {
+      user_id: result.from_user_id,
+      transaction_type: 'withdrawal',
+      amount: amount,
+      description: formData.description || `Transfer to ${recipientName}`,
+      account_number: fromAccount?.account_number,
+      reference_number: result.reference_number,
+      new_balance: result.from_balance_after
+    }
+  });
+  console.log('Debit alert sent to sender');
+} catch (emailError) {
+  console.error('Failed to send debit alert:', emailError);
+  // Don't fail the transfer if email fails
+}
 
-**Expected outcome:** if backend fails, user sees a failure toast and the UI returns cleanly instead of getting stuck or showing no confirmation.
+// 2. Send CREDIT alert to recipient
+try {
+  await supabase.functions.invoke('send-transaction-email', {
+    body: {
+      user_id: result.to_user_id,
+      transaction_type: 'deposit',
+      amount: finalAmount, // Use converted amount for recipient
+      description: `Transfer from ${senderName}`, // Need to fetch sender name
+      account_number: result.to_account_number,
+      reference_number: result.reference_number,
+      new_balance: result.to_balance_after
+    }
+  });
+  console.log('Credit alert sent to recipient');
+} catch (emailError) {
+  console.error('Failed to send credit alert:', emailError);
+}
+```
 
----
+### 3. Get sender's name for recipient's email
 
-## Implementation Plan (Backend)
+To include the sender's name in the recipient's credit alert, we need to fetch it. Options:
 
-### 3) Remove the duplicate overloaded `process_intrabank_transfer` function to prevent ambiguity
-Your backend currently has **two** `process_intrabank_transfer` functions (two signatures). This is risky for RPC calls and debugging.
+**Option A (Preferred):** Include sender name in the RPC return value
+- Add to the function: `'from_name', v_sender_name`
 
-**Goal:** leave only one authoritative function (the newer one that inserts into `transactions`).
+**Option B:** Use the current user's profile
+- Fetch from `profiles` table using `auth.uid()`
 
-**Migration steps:**
-- `DROP FUNCTION public.process_intrabank_transfer(uuid,uuid,numeric,numeric,text,text,text);` (the older 7-arg version)
-- Keep/ensure the 5-arg version exists and is the one that:
-  - debits/credits accounts
-  - inserts into `transfers`
-  - inserts into `transactions`
+We'll use Option A as it's already available in the function.
 
----
+## Technical Details
 
-### 4) Add an authorization check inside `process_intrabank_transfer` (important security fix)
-Because the function is `SECURITY DEFINER`, it must enforce who can debit the source account.
+### Updated RPC Result Type
+```typescript
+const result = data as { 
+  success: boolean; 
+  error?: string; 
+  reference_number?: string;
+  transfer_id?: string;
+  from_currency?: string;
+  to_currency?: string;
+  amount?: number;
+  converted_amount?: number;
+  // New fields:
+  from_user_id?: string;
+  to_user_id?: string;
+  from_balance_after?: number;
+  to_balance_after?: number;
+  from_account_number?: string;
+  to_account_number?: string;
+  from_name?: string;
+  to_name?: string;
+};
+```
 
-Add:
-- `v_caller_id := auth.uid()`
-- Return error if caller is null
-- Return error if `v_from_user_id != v_caller_id`
+### Email Content Examples
 
-This prevents any authenticated user from debiting arbitrary accounts by UUID.
+**Debit Alert (Sender receives):**
+- Subject: "Debit Alert - Capital Investment Bank"
+- Amount: -$500.00
+- Description: "Transfer to John Smith"
+- New Balance: $4,500.00
 
----
+**Credit Alert (Recipient receives):**
+- Subject: "Credit Alert - Capital Investment Bank"
+- Amount: +$500.00
+- Description: "Transfer from Jane Doe"
+- New Balance: $1,500.00
 
-## Verification Checklist (End-to-End)
+## Files to Modify
 
-After changes:
+1. **`supabase/migrations/[timestamp]_intrabank_transfer_email_data.sql`**
+   - Update `process_intrabank_transfer` function to return additional fields
 
-1) Log in as a normal user
-2) Go to Transfers → Same Bank Transfer
-3) Enter a valid recipient account number, verify name auto-populates
-4) Submit → Review → Confirm
-5) On progress modal:
-   - progresses to 100%
-   - closes
-   - redirects to confirmation page
-6) Go to Transactions page:
-   - verify a new **withdrawal** row exists for the sender with recipient info
-7) (Optional) Log in as recipient and verify a **deposit** row exists
-8) Also test External Transfer + Internal Transfer progress modals to ensure they didn’t regress (this progress-modal bug can affect them too)
+2. **`src/components/transfers/IntraBankTransferForm.tsx`**
+   - Add email notification calls after successful transfer
+   - Update result type casting
+   - Import any needed utilities
 
----
+## Error Handling
 
-## Files that will be changed (when implementing)
-- `src/components/transfers/TransferProgressModal.tsx`
-- `src/components/transfers/IntraBankTransferForm.tsx`
-- `supabase/migrations/*.sql` (to drop old overload + harden/confirm the correct function)
+- Email failures should NOT cause the transfer to fail
+- Errors are logged to console for debugging
+- The transfer confirmation page still shows even if emails fail
 
----
+## Testing Checklist
 
-## Why this should fix your exact report
-- The stuck modal happens because the modal cancels its own “call parent onComplete” timeout.
-- If onComplete never fires, Same Bank Transfer never calls `processTransfer()`.
-- If `processTransfer()` never runs, no transaction is inserted, and the UI never transitions away from progress.
-- Fixing the modal timing/cleanup guarantees the callback fires and the transfer is processed.
+After implementation:
+1. Log in as User A
+2. Perform Same Bank Transfer to User B
+3. Verify:
+   - Transfer completes successfully
+   - User A receives debit alert email
+   - User B receives credit alert email
+   - Both emails show correct amounts, descriptions, and new balances
+4. Test cross-currency transfer (if applicable):
+   - Sender sees original amount in debit alert
+   - Recipient sees converted amount in credit alert
+5. Test with email alerts disabled:
+   - Transfer still completes
+   - No errors shown to user
