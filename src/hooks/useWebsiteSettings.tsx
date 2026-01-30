@@ -166,40 +166,61 @@ export const WebsiteSettingsProvider = ({ children }: { children: ReactNode }) =
 
   const updateSettings = async (newSettings: Partial<WebsiteSettings>) => {
     try {
+      // Build settings object, only including fields that are explicitly provided
+      // This prevents null/undefined values from overwriting existing database values
+      const settingsPayload: Record<string, any> = {};
+      
+      // Only include fields that are explicitly set (not undefined)
+      if (newSettings.bankName !== undefined) settingsPayload.bank_name = newSettings.bankName;
+      if (newSettings.bankAddress !== undefined) settingsPayload.bank_address = newSettings.bankAddress;
+      if (newSettings.bankPhone !== undefined) settingsPayload.bank_phone = newSettings.bankPhone;
+      if (newSettings.contactEmail !== undefined) settingsPayload.support_email = newSettings.contactEmail;
+      if (newSettings.logoUrl !== undefined) settingsPayload.logo_url = newSettings.logoUrl;
+      if (newSettings.faviconUrl !== undefined) settingsPayload.favicon_url = newSettings.faviconUrl;
+      if (newSettings.footerLogoUrl !== undefined) settingsPayload.footer_logo_url = newSettings.footerLogoUrl;
+      if (newSettings.emailAlertsEnabled !== undefined) settingsPayload.email_alerts_enabled = newSettings.emailAlertsEnabled;
+      if (newSettings.authEmailsEnabled !== undefined) settingsPayload.auth_emails_enabled = newSettings.authEmailsEnabled;
+      if (newSettings.showNavigationMenu !== undefined) settingsPayload.show_navigation_menu = newSettings.showNavigationMenu;
+      if (newSettings.websiteVisibility !== undefined) settingsPayload.website_visibility = newSettings.websiteVisibility;
+      if (newSettings.showKycPage !== undefined) settingsPayload.show_kyc_page = newSettings.showKycPage;
+      if (newSettings.smtpEnabled !== undefined) settingsPayload.smtp_enabled = newSettings.smtpEnabled;
+      if (newSettings.resendEnabled !== undefined) settingsPayload.resend_enabled = newSettings.resendEnabled;
+      
+      // SMTP fields: only include if they have actual values (not null/undefined/empty string)
+      // This prevents accidental overwrites of existing SMTP config
+      if (newSettings.smtpHost !== undefined && newSettings.smtpHost !== null && newSettings.smtpHost !== '') {
+        settingsPayload.smtp_host = newSettings.smtpHost;
+      }
+      if (newSettings.smtpPort !== undefined && newSettings.smtpPort !== null) {
+        settingsPayload.smtp_port = newSettings.smtpPort;
+      }
+      if (newSettings.smtpUsername !== undefined && newSettings.smtpUsername !== null && newSettings.smtpUsername !== '') {
+        settingsPayload.smtp_username = newSettings.smtpUsername;
+      }
+      if (newSettings.smtpPassword !== undefined && newSettings.smtpPassword !== null && newSettings.smtpPassword !== '') {
+        settingsPayload.smtp_password = newSettings.smtpPassword;
+      }
+      if (newSettings.smtpFromEmail !== undefined && newSettings.smtpFromEmail !== null && newSettings.smtpFromEmail !== '') {
+        settingsPayload.smtp_from_email = newSettings.smtpFromEmail;
+      }
+      if (newSettings.smtpFromName !== undefined && newSettings.smtpFromName !== null && newSettings.smtpFromName !== '') {
+        settingsPayload.smtp_from_name = newSettings.smtpFromName;
+      }
+      if (newSettings.smtpUseSsl !== undefined) settingsPayload.smtp_use_ssl = newSettings.smtpUseSsl;
+      
+      // Receipt Customization Settings
+      if (newSettings.receiptHeaderColor !== undefined) settingsPayload.receipt_header_color = newSettings.receiptHeaderColor;
+      if (newSettings.receiptAccentColor !== undefined) settingsPayload.receipt_accent_color = newSettings.receiptAccentColor;
+      if (newSettings.receiptTitle !== undefined) settingsPayload.receipt_title = newSettings.receiptTitle;
+      if (newSettings.receiptShowLogo !== undefined) settingsPayload.receipt_show_logo = newSettings.receiptShowLogo;
+      if (newSettings.receiptShowWatermark !== undefined) settingsPayload.receipt_show_watermark = newSettings.receiptShowWatermark;
+      if (newSettings.receiptWatermarkText !== undefined) settingsPayload.receipt_watermark_text = newSettings.receiptWatermarkText;
+      if (newSettings.receiptFooterDisclaimer !== undefined) settingsPayload.receipt_footer_disclaimer = newSettings.receiptFooterDisclaimer;
+      if (newSettings.receiptCustomMessage !== undefined) settingsPayload.receipt_custom_message = newSettings.receiptCustomMessage;
+      if (newSettings.receiptReferencePrefix !== undefined) settingsPayload.receipt_reference_prefix = newSettings.receiptReferencePrefix;
+
       const { data, error } = await (supabase as any).rpc('update_website_settings', {
-        settings: {
-          bank_name: newSettings.bankName,
-          bank_address: newSettings.bankAddress,
-          bank_phone: newSettings.bankPhone,
-          support_email: newSettings.contactEmail,
-          logo_url: newSettings.logoUrl,
-          favicon_url: newSettings.faviconUrl,
-          footer_logo_url: newSettings.footerLogoUrl,
-          email_alerts_enabled: newSettings.emailAlertsEnabled,
-          auth_emails_enabled: newSettings.authEmailsEnabled,
-          show_navigation_menu: newSettings.showNavigationMenu,
-          website_visibility: newSettings.websiteVisibility,
-          show_kyc_page: newSettings.showKycPage,
-          smtp_enabled: newSettings.smtpEnabled,
-          smtp_host: newSettings.smtpHost,
-          smtp_port: newSettings.smtpPort,
-          smtp_username: newSettings.smtpUsername,
-          smtp_password: newSettings.smtpPassword,
-          smtp_from_email: newSettings.smtpFromEmail,
-          smtp_from_name: newSettings.smtpFromName,
-          smtp_use_ssl: newSettings.smtpUseSsl,
-          resend_enabled: newSettings.resendEnabled,
-          // Receipt Customization Settings
-          receipt_header_color: newSettings.receiptHeaderColor,
-          receipt_accent_color: newSettings.receiptAccentColor,
-          receipt_title: newSettings.receiptTitle,
-          receipt_show_logo: newSettings.receiptShowLogo,
-          receipt_show_watermark: newSettings.receiptShowWatermark,
-          receipt_watermark_text: newSettings.receiptWatermarkText,
-          receipt_footer_disclaimer: newSettings.receiptFooterDisclaimer,
-          receipt_custom_message: newSettings.receiptCustomMessage,
-          receipt_reference_prefix: newSettings.receiptReferencePrefix
-        }
+        settings: settingsPayload
       });
 
       if (error) throw error;

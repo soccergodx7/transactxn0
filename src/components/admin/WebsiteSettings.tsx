@@ -378,12 +378,13 @@ export const WebsiteSettings = () => {
         // Email Provider Settings
         resendEnabled: formData.resendEnabled,
         smtpEnabled: formData.smtpEnabled,
-        smtpHost: formData.smtpHost || null,
+        // Pass SMTP fields as-is - the hook will filter out empty values
+        smtpHost: formData.smtpHost,
         smtpPort: formData.smtpPort,
-        smtpUsername: formData.smtpUsername || null,
-        smtpPassword: formData.smtpPassword || null,
-        smtpFromEmail: formData.smtpFromEmail || null,
-        smtpFromName: formData.smtpFromName || null,
+        smtpUsername: formData.smtpUsername,
+        smtpPassword: formData.smtpPassword,
+        smtpFromEmail: formData.smtpFromEmail,
+        smtpFromName: formData.smtpFromName,
         smtpUseSsl: formData.smtpUseSsl,
         // Receipt Customization Settings
         receiptHeaderColor: formData.receiptHeaderColor,
@@ -393,7 +394,7 @@ export const WebsiteSettings = () => {
         receiptShowWatermark: formData.receiptShowWatermark,
         receiptWatermarkText: formData.receiptWatermarkText,
         receiptFooterDisclaimer: formData.receiptFooterDisclaimer,
-        receiptCustomMessage: formData.receiptCustomMessage || null,
+        receiptCustomMessage: formData.receiptCustomMessage,
         receiptReferencePrefix: formData.receiptReferencePrefix,
       });
 
