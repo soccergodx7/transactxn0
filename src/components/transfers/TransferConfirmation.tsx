@@ -30,6 +30,8 @@ interface TransferConfirmationProps {
     toAccount?: string;
     recipientName?: string;
     bankName?: string;
+    bankAddress?: string;
+    correspondentBank?: string;
     routingCode?: string;
     timestamp: string;
     status: string;
@@ -85,6 +87,8 @@ export const TransferConfirmation = ({
           recipientName: transferData.recipientName,
           recipientAccount: transferData.recipientAccount,
           bankName: transferData.bankName,
+          bankAddress: transferData.bankAddress,
+          correspondentBank: transferData.correspondentBank,
           routingCode: transferData.routingCode,
           swiftCode: transferData.swiftCode,
           iban: transferData.iban,

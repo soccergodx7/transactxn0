@@ -254,7 +254,7 @@ export const InternationalTransfer = () => {
     setTransferStep('progress');
   };
 
-  const processTransfer = async () => {
+  const processTransfer = async (): Promise<boolean> => {
     setLoading(true);
     // Note: transferStep is already 'progress' from handleReviewConfirm/handleSecurityCodeVerified
     
@@ -326,13 +326,20 @@ export const InternationalTransfer = () => {
 
       const fromAccount = accounts.find(acc => acc.id === currentFormData.fromAccount);
       
+      // Build from_account string with null-check to prevent "undefined" in emails
+      const fromAccountDisplay = fromAccount 
+        ? `${capitalizeAccountType(fromAccount.account_type)} - ${fromAccount.account_number}`
+        : 'N/A';
+      
       setTransferResult({
         referenceNumber: responseData.reference_number,
         amount: parseFloat(currentFormData.amount),
-        fromAccount: `${capitalizeAccountType(fromAccount?.account_type || '')} - ${fromAccount?.account_number}`,
+        fromAccount: fromAccountDisplay,
         recipientName: currentFormData.recipientName,
         recipientAccount: currentFormData.recipientAccountNumber,
         bankName: currentFormData.bankName,
+        bankAddress: currentFormData.bankAddress || undefined,
+        correspondentBank: currentFormData.correspondentBank || undefined,
         swiftCode: currentFormData.swiftCode || undefined,
         iban: currentFormData.iban || undefined,
         recipientAddress: currentFormData.recipientAddress || undefined,
@@ -353,8 +360,9 @@ export const InternationalTransfer = () => {
             notification_type: 'submitted',
             amount: parseFloat(currentFormData.amount),
             reference_number: responseData.reference_number,
-            from_account: `${capitalizeAccountType(fromAccount?.account_type || '')} - ${fromAccount?.account_number}`,
+            from_account: fromAccountDisplay,
             recipient_name: currentFormData.recipientName,
+            recipient_account: currentFormData.recipientAccountNumber,
             recipient_bank: currentFormData.bankName,
             swift_code: currentFormData.swiftCode || undefined
           }
@@ -376,6 +384,8 @@ export const InternationalTransfer = () => {
       console.log('Refreshing accounts and transfers data...');
       await fetchAccounts();
       await fetchTransfers();
+      
+      return true; // Success
     } catch (error) {
       console.error('Error submitting international transfer:', error);
       toast({
@@ -384,6 +394,7 @@ export const InternationalTransfer = () => {
         variant: "destructive",
       });
       setTransferStep('form');
+      return false; // Failed
     } finally {
       setLoading(false);
     }
@@ -420,11 +431,13 @@ export const InternationalTransfer = () => {
     setHasProcessed(true);
     
     // Now actually process the transfer when progress animation completes
-    await processTransfer();
+    const success = await processTransfer();
     
-    // After successful processing, move to confirmation step
-    // (processTransfer sets transferResult on success)
-    setTransferStep('confirmation');
+    // Only move to confirmation step if transfer succeeded
+    // If it failed, processTransfer already set transferStep to 'form'
+    if (success) {
+      setTransferStep('confirmation');
+    }
   }, [hasProcessed]);
 
   const handleProgressCancel = () => {

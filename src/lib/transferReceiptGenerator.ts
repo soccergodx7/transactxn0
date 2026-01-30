@@ -9,6 +9,8 @@ interface TransferReceiptData {
   recipientName?: string;
   recipientAccount?: string;
   bankName?: string;
+  bankAddress?: string;
+  correspondentBank?: string;
   routingCode?: string;
   swiftCode?: string;
   iban?: string;
@@ -330,6 +332,14 @@ export const generateTransferReceipt = async (
     }
     
     if (data.transactionType === 'international') {
+      // Add bank address for international transfers
+      if (data.bankAddress) {
+        accountDetails.push(['Bank Address', data.bankAddress]);
+      }
+      // Add correspondent bank if provided
+      if (data.correspondentBank) {
+        accountDetails.push(['Correspondent Bank', data.correspondentBank]);
+      }
       if (data.swiftCode) {
         accountDetails.push(['SWIFT/BIC Code', data.swiftCode]);
       }
