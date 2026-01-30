@@ -1,129 +1,107 @@
 
+# Plan: Fix Persistent Email Settings Issue
 
-# Plan: Fix Settings Being Automatically Changed
+## Problem Summary
 
-## Problem Identified
-
-The `get_website_settings()` RPC call occasionally fails with "Access denied. Admin role required." (confirmed in database logs). When this happens:
-
-1. The `useWebsiteSettings` hook falls back to default values (`emailAlertsEnabled: false`, `smtpEnabled: false`, `resendEnabled: false`)
-2. The `WebsiteSettings` component updates its form state with these wrong defaults
-3. When the admin toggles ANY setting, the autosave sends ALL form values (including the wrong defaults) to the database
-4. This overwrites the correct values with the defaults
+When an admin logs out and logs back in (or accesses from a different browser), the Transactional Emails setting reverts to disabled and the Email Provider Configuration shows no selected provider. The database has the correct values, but the UI initializes with wrong defaults.
 
 ## Root Cause
 
-In `useWebsiteSettings.tsx`, when fetching settings:
-- Public settings are fetched first and work correctly
-- Admin-only settings are fetched second
-- If the admin call fails, sensitive settings are set to default values (all `false`)
-- These defaults are then used by the form and can be saved on any toggle action
+1. **Wrong Default Values**: Both `useWebsiteSettings.tsx` and `WebsiteSettings.tsx` have hardcoded defaults with `smtpEnabled: false`, `resendEnabled: false`, and `emailAlertsEnabled: false`
+
+2. **Race Condition on Login**: When an admin logs in, the `get_website_settings()` RPC call may fail temporarily (auth token not yet fully validated). When this happens, the system falls back to the wrong defaults.
+
+3. **Form Syncs with Bad Defaults**: The form state syncs with these incorrect default values, and if the admin toggles any setting, all values (including the wrong defaults) get saved to the database.
+
+---
 
 ## Solution
 
-Preserve the current values from the database during refetches when the admin call fails. Only use defaults on initial load when no data exists yet.
+### File 1: `src/hooks/useWebsiteSettings.tsx`
+
+**Change the DEFAULT_SETTINGS** to match the user's requirements:
+
+| Setting | Current Default | New Default |
+|---------|----------------|-------------|
+| `emailAlertsEnabled` | `false` | `true` |
+| `smtpEnabled` | `false` | `true` |
+| `resendEnabled` | `false` | `false` |
+
+This ensures that if defaults are used, they match the expected configuration.
+
+**Lines to change:**
+- Line 57: `emailAlertsEnabled: false,` → `emailAlertsEnabled: true,`
+- Line 62: `smtpEnabled: false,` → `smtpEnabled: true,`
+- Line 70 remains: `resendEnabled: false,` (unchanged)
+
+Also update the fallback values in `fetchSettings()`:
+- Line 107: `emailAlertsEnabled: settingsRef.current?.emailAlertsEnabled ?? false,` → `... ?? true`
+- Line 113: `smtpEnabled: settingsRef.current?.smtpEnabled ?? false,` → `... ?? true`
+- Line 121 remains: `resendEnabled: settingsRef.current?.resendEnabled ?? false,` (unchanged - false is correct)
 
 ---
 
-## File Changes
+### File 2: `src/components/admin/WebsiteSettings.tsx`
 
-### 1. `src/hooks/useWebsiteSettings.tsx`
+**Change the initial formData state** to match the new defaults:
 
-**Change the fetchSettings function to preserve existing values when admin call fails:**
+| Setting | Current Default | New Default |
+|---------|----------------|-------------|
+| `emailAlertsEnabled` | `false` | `true` |
+| `smtpEnabled` | `false` | `true` |
+| `resendEnabled` | `false` | `false` |
 
-Current approach (problematic):
+**Lines to change:**
+- Line 30: `emailAlertsEnabled: false,` → `emailAlertsEnabled: true,`
+- Line 36: `resendEnabled: false,` → remains `false`
+- Line 37: `smtpEnabled: false,` → `smtpEnabled: true,`
+
+**Improve the guard in useEffect (lines 71-83):**
+
+Current guard logic checks if settings have a provider enabled. This is insufficient because on RPC failure, settings will have all false values. 
+
+Update the guard to be more robust:
+- Skip form updates if `isLoading` is true
+- Skip form updates if settings appear to be stale (smtpEnabled, resendEnabled, and emailAlertsEnabled are all false, which is unlikely for a real configuration)
+
 ```text
-1. Fetch public settings
-2. Set base settings with hardcoded defaults for admin fields
-3. Try to fetch admin settings
-4. If admin call fails, keep hardcoded defaults (false)
-```
-
-New approach:
-```text
-1. Fetch public settings
-2. Set base settings, using EXISTING settings state as defaults for admin fields
-3. Try to fetch admin settings
-4. If admin call fails, preserve existing values instead of using hardcoded defaults
-```
-
-**Specific changes:**
-
-Line 101: Change from `emailAlertsEnabled: false` to `emailAlertsEnabled: settings?.emailAlertsEnabled ?? false`
-
-Lines 107-115: Change from hardcoded `false` defaults to:
-```typescript
-smtpEnabled: settings?.smtpEnabled ?? false,
-smtpHost: settings?.smtpHost ?? null,
-smtpPort: settings?.smtpPort ?? 587,
-smtpUsername: settings?.smtpUsername ?? null,
-smtpPassword: settings?.smtpPassword ?? null,
-smtpFromEmail: settings?.smtpFromEmail ?? null,
-smtpFromName: settings?.smtpFromName ?? null,
-smtpUseSsl: settings?.smtpUseSsl ?? true,
-resendEnabled: settings?.resendEnabled ?? false,
-```
-
-This ensures that if the admin call fails during a refetch, the existing correct values are preserved.
-
----
-
-### 2. `src/components/admin/WebsiteSettings.tsx`
-
-**Add a guard to prevent autosave when settings are still loading or incomplete:**
-
-Add a check before autosave to ensure we have valid admin settings:
-
-```typescript
-const autoSaveToggle = async (updatedFormData: typeof formData) => {
-  // Guard: Don't autosave if we don't have valid admin settings
-  // (smtpEnabled and resendEnabled should not both be false unless intentionally set)
-  if (!settings?.smtpEnabled && !settings?.resendEnabled && 
-      (updatedFormData.smtpEnabled || updatedFormData.resendEnabled)) {
-    // Settings context may have stale defaults, skip autosave
-    console.warn('Skipping autosave: settings may not have admin data loaded');
+// Enhanced guard logic
+if (settings) {
+  // If all admin-controlled email settings are false, this likely means
+  // the admin RPC failed and we have stale defaults - skip update
+  const looksLikeStaleDefaults = !settings.smtpEnabled && !settings.resendEnabled && !settings.emailAlertsEnabled;
+  const formHasValidConfig = formData.smtpEnabled || formData.resendEnabled;
+  
+  if (looksLikeStaleDefaults && formHasValidConfig) {
+    console.warn('Skipping form update: settings appear to be stale defaults');
     return;
   }
-  // ... rest of function
-};
-```
-
-**Also add a check in the useEffect to prevent updating formData with stale/default values:**
-
-```typescript
-useEffect(() => {
-  if (settings) {
-    // Only update form if we have valid admin settings loaded
-    // Check if at least one email provider is enabled (admin settings were loaded)
-    const hasAdminSettings = settings.smtpEnabled || settings.resendEnabled;
-    
-    if (!hasAdminSettings && formData.smtpEnabled) {
-      // Don't overwrite valid form data with bad defaults
-      console.warn('Skipping form update: admin settings not loaded');
-      return;
-    }
-    
-    setFormData({...});
-  }
-}, [settings, ...]);
+  
+  // Proceed with form update...
+}
 ```
 
 ---
 
-## Summary
+## Summary of Changes
 
 | File | Change | Purpose |
 |------|--------|---------|
-| `useWebsiteSettings.tsx` | Use existing state as fallback instead of hardcoded defaults | Preserve correct values when admin RPC fails |
-| `WebsiteSettings.tsx` | Add guards to prevent saving incomplete data | Prevent autosave from overwriting with bad defaults |
+| `useWebsiteSettings.tsx` | Update DEFAULT_SETTINGS to have `emailAlertsEnabled: true`, `smtpEnabled: true` | Correct fallback defaults |
+| `useWebsiteSettings.tsx` | Update fallback values in `fetchSettings()` | Preserve correct values on RPC failure |
+| `WebsiteSettings.tsx` | Update initial formData state | Match expected defaults |
+| `WebsiteSettings.tsx` | Improve useEffect guard | Prevent syncing stale defaults to form |
 
-## Alternative Approach (Simpler)
+## Expected Behavior After Fix
 
-Instead of the above, we could simply ensure at least one email provider is always set in the defaults:
+1. **New installations**: Will default to Custom SMTP enabled and Transactional Emails enabled
+2. **Existing installations**: Database values will be preserved; if admin RPC fails, the system defaults to SMTP+Transactional enabled rather than all disabled
+3. **Session persistence**: Settings will remain consistent across browser sessions and devices because the defaults now match the expected configuration
 
-In `useWebsiteSettings.tsx`, change line 115 from `resendEnabled: false` to `resendEnabled: true` - making Resend the default fallback. This matches the behavior in `handleInputChange` where disabling one provider enables the other.
+## Testing
 
-However, this doesn't fully solve the issue because `emailAlertsEnabled` would still reset to `false`.
-
-The recommended approach is the first solution: preserve existing state values as fallbacks during refetches.
-
+After implementation, verify by:
+1. Setting Transactional Emails to Enabled and Custom SMTP as provider
+2. Logging out of admin console
+3. Logging back in from same browser - settings should persist
+4. Logging in from different browser/incognito - settings should still be correct
