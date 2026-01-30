@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -90,6 +90,14 @@ export const InternationalTransfer = () => {
   // Security code for transfers state
   const [securityCodeRequired, setSecurityCodeRequired] = useState(false);
   const [showSecurityCodeModal, setShowSecurityCodeModal] = useState(false);
+
+  // Ref to track current form data for async callbacks (prevents stale closure issues)
+  const formDataRef = useRef(formData);
+  
+  // Keep ref in sync with state
+  useEffect(() => {
+    formDataRef.current = formData;
+  }, [formData]);
 
   useEffect(() => {
     if (user) {
@@ -250,12 +258,15 @@ export const InternationalTransfer = () => {
     setLoading(true);
     // Note: transferStep is already 'progress' from handleReviewConfirm/handleSecurityCodeVerified
     
+    // Use ref to get current form data - prevents stale closure issues with async callbacks
+    const currentFormData = formDataRef.current;
+    
     try {
-      const amount = parseFloat(formData.amount);
+      const amount = parseFloat(currentFormData.amount);
       
       // First check transfer limit
       const { data: limitCheck, error: limitError } = await (supabase as any).rpc('check_transfer_limit', {
-        p_account_id: formData.fromAccount,
+        p_account_id: currentFormData.fromAccount,
         p_amount: amount
       });
 
@@ -275,29 +286,29 @@ export const InternationalTransfer = () => {
 
       console.log('Processing international transfer:', {
         user_id: user?.id,
-        from_account_id: formData.fromAccount,
+        from_account_id: currentFormData.fromAccount,
         amount: amount,
-        recipient_name: formData.recipientName
+        recipient_name: currentFormData.recipientName
       });
 
       // Call the secure database function to process the transfer
       const { data, error } = await (supabase as any)
         .rpc('process_international_transfer', {
           p_user_id: user?.id,
-          p_account_id: formData.fromAccount,
-          p_amount: parseFloat(formData.amount),
-          p_recipient_name: formData.recipientName,
-          p_recipient_account: formData.recipientAccountNumber,
-          p_bank_name: formData.bankName,
+          p_account_id: currentFormData.fromAccount,
+          p_amount: parseFloat(currentFormData.amount),
+          p_recipient_name: currentFormData.recipientName,
+          p_recipient_account: currentFormData.recipientAccountNumber,
+          p_bank_name: currentFormData.bankName,
           p_recipient_country: 'International',
           p_currency: 'USD',
-          p_purpose: formData.purposeOfTransfer || null,
-          p_swift_code: formData.swiftCode || null,
-          p_iban: formData.iban || null,
-          p_correspondent_bank: formData.correspondentBank || null,
-          p_bank_address: formData.bankAddress || null,
-          p_recipient_address: formData.recipientAddress || null,
-          p_priority: formData.priority || 'normal'
+          p_purpose: currentFormData.purposeOfTransfer || null,
+          p_swift_code: currentFormData.swiftCode || null,
+          p_iban: currentFormData.iban || null,
+          p_correspondent_bank: currentFormData.correspondentBank || null,
+          p_bank_address: currentFormData.bankAddress || null,
+          p_recipient_address: currentFormData.recipientAddress || null,
+          p_priority: currentFormData.priority || 'normal'
         });
 
       if (error) {
@@ -313,24 +324,24 @@ export const InternationalTransfer = () => {
 
       console.log('Transfer created successfully - amount debited from account:', data);
 
-      const fromAccount = accounts.find(acc => acc.id === formData.fromAccount);
+      const fromAccount = accounts.find(acc => acc.id === currentFormData.fromAccount);
       
       setTransferResult({
         referenceNumber: responseData.reference_number,
-        amount: parseFloat(formData.amount),
+        amount: parseFloat(currentFormData.amount),
         fromAccount: `${capitalizeAccountType(fromAccount?.account_type || '')} - ${fromAccount?.account_number}`,
-        recipientName: formData.recipientName,
-        recipientAccount: formData.recipientAccountNumber,
-        bankName: formData.bankName,
-        swiftCode: formData.swiftCode || undefined,
-        iban: formData.iban || undefined,
-        recipientAddress: formData.recipientAddress || undefined,
+        recipientName: currentFormData.recipientName,
+        recipientAccount: currentFormData.recipientAccountNumber,
+        bankName: currentFormData.bankName,
+        swiftCode: currentFormData.swiftCode || undefined,
+        iban: currentFormData.iban || undefined,
+        recipientAddress: currentFormData.recipientAddress || undefined,
         recipientCountry: 'International',
-        description: formData.purposeOfTransfer || undefined,
+        description: currentFormData.purposeOfTransfer || undefined,
         currency: 'USD',
         timestamp: new Date().toLocaleString(),
         status: 'submitted',
-        priority: formData.priority
+        priority: currentFormData.priority
       });
 
       // Send email notification for transfer submission
@@ -340,12 +351,12 @@ export const InternationalTransfer = () => {
             user_id: user?.id,
             transfer_type: 'international',
             notification_type: 'submitted',
-            amount: parseFloat(formData.amount),
+            amount: parseFloat(currentFormData.amount),
             reference_number: responseData.reference_number,
             from_account: `${capitalizeAccountType(fromAccount?.account_type || '')} - ${fromAccount?.account_number}`,
-            recipient_name: formData.recipientName,
-            recipient_bank: formData.bankName,
-            swift_code: formData.swiftCode || undefined
+            recipient_name: currentFormData.recipientName,
+            recipient_bank: currentFormData.bankName,
+            swift_code: currentFormData.swiftCode || undefined
           }
         });
         console.log('International transfer submission notification email sent');
@@ -357,7 +368,7 @@ export const InternationalTransfer = () => {
       // Show success message confirming debit
       toast({
         title: "Transfer Submitted Successfully",
-        description: `${formatCurrencyAmount(parseFloat(formData.amount), fromAccount?.currency || 'USD')} has been debited from your account and is pending approval.`,
+        description: `${formatCurrencyAmount(parseFloat(currentFormData.amount), fromAccount?.currency || 'USD')} has been debited from your account and is pending approval.`,
         variant: "default",
       });
 
