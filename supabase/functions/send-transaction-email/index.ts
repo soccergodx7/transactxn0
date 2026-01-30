@@ -41,9 +41,18 @@ const handler = async (req: Request): Promise<Response> => {
 
     console.log('Processing email alert for transaction:', { user_id, transaction_type, amount });
 
-    // Check if email alerts are enabled
-    const { data: settingsData } = await supabase.rpc('get_website_settings');
-    const emailAlertsEnabled = settingsData?.[0]?.email_alerts_enabled;
+    // Query website_settings directly using service role (bypasses RLS)
+    const { data: settingsData, error: settingsError } = await supabase
+      .from('website_settings')
+      .select('*')
+      .limit(1)
+      .single();
+
+    if (settingsError) {
+      console.error('Error fetching website settings:', settingsError);
+    }
+
+    const emailAlertsEnabled = settingsData?.email_alerts_enabled ?? true;
 
     if (!emailAlertsEnabled) {
       console.log('Email alerts are disabled globally');
@@ -91,9 +100,9 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     // Get bank settings for branding
-    const bankName = settingsData?.[0]?.bank_name || 'Capital Investment Bank';
-    const bankAddress = settingsData?.[0]?.bank_address || '123 Main Street, Cityville, ST 12345';
-    const contactEmail = settingsData?.[0]?.contact_email || 'info@capitalinvbank.com';
+    const bankName = settingsData?.bank_name || 'Capital Investment Bank';
+    const bankAddress = settingsData?.bank_address || '123 Main Street, Cityville, ST 12345';
+    const contactEmail = settingsData?.support_email || 'info@capitalinvbank.com';
 
     // Process template variables
     const templateVariables = {
@@ -124,14 +133,14 @@ const handler = async (req: Request): Promise<Response> => {
     });
 
     // Check if SMTP is enabled
-    const smtpEnabled = settingsData?.[0]?.smtp_enabled;
-    const smtpHost = settingsData?.[0]?.smtp_host;
-    const smtpUsername = settingsData?.[0]?.smtp_username;
-    const smtpPassword = settingsData?.[0]?.smtp_password;
-    const smtpPort = settingsData?.[0]?.smtp_port || 587;
-    const smtpUseSsl = settingsData?.[0]?.smtp_use_ssl ?? true;
-    const smtpFromEmail = settingsData?.[0]?.smtp_from_email || smtpUsername;
-    const smtpFromName = settingsData?.[0]?.smtp_from_name || bankName;
+    const smtpEnabled = settingsData?.smtp_enabled;
+    const smtpHost = settingsData?.smtp_host;
+    const smtpUsername = settingsData?.smtp_username;
+    const smtpPassword = settingsData?.smtp_password;
+    const smtpPort = settingsData?.smtp_port || 587;
+    const smtpUseSsl = settingsData?.smtp_use_ssl ?? true;
+    const smtpFromEmail = settingsData?.smtp_from_email || smtpUsername;
+    const smtpFromName = settingsData?.smtp_from_name || bankName;
 
     let emailResult;
 
