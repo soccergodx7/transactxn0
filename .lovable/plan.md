@@ -1,153 +1,125 @@
 
-# Plan: Fix Duplicate Emails and Replace Password with Security Code
+# Plan: Standardize Email Template Variable Processing
 
-## Overview
+## Problem Summary
 
-This plan addresses two issues:
-1. Eliminating duplicate approval emails by removing the redundant email call from the frontend
-2. Replacing password fields in the application form with a 10-digit security code that will be enabled upon account approval
+The email notification system has inconsistent variable placeholder handling, causing some template variables to display incorrectly (e.g., `{{bank_name}}` showing literally instead of being replaced with the actual bank name).
 
-## Issue 1: Fix Duplicate Approval Emails
-
-### Root Cause
-Two separate calls to `send-application-decision` are being made:
-- The `approve-account-application` edge function sends the approval email with the temporary password (correct)
-- The `ApplicationDetailsDialog.tsx` frontend component makes a second call after approval succeeds (duplicate)
-
-### Solution
-Remove the redundant email call from `ApplicationDetailsDialog.tsx`. The edge function already handles sending the single approval email with all necessary details including the temporary password.
-
-### Files to Modify
-| File | Change |
-|------|--------|
-| `src/components/admin/users/ApplicationDetailsDialog.tsx` | Remove the `send-application-decision` function call (lines 148-164) |
+**Root Causes:**
+1. Templates in the database use mixed formats (`{variable}` vs `{{variable}}`)
+2. Edge functions have inconsistent variable replacement logic
+3. The admin template editor only inserts single-brace format
 
 ---
 
-## Issue 2: Replace Password Fields with Security Code
+## Solution: Dual-Format Support Everywhere
 
-### Current State
-- The application form collects password + confirmPassword in the Security step
-- Passwords are validated client-side but never stored (password_hash is set to null)
-- A server-generated password is sent via email on approval
+Rather than updating all templates in the database (which would require a complex migration and risk breaking existing customizations), the fix will ensure **all edge functions and frontend components support both `{variable}` and `{{variable}}` formats** consistently.
 
-### New Behavior
-1. User enters a 10-digit numeric security code during application instead of password
-2. The security code is stored securely (hashed) in the application record
-3. Upon approval:
-   - A temporary password is still generated server-side and sent via email
-   - The user's security code is enabled for login verification
-   - A `must_change_password` flag is set to force password change on first login
-4. User can disable security code login later in their Security settings
+---
 
-### Database Changes
+## Files to Modify
 
-#### Add security_code column to account_applications
-```sql
-ALTER TABLE account_applications ADD COLUMN security_code_hash text;
+### 1. `supabase/functions/send-application-verification/index.ts`
+**Problem:** Only replaces `{{variable}}` format, missing single-brace support
+**Fix:** Add both replacement patterns for all variables
+
+```text
+Current (lines 91-98):
+  emailSubject = templateData.subject_template
+    .replace(/\{\{bank_name\}\}/g, effectiveBankName);
+  emailHtml = templateData.html_template
+    .replace(/\{\{bank_name\}\}/g, effectiveBankName)
+    .replace(/\{\{verification_code\}\}/g, verificationCode)
+    ...
+
+New approach:
+  Create a unified replacement function that handles both formats
+  for all variables: bank_name, verification_code, expiry_time, applicant_email
 ```
 
-#### Add must_change_password flag to user_security
-```sql
-ALTER TABLE user_security ADD COLUMN must_change_password boolean DEFAULT false;
+### 2. `supabase/functions/send-transaction-email/index.ts`
+**Problem:** Only replaces `{variable}` format (lines 118-122)
+**Fix:** Add dual-format replacement using regex for both patterns
+
+```text
+Current (lines 118-122):
+  Object.entries(templateVariables).forEach(([key, value]) => {
+    const regex = new RegExp(`{${key}}`, 'g');
+    processedSubject = processedSubject.replace(regex, value);
+    processedHtml = processedHtml.replace(regex, value);
+  });
+
+New approach:
+  Add a second regex for {{variable}} format
 ```
 
-### Frontend Changes
+### 3. `supabase/functions/send-transfer-notification/index.ts`
+**Problem:** Only replaces `{variable}` format (lines 137-141)
+**Fix:** Same dual-format replacement approach
 
-#### 1. Update SecurityStep.tsx
-- Remove password and confirmPassword fields
-- Add a single 10-digit numeric security code input using InputOTP component
-- Add a confirmation input for the security code
-- Update section title from "Internet Banking Credentials" to "Security Code Setup"
-- Add explanatory text about the security code purpose
+### 4. `src/components/admin/email-templates/TemplatePreview.tsx`
+**Problem:** Only replaces `{variable}` format (lines 49-55)
+**Fix:** Add dual-format replacement for template preview rendering
 
-#### 2. Update accountApplicationSchema.ts
-- Remove password and confirmPassword validation
-- Add securityCode validation (exactly 10 digits, numeric only)
-- Add confirmSecurityCode with matching validation
+```text
+Current (lines 49-55):
+  const processTemplate = (template: string) => {
+    let processed = template;
+    Object.entries(sampleData).forEach(([key, value]) => {
+      const regex = new RegExp(`{${key}}`, 'g');
+      processed = processed.replace(regex, value);
+    });
+    return processed;
+  };
 
-#### 3. Update types/accountApplication.ts (Security interface)
-- Remove password and confirmPassword fields
-- Add securityCode and confirmSecurityCode fields
-
-#### 4. Update AccountApplication.tsx
-- Update default values for security form (remove password fields, add security code fields)
-- Update reset function accordingly
-
-#### 5. Remove PasswordStrengthMeter reference
-- Remove import from SecurityStep.tsx (no longer needed)
-
-### Backend Changes
-
-#### 1. Update process-account-application edge function
-- Accept and hash the security code from the application
-- Store the hashed security code in account_applications.security_code_hash
-
-#### 2. Update approve-account-application edge function
-- When creating user_security record, enable security_code_enabled and set the security_code_hash from the application
-- Set must_change_password = true on the user_security record
-
-#### 3. Update Auth.tsx (Login Flow)
-- After successful login, check if user has must_change_password = true
-- If true, redirect to a password change flow before allowing access to dashboard
-- After password change, set must_change_password = false
-
-### Files to Create/Modify
-
-| File | Action | Description |
-|------|--------|-------------|
-| DB Migration | Create | Add security_code_hash to account_applications, must_change_password to user_security |
-| `src/components/account-application/SecurityStep.tsx` | Modify | Replace password fields with 10-digit security code OTP inputs |
-| `src/lib/accountApplicationSchema.ts` | Modify | Replace password validation with security code validation |
-| `src/types/accountApplication.ts` | Modify | Update Security interface |
-| `src/pages/AccountApplication.tsx` | Modify | Update form defaults |
-| `supabase/functions/process-account-application/index.ts` | Modify | Hash and store security code |
-| `supabase/functions/approve-account-application/index.ts` | Modify | Enable security code on approval, set must_change_password |
-| `src/pages/Auth.tsx` | Modify | Add password change redirect after first login |
-| `src/components/admin/users/ApplicationDetailsDialog.tsx` | Modify | Remove duplicate email call |
+New approach:
+  Add regex for {{variable}} format as well
+```
 
 ---
 
-## User Flow After Implementation
+## Implementation Details
 
-### Account Application Flow
-1. User fills out application form
-2. In the Security step, user creates a 10-digit numeric security code
-3. Application is submitted with hashed security code stored in database
-4. Admin approves application
-5. User receives single email with:
-   - Account number
-   - Login email/username
-   - Temporary password
-   - Notification that security code is enabled
+### Unified Variable Replacement Pattern
 
-### First Login Flow
-1. User logs in with email/username + temporary password
-2. If security code is enabled, user enters their security code
-3. System detects `must_change_password = true`
-4. User is redirected to mandatory password change screen
-5. After changing password, `must_change_password` is set to false
-6. User proceeds to dashboard
+All edge functions will use this consistent approach:
 
-### Security Code Management
-- Users can disable security code for login in Security settings
-- Users can keep security code enabled for transfers only
-- Security code remains as an additional authentication layer
+```typescript
+// Replace template variables (handle both {var} and {{var}} formats)
+Object.entries(templateVariables).forEach(([key, value]) => {
+  const singleBrace = new RegExp(`\\{${key}\\}`, 'g');
+  const doubleBrace = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
+  processedSubject = processedSubject.replace(singleBrace, value).replace(doubleBrace, value);
+  processedHtml = processedHtml.replace(singleBrace, value).replace(doubleBrace, value);
+});
+```
+
+### Edge Functions Already Correctly Handling Both Formats
+These functions already implement dual-format replacement and require no changes:
+- `send-application-decision/index.ts` (lines 77-128)
+- `process-account-application/index.ts` (lines 148-166)
+- `send-crypto-deposit-email/index.ts` (lines 112-117)
+- `send-email-2fa/index.ts` (lines 195-199)
 
 ---
 
-## Technical Notes
+## Summary of Changes
 
-### Security Code Format
-- Exactly 10 digits (0-9)
-- Stored as bcrypt hash using pgcrypto
-- Uses existing `toggle_security_code` and `verify_security_code` database functions
+| File | Current Issue | Fix |
+|------|---------------|-----|
+| `send-application-verification/index.ts` | Only `{{var}}` | Add `{var}` support |
+| `send-transaction-email/index.ts` | Only `{var}` | Add `{{var}}` support |
+| `send-transfer-notification/index.ts` | Only `{var}` | Add `{{var}}` support |
+| `TemplatePreview.tsx` | Only `{var}` | Add `{{var}}` support for preview |
 
-### Password Security
-- Temporary password is still generated server-side (14 characters, cryptographically secure)
-- Never stored in application record
-- Sent only via email
+---
 
-### Backward Compatibility
-- Existing pending applications without security_code_hash will still work
-- Admin can still approve them (security code will not be enabled)
+## Testing Recommendations
+
+After implementation:
+1. Test sending account application verification email
+2. Test application approval email
+3. Test transaction credit/debit alerts
+4. Test transfer notification emails (domestic and international)
+5. Verify template preview in admin console shows variables correctly for both formats
