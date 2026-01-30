@@ -1,197 +1,153 @@
 
 
-# Fix Plan: Same Bank Transfer Account Lookup
+# Fix Plan: Same Bank Transfer Progress Modal and Transaction Recording
 
 ## Problem Summary
-When a user attempts to do a Same Bank Transfer and enters a recipient's account number, the form shows "Account not found" even though the account exists. The Account Holder Name field is not auto-populated because the lookup query returns no results.
 
-## Root Cause
+Two issues identified in the Same Bank Transfer flow:
 
-The `accounts` table has Row-Level Security (RLS) policies that restrict users to only viewing their **own** accounts:
+1. **"undefined → undefined" Display**: The Transfer Progress Modal shows `fromAccountType → toAccountType` for internal transfers, but the Same Bank Transfer form doesn't pass these values. It only passes `recipientName`.
 
+2. **Transaction Not Posted**: The `process_intrabank_transfer` database function only creates a record in the `transfers` table but NOT in the `transactions` table. This causes:
+   - The dialog appears stuck because the confirmation page may wait for transaction data
+   - Transaction history doesn't show the transfer
+
+---
+
+## Root Cause Analysis
+
+### Issue 1: Undefined Display
+
+**TransferProgressModal.tsx (lines 313-314):**
+```typescript
+{transferType === 'internal' ? (
+  `${transferData.fromAccountType} → ${transferData.toAccountType}`
+) : (
+  `To ${transferData.recipientName || 'Recipient'}`
+)}
+```
+
+**IntraBankTransferForm.tsx (lines 462-465):**
+```typescript
+transferData={{
+  amount: parseDecimalAmount(formData.amount),
+  recipientName: recipientName || undefined,
+  // Missing: fromAccountType, toAccountType
+}}
+```
+
+The modal logic assumes `internal` transfers always have account types (for "Between My Accounts" transfers), but Same Bank Transfers are also passed as `internal` type with a `recipientName` instead.
+
+### Issue 2: Missing Transaction Records
+
+**process_intrabank_transfer function (lines 127-135):**
 ```sql
--- Current RLS policy
-Policy: Users can view own accounts
-Command: SELECT
-Using Expression: (auth.uid() = user_id)
+-- Create transfer record
+INSERT INTO transfers (from_account_id, to_account_id, amount, description, status, reference_number)
+VALUES (...)
 ```
 
-When the user `grabm0n3yz@gmail.com` attempts to look up account `CHK-000588232404` (owned by `icheckmymails@proton.me`), the query in `IntraBankTransferForm.tsx` returns no results because RLS blocks access to other users' accounts.
+The function only inserts into `transfers` table but NOT into `transactions` table. The transactions table is what feeds the transaction history page.
 
-**Current code (lines 89-94):**
-```javascript
-const { data, error } = await supabase
-  .from("accounts")
-  .select("id, user_id, currency")
-  .eq("account_number", formData.recipientAccountNumber)
-  .eq("status", "active")
-  .maybeSingle();
-```
-
-This query fails silently due to RLS, returning `null` for `data`.
+---
 
 ## Technical Solution
 
-### Step 1: Create a Database Function for Recipient Lookup
+### Fix 1: Update TransferProgressModal Display Logic
 
-Create a `SECURITY DEFINER` function that allows authenticated users to look up **limited** recipient account information without exposing sensitive data like balances:
-
-```sql
-CREATE OR REPLACE FUNCTION lookup_intrabank_recipient(
-  p_account_number TEXT
-)
-RETURNS JSONB
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = 'public'
-AS $$
-DECLARE
-  v_account_id UUID;
-  v_user_id UUID;
-  v_currency TEXT;
-  v_full_name TEXT;
-  v_caller_id UUID;
-BEGIN
-  -- Get the calling user's ID
-  v_caller_id := auth.uid();
-  
-  IF v_caller_id IS NULL THEN
-    RETURN jsonb_build_object('success', false, 'error', 'Not authenticated');
-  END IF;
-  
-  -- Look up the account
-  SELECT id, user_id, currency
-  INTO v_account_id, v_user_id, v_currency
-  FROM accounts
-  WHERE account_number = p_account_number
-    AND status = 'active'
-    AND hidden = false;
-  
-  IF v_account_id IS NULL THEN
-    RETURN jsonb_build_object('success', false, 'error', 'Account not found');
-  END IF;
-  
-  -- Check if it's the caller's own account
-  IF v_user_id = v_caller_id THEN
-    RETURN jsonb_build_object(
-      'success', false, 
-      'error', 'Cannot transfer to your own account. Use "Between My Accounts" instead.'
-    );
-  END IF;
-  
-  -- Get the account holder's name
-  SELECT full_name INTO v_full_name
-  FROM profiles
-  WHERE id = v_user_id;
-  
-  IF v_full_name IS NULL THEN
-    RETURN jsonb_build_object('success', false, 'error', 'Account holder not found');
-  END IF;
-  
-  -- Return limited information (no balance, just what's needed)
-  RETURN jsonb_build_object(
-    'success', true,
-    'account_id', v_account_id,
-    'full_name', v_full_name,
-    'currency', v_currency
-  );
-END;
-$$;
-```
-
-This function:
-- Uses `SECURITY DEFINER` to bypass RLS
-- Only returns the account ID, holder name, and currency (no balance exposure)
-- Validates the caller is authenticated
-- Prevents transfers to the user's own account
-- Excludes hidden accounts
-
-### Step 2: Update the Frontend Component
-
-Modify `IntraBankTransferForm.tsx` to use the new RPC function instead of a direct table query:
-
-**File: `src/components/transfers/IntraBankTransferForm.tsx`**
-
-Replace the `validateRecipientAccount` function (lines 76-136):
+Modify the display logic in `TransferProgressModal.tsx` to handle Same Bank Transfers (when `recipientName` is provided for internal transfers):
 
 ```typescript
-// Validate recipient account when account number changes
-useEffect(() => {
-  const validateRecipientAccount = async () => {
-    if (!formData.recipientAccountNumber || formData.recipientAccountNumber.length < 5) {
-      setRecipientName(null);
-      setRecipientAccountId(null);
-      setRecipientCurrency(null);
-      setRecipientError(null);
-      return;
-    }
-    
-    setValidatingRecipient(true);
-    setRecipientError(null);
-    
-    try {
-      // Use the secure RPC function to look up recipient
-      const { data, error } = await supabase.rpc('lookup_intrabank_recipient', {
-        p_account_number: formData.recipientAccountNumber
-      });
-      
-      if (error) throw error;
-      
-      if (!data.success) {
-        setRecipientName(null);
-        setRecipientAccountId(null);
-        setRecipientCurrency(null);
-        setRecipientError(data.error);
-        return;
-      }
-      
-      setRecipientName(data.full_name);
-      setRecipientAccountId(data.account_id);
-      setRecipientCurrency(data.currency || "USD");
-      setRecipientError(null);
-    } catch (error) {
-      console.error("Error validating recipient:", error);
-      setRecipientName(null);
-      setRecipientAccountId(null);
-      setRecipientCurrency(null);
-      setRecipientError("Error validating account");
-    } finally {
-      setValidatingRecipient(false);
-    }
-  };
-  
-  const debounceTimer = setTimeout(validateRecipientAccount, 500);
-  return () => clearTimeout(debounceTimer);
-}, [formData.recipientAccountNumber]);
+<div className="text-sm text-muted-foreground">
+  {transferType === 'internal' ? (
+    // Check if this is a Same Bank Transfer (has recipientName) or Between My Accounts (has account types)
+    transferData.recipientName 
+      ? `To ${transferData.recipientName}` 
+      : `${transferData.fromAccountType} → ${transferData.toAccountType}`
+  ) : (
+    `To ${transferData.recipientName || 'Recipient'}`
+  )}
+</div>
 ```
 
-## Security Considerations
+### Fix 2: Update Database Function to Create Transaction Records
 
-The `lookup_intrabank_recipient` function is designed with security in mind:
+Modify the `process_intrabank_transfer` function to create transaction records for both the sender (debit) and receiver (credit), similar to the `process_internal_transfer_with_conversion` function.
 
-| Exposed Data | Hidden Data |
-|--------------|-------------|
-| Account ID (needed for transfer) | Balance |
-| Account holder name | Email |
-| Currency | Phone |
-| | Address |
-| | Transaction history |
+Add two transaction inserts:
 
-Only the minimum required information is returned to complete a transfer.
+```sql
+-- Generate unique reference numbers for each transaction
+v_debit_reference := v_reference_number || '-DEB';
+v_credit_reference := v_reference_number || '-CRE';
+
+-- Create DEBIT transaction for source account
+INSERT INTO transactions (
+  account_id,
+  transaction_type,
+  amount,
+  balance_after,
+  description,
+  status,
+  completed_at,
+  reference_number
+) VALUES (
+  p_from_account_id,
+  'withdrawal',
+  -p_amount,
+  (SELECT balance FROM accounts WHERE id = p_from_account_id),
+  p_description,
+  'completed',
+  now(),
+  v_debit_reference
+);
+
+-- Create CREDIT transaction for destination account
+INSERT INTO transactions (
+  account_id,
+  transaction_type,
+  amount,
+  balance_after,
+  description,
+  status,
+  completed_at,
+  reference_number
+) VALUES (
+  p_to_account_id,
+  'deposit',
+  p_converted_amount,
+  (SELECT balance FROM accounts WHERE id = p_to_account_id),
+  p_description,
+  'completed',
+  now(),
+  v_credit_reference
+);
+```
+
+---
 
 ## Files to Modify
 
-1. **Database Migration** - Create `lookup_intrabank_recipient` function
-2. **`src/components/transfers/IntraBankTransferForm.tsx`** - Update to use RPC instead of direct query
+1. **`src/components/transfers/TransferProgressModal.tsx`**
+   - Update the display logic (line 313-317) to check for `recipientName` before falling back to account types
+
+2. **Database Migration** 
+   - Create or replace `process_intrabank_transfer` function to insert transaction records for both sender and receiver
+
+---
 
 ## Verification Steps
 
 After implementation:
 
 1. Log in as `grabm0n3yz@gmail.com`
-2. Navigate to Transfers > Same Bank Transfer
-3. Enter recipient account number `CHK-000588232404`
-4. Verify the Account Holder Name auto-populates with "Jimmy Jones"
-5. Complete the transfer form and submit
-6. Confirm the transfer processes successfully
+2. Navigate to Transfers → Same Bank Transfer
+3. Enter recipient account `CHK-000588232404`
+4. Confirm the Account Holder Name shows "Jimmy Jones"
+5. Enter amount (e.g., $100)
+6. Submit and go through the review modal
+7. **Verify**: Progress modal shows "To Jimmy Jones" (not "undefined → undefined")
+8. **Verify**: Animation completes and redirects to confirmation page
+9. **Verify**: Transaction appears in Transactions page for the sender
+10. Log in as recipient and verify transaction appears in their history
 
