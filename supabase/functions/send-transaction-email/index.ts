@@ -171,13 +171,16 @@ const handler = async (req: Request): Promise<Response> => {
     let emailResult;
 
     if (smtpEnabled && smtpHost && smtpUsername && smtpPassword) {
-      console.log('Sending email via SMTP:', smtpHost);
+      console.log('Sending email via SMTP:', smtpHost, 'port:', smtpPort);
       try {
+        // Port 465 uses implicit TLS, ports 587/25 use STARTTLS
+        const useImplicitTls = smtpPort === 465;
+        
         const client = new SMTPClient({
           connection: {
             hostname: smtpHost,
             port: smtpPort,
-            tls: smtpUseSsl,
+            tls: useImplicitTls,
             auth: {
               username: smtpUsername,
               password: smtpPassword,
