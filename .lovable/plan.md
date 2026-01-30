@@ -1,165 +1,106 @@
 
-# Plan: Fix Email Verification Step Being Skipped
+# Fix Plan: Security Code and Password Change Prompts for Approved Account Applications
 
 ## Problem Summary
-
-When users click "Send Verification Code" on the account application form, they are immediately redirected to the next step (Account Details) without seeing the verification code input prompt. A toast shows "Email Verification Skipped" even though email verification is enabled in the database.
+When administrators approve account applications, users logging in for the first time are bypassing both the security code prompt and mandatory password change dialog. This only affects users whose accounts were created through the application approval process - manually created users work correctly.
 
 ## Root Cause Analysis
 
-**Database State:**
-- `auth_emails_enabled: true` (verification should be required)
-- `smtp_enabled: true`
-- `smtp_host: ""` (empty - SMTP not fully configured)
-- `resend_enabled: false`
+### Issue 1: Security Code Hash Not Being Saved
+The `approve-account-application` edge function attempts to hash the security code using raw PostgreSQL functions (`crypt` and `gen_salt`) as Supabase RPCs. However, these extension functions are not exposed as RPCs, causing the hash operation to silently fail.
 
-**The Bug Chain:**
+**Current (broken) code:**
+```text
+const { data: hashData } = await supabaseAdmin.rpc('crypt', {
+  password: application.security_code_hash,
+  salt: await supabaseAdmin.rpc('gen_salt', { type: 'bf' }).then(r => r.data)
+});
+```
 
-1. **Edge function (`send-application-verification/index.ts`)** has a logic gap:
-   - Line 35-42: Checks if `auth_emails_enabled` is false → returns `emailSent: false` (correct)
-   - Line 45-51: Checks if BOTH providers are disabled → returns `emailSent: false` (correct)
-   - Line 116: SMTP only sends if `smtp_enabled && smtp_host` → skipped because `smtp_host` is empty
-   - Line 146: Resend only sends if `resend_enabled` → skipped because it's `false`
-   - Line 177-179: Returns `{ success: true, emailSent: false }` because no provider could send
+**Working approach (from admin-create-user):**
+```text
+const { data: hashData } = await supabaseAdmin.rpc('hash_security_code', {
+  p_code: security_code
+});
+```
 
-2. **Frontend (`EmailVerificationStep.tsx`)** incorrectly interprets the response:
-   - Line 51-58: When `emailSent === false`, it calls `onSkip()` and proceeds to the next step
-   - This treats "email failed to send" the same as "email verification is disabled"
+### Issue 2: Missing Security Configuration
+The approval function does not set `security_code_for_transfers: true`, which is required for complete security enforcement.
 
-**The Result:** User sees "Email Verification Skipped" and moves to Account Details, but:
-- Verification was actually required
-- Email was never sent
-- Verification code was generated in the database but never delivered
+### Issue 3: Potential user_security Record Issues
+If the `user_security` insert fails silently or a database trigger overwrites the values, the `must_change_password` flag may not persist.
 
----
+## Technical Solution
 
-## Solution
+### Changes to `approve-account-application` Edge Function
 
-### Approach 1: Fix the Edge Function (Recommended)
+1. **Replace the broken hashing logic** with the proper `hash_security_code` RPC call that is already defined and working in the database
 
-Make the edge function properly distinguish between:
-- Verification disabled → `{ success: true, emailSent: false, skipped: true }`
-- Provider misconfigured → `{ success: false, error: "SMTP not configured" }`
-- Email sent → `{ success: true, emailSent: true }`
+2. **Add error handling** to ensure hashing failures are caught and logged appropriately
 
-### Approach 2: Fix the Frontend
+3. **Use upsert pattern** for the `user_security` record (like in `admin-create-user`) to handle potential trigger conflicts
 
-Only skip when explicitly told to skip, not when email fails to send.
+4. **Include all required security flags**: `security_code_enabled`, `security_code_hash`, `security_code_for_transfers`, and `must_change_password`
 
-**We should implement BOTH fixes for robustness.**
+### Specific Code Changes
 
----
+**File: `supabase/functions/approve-account-application/index.ts`**
 
-## File Changes
-
-### 1. `supabase/functions/send-application-verification/index.ts`
-
-**Add explicit skip indicator and error handling for misconfigured providers:**
+Replace lines 259-287 with corrected logic:
 
 ```text
-Current line 45-51:
-    // Check if any email provider is configured
-    if (!settings.smtp_enabled && !settings.resend_enabled) {
-      console.log('No email provider configured');
-      return new Response(
-        JSON.stringify({ success: true, emailSent: false, message: 'No email provider configured' }),
-```
+// Create user security entry with security code if provided in application
+const hasSecurityCode = !!application.security_code_hash;
 
-**Change to:**
-```typescript
-// Check if any email provider is properly configured
-const smtpConfigured = settings.smtp_enabled && settings.smtp_host;
-const resendConfigured = settings.resend_enabled;
-
-if (!smtpConfigured && !resendConfigured) {
-  console.log('No email provider properly configured');
-  return new Response(
-    JSON.stringify({ 
-      success: false, 
-      emailSent: false, 
-      error: 'Email provider not configured. Please configure SMTP or Resend in admin settings.',
-      skipped: false 
-    }),
-    { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-  );
-}
-```
-
-**Also update the "auth disabled" response (line 35-42) to include `skipped: true`:**
-```typescript
-if (!settings?.auth_emails_enabled) {
-  console.log('Auth emails are disabled - skipping verification email');
-  return new Response(
-    JSON.stringify({ success: true, emailSent: false, skipped: true, message: 'Email verification is disabled' }),
-    { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-  );
-}
-```
-
----
-
-### 2. `src/components/account-application/EmailVerificationStep.tsx`
-
-**Update the response handling to check for explicit skip flag:**
-
-**Current lines 51-58:**
-```typescript
-if (data.emailSent === false) {
-  // Email verification is disabled, auto-skip
-  toast({
-    title: 'Email Verification Skipped',
-    description: data.message || 'Email verification is not required.',
+// If security code was provided, hash it using the proper database function
+let securityCodeHashForDb: string | null = null;
+if (hasSecurityCode && application.security_code_hash) {
+  console.log('Hashing security code for user:', userId);
+  
+  // Use the hash_security_code RPC function (same as admin-create-user)
+  const { data: hashData, error: hashError } = await supabaseAdmin.rpc('hash_security_code', {
+    p_code: application.security_code_hash
   });
-  onSkip();
-  return;
+  
+  if (hashError) {
+    console.error('Error hashing security code:', hashError);
+    // Don't fail the approval, but log the error
+  } else if (hashData) {
+    securityCodeHashForDb = hashData;
+    console.log('Security code hashed successfully');
+  }
+}
+
+// Create or update user_security record with all required flags
+// Use upsert to handle potential conflicts with triggers
+const { error: securityError } = await supabaseAdmin
+  .from('user_security')
+  .upsert({
+    user_id: userId,
+    security_code_enabled: hasSecurityCode && !!securityCodeHashForDb,
+    security_code_hash: securityCodeHashForDb,
+    security_code_for_transfers: hasSecurityCode && !!securityCodeHashForDb,
+    must_change_password: true  // Force password change on first login
+  }, { onConflict: 'user_id' });
+
+if (securityError) {
+  console.error('Error creating/updating user security:', securityError);
 }
 ```
 
-**Change to:**
-```typescript
-// Only skip if explicitly told to skip (verification disabled)
-if (data.skipped === true) {
-  toast({
-    title: 'Email Verification Skipped',
-    description: data.message || 'Email verification is not required.',
-  });
-  onSkip();
-  return;
-}
+## Verification Steps
 
-// If email wasn't sent and we weren't told to skip, something went wrong
-if (data.emailSent === false) {
-  throw new Error(data.error || 'Failed to send verification email. Please contact support.');
-}
-```
+After deployment:
+1. Submit a new account application with a 10-digit security code
+2. Admin approves the application
+3. User logs in with the temporary password from the email
+4. Verify security code prompt appears
+5. Enter the correct security code
+6. Verify mandatory password change dialog appears
+7. Set new password and confirm dashboard access
 
----
+## Files to Modify
+- `supabase/functions/approve-account-application/index.ts` - Fix security code hashing and user_security upsert
 
-## Summary of Changes
-
-| File | Change | Purpose |
-|------|--------|---------|
-| `send-application-verification/index.ts` | Add `skipped: true` flag when auth emails disabled | Explicitly indicate when to skip |
-| `send-application-verification/index.ts` | Check `smtp_host` when validating provider config | Fail early if SMTP not fully configured |
-| `send-application-verification/index.ts` | Return error (not success) when no provider configured | Don't silently fail |
-| `EmailVerificationStep.tsx` | Only skip when `skipped === true` | Don't skip on send failures |
-| `EmailVerificationStep.tsx` | Throw error when `emailSent === false` without skip | Show user actionable error |
-
----
-
-## Expected Behavior After Fix
-
-1. **Auth emails disabled:** User skips verification step (current behavior, but explicit)
-2. **SMTP enabled but not configured:** User sees error "Email provider not configured"
-3. **SMTP properly configured:** Email sends, user enters code to verify
-4. **Resend configured:** Email sends via Resend, user enters code to verify
-
----
-
-## Testing Steps
-
-1. Ensure SMTP is enabled but `smtp_host` is empty in database
-2. Try to send verification code → should see error message, not skip
-3. Configure SMTP host in admin settings
-4. Try again → should receive email and see code input UI
-5. Enter correct code → should proceed to Account Details
+## Deployment Notes
+The edge function will be automatically deployed after the code change. No database migration is required since the `hash_security_code` function already exists.
