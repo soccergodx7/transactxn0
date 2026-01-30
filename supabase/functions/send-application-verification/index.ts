@@ -34,19 +34,27 @@ serve(async (req) => {
 
     if (!settings?.auth_emails_enabled) {
       console.log('Auth emails are disabled - skipping verification email');
-      // Return success but indicate no email was sent
+      // Return success with explicit skip flag
       return new Response(
-        JSON.stringify({ success: true, emailSent: false, message: 'Email verification is disabled' }),
+        JSON.stringify({ success: true, emailSent: false, skipped: true, message: 'Email verification is disabled' }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    // Check if any email provider is configured
-    if (!settings.smtp_enabled && !settings.resend_enabled) {
-      console.log('No email provider configured');
+    // Check if any email provider is properly configured
+    const smtpConfigured = settings.smtp_enabled && settings.smtp_host;
+    const resendConfigured = settings.resend_enabled;
+
+    if (!smtpConfigured && !resendConfigured) {
+      console.log('No email provider properly configured');
       return new Response(
-        JSON.stringify({ success: true, emailSent: false, message: 'No email provider configured' }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({ 
+          success: false, 
+          emailSent: false, 
+          skipped: false,
+          error: 'Email provider not configured. Please configure SMTP or Resend in admin settings.'
+        }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 

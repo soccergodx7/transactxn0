@@ -48,14 +48,19 @@ export const EmailVerificationStep = ({ email, onVerified, onSkip }: EmailVerifi
 
       if (error) throw error;
 
-      if (data.emailSent === false) {
-        // Email verification is disabled, auto-skip
+      // Only skip if explicitly told to skip (verification disabled)
+      if (data.skipped === true) {
         toast({
           title: 'Email Verification Skipped',
           description: data.message || 'Email verification is not required.',
         });
         onSkip();
         return;
+      }
+
+      // If email wasn't sent and we weren't told to skip, something went wrong
+      if (data.emailSent === false) {
+        throw new Error(data.error || 'Failed to send verification email. Please contact support.');
       }
 
       setCodeSent(true);
