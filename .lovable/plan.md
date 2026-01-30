@@ -1,169 +1,129 @@
 
-# Plan: Add Security Code to Admin "Add New User" Form
 
-## Overview
+# Plan: Fix Settings Being Automatically Changed
 
-Add a required 10-digit numeric security code field to the Admin "Add New User" dialog. This security code will be hashed and stored in the `user_security` table upon user creation, enabling security code verification for the new user's first login (along with the `must_change_password` flag).
+## Problem Identified
 
----
+The `get_website_settings()` RPC call occasionally fails with "Access denied. Admin role required." (confirmed in database logs). When this happens:
 
-## Current State
+1. The `useWebsiteSettings` hook falls back to default values (`emailAlertsEnabled: false`, `smtpEnabled: false`, `resendEnabled: false`)
+2. The `WebsiteSettings` component updates its form state with these wrong defaults
+3. When the admin toggles ANY setting, the autosave sends ALL form values (including the wrong defaults) to the database
+4. This overwrites the correct values with the defaults
 
-| Component | Current Behavior |
-|-----------|-----------------|
-| `AdminUsersTab.tsx` | Collects email, password, full_name, username, phone, date_of_birth, address, role, and next-of-kin info |
-| `admin-create-user` edge function | Creates auth user, profile, role, and username. Does NOT create `user_security` record with security code |
-| New user login | User can log in with just password (no security code required) |
+## Root Cause
 
-## Expected Behavior
+In `useWebsiteSettings.tsx`, when fetching settings:
+- Public settings are fetched first and work correctly
+- Admin-only settings are fetched second
+- If the admin call fails, sensitive settings are set to default values (all `false`)
+- These defaults are then used by the form and can be saved on any toggle action
 
-| Component | New Behavior |
-|-----------|-------------|
-| `AdminUsersTab.tsx` | Additional required 10-digit security code field (with confirmation) using InputOTP component |
-| `admin-create-user` edge function | Hash the security code and create `user_security` record with `security_code_enabled=true`, `security_code_hash`, and `must_change_password=true` |
-| New user login | User must verify security code after password, then change password on first login |
+## Solution
 
----
-
-## Files to Modify
-
-### 1. `src/components/admin/users/AdminUsersTab.tsx`
-
-**Add to form state (line 59-72):**
-```typescript
-const [newUserForm, setNewUserForm] = useState({
-  // ... existing fields
-  security_code: "",           // NEW
-  confirm_security_code: "",   // NEW
-});
-```
-
-**Add import for InputOTP:**
-```typescript
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { Shield } from "lucide-react";
-```
-
-**Update validation in `handleAddUser` (line 199):**
-- Add validation for security code (required, exactly 10 digits, must match confirmation)
-
-**Update API call (lines 221-229):**
-- Pass `security_code` to the edge function
-
-**Add UI fields after Password field (around line 652):**
-- Add a "Security Code Setup" section with:
-  - 10-digit InputOTP for security code (required)
-  - 10-digit InputOTP for confirmation (required)
-  - Explanatory text about the security code purpose
-
-**Reset form state (line 280-293):**
-- Include `security_code: ""` and `confirm_security_code: ""`
+Preserve the current values from the database during refetches when the admin call fails. Only use defaults on initial load when no data exists yet.
 
 ---
 
-### 2. `supabase/functions/admin-create-user/index.ts`
+## File Changes
 
-**Update request parsing (line 70):**
-```typescript
-const { email, password, full_name, role = 'user', username, security_code } = await req.json()
-```
+### 1. `src/hooks/useWebsiteSettings.tsx`
 
-**Add validation:**
-- Validate `security_code` is exactly 10 digits if provided
-- Make it required (return 400 error if missing)
+**Change the fetchSettings function to preserve existing values when admin call fails:**
 
-**After user creation (around line 151), add security record creation:**
-```typescript
-// Hash security code and create user_security record
-const { data: hashData } = await supabaseAdmin.rpc('hash_security_code', {
-  p_code: security_code
-});
-
-const { error: securityError } = await supabaseAdmin
-  .from('user_security')
-  .upsert({
-    user_id: user.user.id,
-    security_code_enabled: true,
-    security_code_hash: hashData,
-    security_code_for_transfers: true,
-    must_change_password: true,
-  }, { onConflict: 'user_id' });
-```
-
----
-
-## Database Functions Required
-
-Check if `hash_security_code` RPC function exists. If not, we need to create it:
-
-```sql
-CREATE OR REPLACE FUNCTION hash_security_code(p_code text)
-RETURNS text
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-BEGIN
-  RETURN crypt(p_code, gen_salt('bf'));
-END;
-$$;
-```
-
----
-
-## UI Layout for Security Code Section
-
-The security code section will be placed after the Password field and before the Full Name field:
-
+Current approach (problematic):
 ```text
-+------------------------------------------+
-| Security Code Setup                       |
-| 🛡️                                       |
-|                                          |
-| 10-Digit Security Code *                 |
-| [0][1][2][3][4] [5][6][7][8][9]          |
-| "This code will be required during        |
-|  login verification"                      |
-|                                          |
-| Confirm Security Code *                   |
-| [0][1][2][3][4] [5][6][7][8][9]          |
-| "Re-enter your security code to confirm"  |
-+------------------------------------------+
+1. Fetch public settings
+2. Set base settings with hardcoded defaults for admin fields
+3. Try to fetch admin settings
+4. If admin call fails, keep hardcoded defaults (false)
+```
+
+New approach:
+```text
+1. Fetch public settings
+2. Set base settings, using EXISTING settings state as defaults for admin fields
+3. Try to fetch admin settings
+4. If admin call fails, preserve existing values instead of using hardcoded defaults
+```
+
+**Specific changes:**
+
+Line 101: Change from `emailAlertsEnabled: false` to `emailAlertsEnabled: settings?.emailAlertsEnabled ?? false`
+
+Lines 107-115: Change from hardcoded `false` defaults to:
+```typescript
+smtpEnabled: settings?.smtpEnabled ?? false,
+smtpHost: settings?.smtpHost ?? null,
+smtpPort: settings?.smtpPort ?? 587,
+smtpUsername: settings?.smtpUsername ?? null,
+smtpPassword: settings?.smtpPassword ?? null,
+smtpFromEmail: settings?.smtpFromEmail ?? null,
+smtpFromName: settings?.smtpFromName ?? null,
+smtpUseSsl: settings?.smtpUseSsl ?? true,
+resendEnabled: settings?.resendEnabled ?? false,
+```
+
+This ensures that if the admin call fails during a refetch, the existing correct values are preserved.
+
+---
+
+### 2. `src/components/admin/WebsiteSettings.tsx`
+
+**Add a guard to prevent autosave when settings are still loading or incomplete:**
+
+Add a check before autosave to ensure we have valid admin settings:
+
+```typescript
+const autoSaveToggle = async (updatedFormData: typeof formData) => {
+  // Guard: Don't autosave if we don't have valid admin settings
+  // (smtpEnabled and resendEnabled should not both be false unless intentionally set)
+  if (!settings?.smtpEnabled && !settings?.resendEnabled && 
+      (updatedFormData.smtpEnabled || updatedFormData.resendEnabled)) {
+    // Settings context may have stale defaults, skip autosave
+    console.warn('Skipping autosave: settings may not have admin data loaded');
+    return;
+  }
+  // ... rest of function
+};
+```
+
+**Also add a check in the useEffect to prevent updating formData with stale/default values:**
+
+```typescript
+useEffect(() => {
+  if (settings) {
+    // Only update form if we have valid admin settings loaded
+    // Check if at least one email provider is enabled (admin settings were loaded)
+    const hasAdminSettings = settings.smtpEnabled || settings.resendEnabled;
+    
+    if (!hasAdminSettings && formData.smtpEnabled) {
+      // Don't overwrite valid form data with bad defaults
+      console.warn('Skipping form update: admin settings not loaded');
+      return;
+    }
+    
+    setFormData({...});
+  }
+}, [settings, ...]);
 ```
 
 ---
 
-## Validation Rules
+## Summary
 
-| Field | Validation |
-|-------|-----------|
-| `security_code` | Required, exactly 10 digits, numeric only |
-| `confirm_security_code` | Required, must match `security_code` |
+| File | Change | Purpose |
+|------|--------|---------|
+| `useWebsiteSettings.tsx` | Use existing state as fallback instead of hardcoded defaults | Preserve correct values when admin RPC fails |
+| `WebsiteSettings.tsx` | Add guards to prevent saving incomplete data | Prevent autosave from overwriting with bad defaults |
 
----
+## Alternative Approach (Simpler)
 
-## User Flow After Implementation
+Instead of the above, we could simply ensure at least one email provider is always set in the defaults:
 
-1. Admin opens "Add New User" dialog
-2. Admin fills required fields: email, password, full name
-3. Admin enters and confirms 10-digit security code (required)
-4. Admin fills optional fields (phone, DOB, address, NOK)
-5. Admin clicks "Create User"
-6. Edge function creates:
-   - Auth user
-   - Profile
-   - Role
-   - User security record with hashed security code and `must_change_password=true`
-7. New user logs in with password
-8. New user is prompted for security code
-9. New user must change password
-10. New user accesses dashboard
+In `useWebsiteSettings.tsx`, change line 115 from `resendEnabled: false` to `resendEnabled: true` - making Resend the default fallback. This matches the behavior in `handleInputChange` where disabling one provider enables the other.
 
----
+However, this doesn't fully solve the issue because `emailAlertsEnabled` would still reset to `false`.
 
-## Summary of Changes
+The recommended approach is the first solution: preserve existing state values as fallbacks during refetches.
 
-| File | Action | Description |
-|------|--------|-------------|
-| `src/components/admin/users/AdminUsersTab.tsx` | Modify | Add security code input fields with InputOTP, validation, and form state |
-| `supabase/functions/admin-create-user/index.ts` | Modify | Accept security_code, hash it, create user_security record |
-| Database migration (if needed) | Create | Add `hash_security_code` function if not exists |
