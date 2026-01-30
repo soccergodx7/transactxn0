@@ -77,24 +77,35 @@ serve(async (req) => {
     }
 
     if (!publicDeletionResult.success) {
-      return new Response(
-        JSON.stringify({ error: publicDeletionResult.error }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      // If user not found, they may already be deleted - treat as success
+      if (publicDeletionResult.error === 'User not found') {
+        console.log('User already deleted from public schema:', userId)
+      } else {
+        return new Response(
+          JSON.stringify({ error: publicDeletionResult.error }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
     }
 
     // Now delete from auth.users using the admin client
     const { error: authDeletionError } = await supabaseAdmin.auth.admin.deleteUser(userId)
 
     if (authDeletionError) {
-      console.error('Error deleting auth user:', authDeletionError)
-      return new Response(
-        JSON.stringify({ 
-          error: 'User data deleted but failed to remove authentication record', 
-          details: authDeletionError.message 
-        }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      // If user not found in auth, they're already fully deleted - treat as success
+      if (authDeletionError.message?.includes('not found') || authDeletionError.message?.includes('User not found')) {
+        console.log('User already deleted from auth:', userId)
+      } else {
+        console.error('Error deleting auth user:', authDeletionError)
+        return new Response(
+          JSON.stringify({ 
+            error: 'User data deleted but failed to remove authentication record', 
+            details: authDeletionError.message 
+          }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+    }
     }
 
     console.log('User completely deleted:', userId)
