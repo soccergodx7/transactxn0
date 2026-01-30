@@ -115,7 +115,12 @@ export const AdminForeignRemittances = () => {
       });
     }
   };
-  const handleApproval = async (remittanceId: string, action: 'approved' | 'rejected', closeDialog = false) => {
+  const handleApproval = async (
+    remittanceId: string, 
+    action: 'approved' | 'rejected', 
+    closeDialog = false,
+    remittance?: ForeignRemittance  // Optional parameter for quick approve
+  ) => {
     if (!adminNotes.trim() && action === 'rejected') {
       toast({
         title: "Error",
@@ -139,21 +144,23 @@ export const AdminForeignRemittances = () => {
       
       if (result.success) {
         // Send approval notification email if transfer was approved
-        if (action === 'approved' && detailsDialogRemittance) {
+        // Use passed remittance data OR dialog remittance (for quick approve vs dialog approve)
+        const remittanceData = remittance || detailsDialogRemittance;
+        if (action === 'approved' && remittanceData) {
           try {
             await supabase.functions.invoke('send-transfer-notification', {
               body: {
-                user_id: detailsDialogRemittance.user_id,
+                user_id: remittanceData.user_id,
                 transfer_type: 'international',
                 notification_type: 'approved',
-                amount: detailsDialogRemittance.amount,
-                reference_number: detailsDialogRemittance.id.substring(0, 8),
-                from_account: detailsDialogRemittance.accounts 
-                  ? `${detailsDialogRemittance.accounts.account_type} - ${detailsDialogRemittance.accounts.account_number}`
+                amount: remittanceData.amount,
+                reference_number: remittanceData.id.substring(0, 8),
+                from_account: remittanceData.accounts 
+                  ? `${remittanceData.accounts.account_type} - ${remittanceData.accounts.account_number}`
                   : 'N/A',
-                recipient_name: detailsDialogRemittance.recipient_name,
-                recipient_bank: detailsDialogRemittance.bank_name,
-                swift_code: detailsDialogRemittance.swift_code || 'N/A'
+                recipient_name: remittanceData.recipient_name,
+                recipient_bank: remittanceData.bank_name,
+                swift_code: remittanceData.swift_code || 'N/A'
               }
             });
             console.log('International transfer approval notification email sent');
@@ -276,7 +283,7 @@ export const AdminForeignRemittances = () => {
                   size="sm" 
                   onClick={() => {
                     setAdminNotes("");
-                    handleApproval(remittance.id, 'approved');
+                    handleApproval(remittance.id, 'approved', false, remittance);
                   }}
                   disabled={loading}
                 >
@@ -286,8 +293,8 @@ export const AdminForeignRemittances = () => {
                   variant="destructive" 
                   size="sm" 
                   onClick={() => {
+                    setDetailsDialogRemittance(remittance);
                     setAdminNotes("");
-                    handleApproval(remittance.id, 'rejected');
                   }}
                   disabled={loading}
                 >
