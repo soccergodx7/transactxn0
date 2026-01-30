@@ -53,7 +53,7 @@ export const TransferReviewModal = ({
 }: TransferReviewModalProps) => {
   const getTransferTitle = () => {
     switch (reviewData.type) {
-      case 'internal': return 'Internal Transfer Review';
+      case 'internal': return 'Same Bank Transfer Review';
       case 'external': return 'External Transfer Review';
       case 'international': return 'International Transfer Review';
       default: return 'Transfer Review';
@@ -129,6 +129,17 @@ export const TransferReviewModal = ({
                   <p className="text-sm text-muted-foreground">To Account</p>
                   <p className="font-medium">{capitalizeFirstLetter(reviewData.toAccount.account_type)}</p>
                   <p className="text-sm text-muted-foreground">{reviewData.toAccount.account_number}</p>
+                </div>
+              )}
+
+              {/* Same Bank Transfer recipient info (when no toAccount but has recipientName) */}
+              {reviewData.type === 'internal' && !reviewData.toAccount && reviewData.recipientName && (
+                <div className="p-4 border rounded-lg">
+                  <p className="text-sm text-muted-foreground">Recipient</p>
+                  <p className="font-medium">{reviewData.recipientName}</p>
+                  {reviewData.recipientAccount && (
+                    <p className="text-sm text-muted-foreground">Account: {reviewData.recipientAccount}</p>
+                  )}
                 </div>
               )}
 
