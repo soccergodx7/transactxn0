@@ -258,32 +258,40 @@ const handler = async (req: Request): Promise<Response> => {
 
     // Create user security entry with security code if provided in application
     const hasSecurityCode = !!application.security_code_hash;
-    
-    // If security code was provided, we need to properly hash it using pgcrypto
+
+    // If security code was provided, hash it using the proper database function
     let securityCodeHashForDb: string | null = null;
     if (hasSecurityCode && application.security_code_hash) {
-      // Hash the security code using pgcrypto bcrypt
-      const { data: hashData, error: hashError } = await supabaseAdmin.rpc('crypt', {
-        password: application.security_code_hash,
-        salt: await supabaseAdmin.rpc('gen_salt', { type: 'bf' }).then(r => r.data)
+      console.log('Hashing security code for user:', userId);
+      
+      // Use the hash_security_code RPC function (same as admin-create-user)
+      const { data: hashData, error: hashError } = await supabaseAdmin.rpc('hash_security_code', {
+        p_code: application.security_code_hash
       });
       
-      if (!hashError && hashData) {
+      if (hashError) {
+        console.error('Error hashing security code:', hashError);
+        // Don't fail the approval, but log the error
+      } else if (hashData) {
         securityCodeHashForDb = hashData;
+        console.log('Security code hashed successfully');
       }
     }
-    
+
+    // Create or update user_security record with all required flags
+    // Use upsert to handle potential conflicts with triggers
     const { error: securityError } = await supabaseAdmin
       .from('user_security')
-      .insert({
+      .upsert({
         user_id: userId,
-        security_code_enabled: hasSecurityCode,
+        security_code_enabled: hasSecurityCode && !!securityCodeHashForDb,
         security_code_hash: securityCodeHashForDb,
-        must_change_password: true // Force password change on first login
-      });
+        security_code_for_transfers: hasSecurityCode && !!securityCodeHashForDb,
+        must_change_password: true  // Force password change on first login
+      }, { onConflict: 'user_id' });
 
     if (securityError) {
-      console.error('Error creating user security:', securityError);
+      console.error('Error creating/updating user security:', securityError);
     }
 
     // Update application status
