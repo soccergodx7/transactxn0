@@ -137,83 +137,286 @@ export const generateTransferReceipt = async (
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 20;
-  const footerReserve = 40;
-  let yPosition = 15;
+  const margin = 15;
+  let yPosition = 12;
 
   // Get customization settings with defaults
-  const headerColor = bankSettings.receiptHeaderColor || '#003366';
-  const accentColor = bankSettings.receiptAccentColor || '#22c55e';
-  const receiptTitle = bankSettings.receiptTitle || 'Transfer Confirmation Receipt';
+  const headerColor = bankSettings.receiptHeaderColor || '#0066b3';
   const showLogo = bankSettings.receiptShowLogo !== false;
   const showWatermark = bankSettings.receiptShowWatermark || false;
   const watermarkText = bankSettings.receiptWatermarkText || 'COPY';
-  const footerDisclaimer = bankSettings.receiptFooterDisclaimer || 'This is a computer-generated receipt and is valid without signature.';
-  const customMessage = bankSettings.receiptCustomMessage;
+  const footerDisclaimer = bankSettings.receiptFooterDisclaimer || 
+    'This is a computer-generated receipt and is valid without signature.';
   const referencePrefix = bankSettings.receiptReferencePrefix || 'TXN';
 
-  // Parse colors
+  // Parse header color
   const [headerR, headerG, headerB] = hexToRgb(headerColor);
-  const [accentR, accentG, accentB] = hexToRgb(accentColor);
-
-  // Helper to check available space and add new page if needed
-  const checkPageSpace = (requiredHeight: number): void => {
-    const availableSpace = pageHeight - footerReserve - yPosition;
-    if (availableSpace < requiredHeight) {
-      doc.addPage();
-      yPosition = 15;
-    }
-  };
 
   // Add watermark if enabled
   if (showWatermark && watermarkText) {
-    doc.setTextColor(240, 240, 240);
-    doc.setFontSize(50);
+    doc.setTextColor(245, 245, 245);
+    doc.setFontSize(60);
     doc.setFont('helvetica', 'bold');
-    const centerX = pageWidth / 2;
-    const centerY = pageHeight / 2;
-    doc.text(watermarkText, centerX, centerY, {
+    doc.text(watermarkText, pageWidth / 2, pageHeight / 2, {
       align: 'center',
       angle: -45,
     });
   }
 
-  // Try to load logo and calculate dimensions
+  // Load logo
   let logoBase64: string | null = null;
-  let logoDimensions = { width: 25, height: 18 };
+  let logoDimensions = { width: 35, height: 12 };
   
   if (showLogo && bankSettings.logoUrl) {
     logoBase64 = await loadImageAsBase64(bankSettings.logoUrl);
     if (logoBase64) {
-      // Create image to get natural dimensions
       const img = new Image();
       img.src = logoBase64;
       await new Promise<void>((resolve) => {
         img.onload = () => {
-          logoDimensions = calculateLogoDimensions(img.naturalWidth, img.naturalHeight, 30, 20);
+          logoDimensions = calculateLogoDimensions(img.naturalWidth, img.naturalHeight, 40, 14);
           resolve();
         };
         img.onerror = () => resolve();
-        setTimeout(resolve, 500); // Timeout fallback
+        setTimeout(resolve, 500);
       });
     }
   }
 
-  // Header with logo and bank name
-  if (logoBase64 && showLogo) {
-    try {
-      doc.addImage(logoBase64, 'PNG', margin, yPosition, logoDimensions.width, logoDimensions.height);
-      doc.setFontSize(16);
+  // Reference number with prefix
+  const displayReference = referencePrefix && !data.referenceNumber.startsWith(referencePrefix) 
+    ? `${referencePrefix}-${data.referenceNumber}` 
+    : data.referenceNumber;
+
+  // For international transfers, use compact single-page layout
+  if (data.transactionType === 'international') {
+    // ===== HEADER: Logo and Bank Name =====
+    if (logoBase64 && showLogo) {
+      try {
+        doc.addImage(logoBase64, 'PNG', margin, yPosition, logoDimensions.width, logoDimensions.height);
+        doc.setFontSize(14);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(headerR, headerG, headerB);
+        doc.text(bankSettings.bankName, margin + logoDimensions.width + 4, yPosition + 9);
+      } catch {
+        doc.setFontSize(14);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(headerR, headerG, headerB);
+        doc.text(bankSettings.bankName, margin, yPosition + 9);
+      }
+    } else {
+      doc.setFontSize(14);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(headerR, headerG, headerB);
-      doc.text(bankSettings.bankName, margin + logoDimensions.width + 5, yPosition + 8);
-      doc.setFontSize(9);
+      doc.text(bankSettings.bankName, margin, yPosition + 9);
+    }
+    yPosition += 18;
+
+    // Thin separator line
+    doc.setDrawColor(200, 200, 200);
+    doc.setLineWidth(0.3);
+    doc.line(margin, yPosition, pageWidth - margin, yPosition);
+    yPosition += 6;
+
+    // ===== TITLE: Wire Receipt - International Money Transfer =====
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 30, 30);
+    doc.text('Wire Receipt - International Money Transfer', margin, yPosition);
+    yPosition += 6;
+
+    // Date line
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 30, 30);
+    doc.text('Date:', margin, yPosition);
+    doc.setFont('helvetica', 'normal');
+    doc.text(data.timestamp, margin + 15, yPosition);
+    yPosition += 8;
+
+    // Helper function to render section header (blue text)
+    const renderSectionHeader = (title: string) => {
+      doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
-      doc.setTextColor(100, 100, 100);
-      doc.text(receiptTitle, margin + logoDimensions.width + 5, yPosition + 14);
-      yPosition += Math.max(logoDimensions.height, 18) + 5;
-    } catch (error) {
-      console.error('Error adding logo to PDF:', error);
+      doc.setTextColor(headerR, headerG, headerB);
+      doc.text(title, margin, yPosition);
+      yPosition += 5;
+    };
+
+    // Helper function to render a field row (right-aligned label, left-aligned value)
+    const labelWidth = 45;
+    const valueStartX = margin + labelWidth + 3;
+    
+    const renderField = (label: string, value: string, boldValue: boolean = false) => {
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(60, 60, 60);
+      // Right-align label
+      doc.text(label + ':', margin + labelWidth, yPosition, { align: 'right' });
+      // Left-align value
+      doc.setTextColor(30, 30, 30);
+      if (boldValue) {
+        doc.setFont('helvetica', 'bold');
+      }
+      // Handle long values by wrapping
+      const maxValueWidth = pageWidth - valueStartX - margin;
+      const lines = doc.splitTextToSize(value, maxValueWidth);
+      doc.text(lines, valueStartX, yPosition);
+      yPosition += lines.length * 4 + 1;
+    };
+
+    // ===== SECTION: Destination Country =====
+    renderSectionHeader('Destination country');
+    if (data.recipientCountry) {
+      renderField('Country', data.recipientCountry);
+    }
+    yPosition += 2;
+
+    // ===== SECTION: Beneficiary Bank Details =====
+    renderSectionHeader('Beneficiary bank details');
+    if (data.swiftCode) {
+      renderField('SWIFT / BIC code', data.swiftCode);
+    }
+    if (data.bankName) {
+      const bankInfo = data.bankAddress 
+        ? `${data.bankName}\n${data.bankAddress}`
+        : data.bankName;
+      renderField('Bank / branch', bankInfo);
+    }
+    if (data.recipientAccount) {
+      renderField('Account number', data.recipientAccount);
+    }
+    if (data.iban) {
+      renderField('IBAN', data.iban);
+    }
+    if (data.recipientName) {
+      renderField('Account name', data.recipientName);
+    }
+    if (data.recipientAddress) {
+      renderField('Address', data.recipientAddress);
+    }
+    yPosition += 2;
+
+    // ===== SECTION: Transfer Details =====
+    renderSectionHeader('Transfer details');
+    
+    // From account with account type and number
+    const fromAccountDisplay = data.senderAccountType && data.senderAccountNumber
+      ? `${data.senderAccountType} (${data.senderAccountNumber})`
+      : data.fromAccount;
+    renderField('From account', fromAccountDisplay);
+    
+    renderField('Transfer currency', data.currency || 'USD');
+    renderField('Transfer amount', `$${formatAmount(data.amount)}`, true);
+    if (data.priority) {
+      renderField('Priority', data.priority.charAt(0).toUpperCase() + data.priority.slice(1));
+    }
+    renderField('Status', getStatusLabel(data.status));
+    renderField('Processing time', getProcessingTime(data.transactionType, data.priority));
+    yPosition += 2;
+
+    // ===== SECTION: Other Details =====
+    if (data.description || data.correspondentBank) {
+      renderSectionHeader('Other details');
+      if (data.description) {
+        renderField('Purpose of transfer', data.description);
+      }
+      if (data.correspondentBank) {
+        renderField('Correspondent bank', data.correspondentBank);
+      }
+      yPosition += 2;
+    }
+
+    // ===== SECTION: Reference Number (highlighted) =====
+    yPosition += 2;
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 30, 30);
+    doc.text('Reference number:', margin, yPosition);
+    
+    // Small info icon (blue circle with i)
+    const refX = margin + 38;
+    doc.setFillColor(headerR, headerG, headerB);
+    doc.circle(refX, yPosition - 1.5, 2.5, 'F');
+    doc.setFontSize(7);
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.text('i', refX, yPosition - 0.5, { align: 'center' });
+    
+    doc.setFontSize(9);
+    doc.setTextColor(30, 30, 30);
+    doc.setFont('helvetica', 'normal');
+    doc.text(displayReference, refX + 5, yPosition);
+    
+    doc.setFontSize(7);
+    doc.setTextColor(100, 100, 100);
+    doc.text('(FOR ENQUIRIES)', margin + 38, yPosition + 4);
+    yPosition += 12;
+
+    // ===== IMPORTANT INFORMATION SECTION =====
+    doc.setDrawColor(200, 200, 200);
+    doc.setLineWidth(0.3);
+    doc.line(margin, yPosition, pageWidth - margin, yPosition);
+    yPosition += 5;
+
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 30, 30);
+    doc.text('IMPORTANT INFORMATION', margin, yPosition);
+    yPosition += 5;
+
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(60, 60, 60);
+    
+    const importantText1 = `It is your responsibility to ensure that the details provided by you in making your ${bankSettings.bankName} International Money Transfer request are correct.`;
+    const importantText2 = `If incorrect details are provided by you, your ${bankSettings.bankName} International Money Transfer may be unsuccessful or may be paid to an unintended recipient and they may not be recovered. We do not check that the details provided by you are correct.`;
+    const importantText3 = `You cannot delete or cancel an International Money Transfer payment instruction within Internet Banking. If you wish to delete or cancel a payment instruction please contact us.`;
+    
+    const textWidth = pageWidth - 2 * margin;
+    
+    const lines1 = doc.splitTextToSize(importantText1, textWidth);
+    doc.text(lines1, margin, yPosition);
+    yPosition += lines1.length * 3 + 2;
+    
+    const lines2 = doc.splitTextToSize(importantText2, textWidth);
+    doc.text(lines2, margin, yPosition);
+    yPosition += lines2.length * 3 + 2;
+    
+    const lines3 = doc.splitTextToSize(importantText3, textWidth);
+    doc.text(lines3, margin, yPosition);
+    yPosition += lines3.length * 3 + 4;
+
+    // Footer disclaimer
+    doc.setFontSize(6);
+    doc.setTextColor(120, 120, 120);
+    doc.text(footerDisclaimer, pageWidth / 2, pageHeight - 10, { align: 'center' });
+
+  } else {
+    // ===== ORIGINAL LAYOUT FOR INTERNAL AND EXTERNAL TRANSFERS =====
+    
+    // Header with logo and bank name
+    if (logoBase64 && showLogo) {
+      try {
+        doc.addImage(logoBase64, 'PNG', margin, yPosition, logoDimensions.width, logoDimensions.height);
+        doc.setFontSize(16);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(headerR, headerG, headerB);
+        doc.text(bankSettings.bankName, margin + logoDimensions.width + 5, yPosition + 8);
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(100, 100, 100);
+        const receiptTitle = bankSettings.receiptTitle || 'Transfer Confirmation Receipt';
+        doc.text(receiptTitle, margin + logoDimensions.width + 5, yPosition + 14);
+        yPosition += Math.max(logoDimensions.height, 18) + 5;
+      } catch {
+        doc.setFontSize(16);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(headerR, headerG, headerB);
+        doc.text(bankSettings.bankName, margin, yPosition + 8);
+        yPosition += 18;
+      }
+    } else {
       doc.setFontSize(16);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(headerR, headerG, headerB);
@@ -221,182 +424,42 @@ export const generateTransferReceipt = async (
       doc.setFontSize(9);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(100, 100, 100);
+      const receiptTitle = bankSettings.receiptTitle || 'Transfer Confirmation Receipt';
       doc.text(receiptTitle, margin, yPosition + 14);
       yPosition += 18;
     }
-  } else {
-    doc.setFontSize(16);
+
+    // Divider line
+    doc.setDrawColor(headerR, headerG, headerB);
+    doc.setLineWidth(0.4);
+    doc.line(margin, yPosition, pageWidth - margin, yPosition);
+    yPosition += 8;
+
+    // Success indicator box
+    const accentColor = bankSettings.receiptAccentColor || '#22c55e';
+    const [accentR, accentG, accentB] = hexToRgb(accentColor);
+    const bgR = Math.min(255, accentR + (255 - accentR) * 0.9);
+    const bgG = Math.min(255, accentG + (255 - accentG) * 0.9);
+    const bgB = Math.min(255, accentB + (255 - accentB) * 0.9);
+    
+    doc.setFillColor(bgR, bgG, bgB);
+    doc.setDrawColor(accentR, accentG, accentB);
+    doc.roundedRect(margin, yPosition, pageWidth - 2 * margin, 18, 2, 2, 'FD');
+    
+    doc.setFontSize(11);
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(headerR, headerG, headerB);
-    doc.text(bankSettings.bankName, margin, yPosition + 8);
-    doc.setFontSize(9);
+    doc.setTextColor(accentR * 0.7, accentG * 0.7, accentB * 0.7);
+    const successText = data.transactionType === 'internal' ? 'Transfer Completed Successfully' : 'Transfer Submitted Successfully';
+    doc.text(successText, pageWidth / 2, yPosition + 7, { align: 'center' });
+    
+    doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(100, 100, 100);
-    doc.text(receiptTitle, margin, yPosition + 14);
-    yPosition += 18;
-  }
+    doc.setTextColor(accentR * 0.5, accentG * 0.5, accentB * 0.5);
+    doc.text(`Reference: ${displayReference}`, pageWidth / 2, yPosition + 13, { align: 'center' });
+    
+    yPosition += 24;
 
-  // Divider line
-  doc.setDrawColor(headerR, headerG, headerB);
-  doc.setLineWidth(0.4);
-  doc.line(margin, yPosition, pageWidth - margin, yPosition);
-  yPosition += 8;
-
-  // Success indicator box with customizable accent color
-  const bgR = Math.min(255, accentR + (255 - accentR) * 0.9);
-  const bgG = Math.min(255, accentG + (255 - accentG) * 0.9);
-  const bgB = Math.min(255, accentB + (255 - accentB) * 0.9);
-  
-  checkPageSpace(20);
-  doc.setFillColor(bgR, bgG, bgB);
-  doc.setDrawColor(accentR, accentG, accentB);
-  doc.roundedRect(margin, yPosition, pageWidth - 2 * margin, 18, 2, 2, 'FD');
-  
-  doc.setFontSize(11);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(accentR * 0.7, accentG * 0.7, accentB * 0.7);
-  const successText = data.transactionType === 'internal' ? 'Transfer Completed Successfully' : 'Transfer Submitted Successfully';
-  doc.text(successText, pageWidth / 2, yPosition + 7, { align: 'center' });
-  
-  doc.setFontSize(8);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(accentR * 0.5, accentG * 0.5, accentB * 0.5);
-  
-  const displayReference = referencePrefix && !data.referenceNumber.startsWith(referencePrefix) 
-    ? `${referencePrefix}-${data.referenceNumber}` 
-    : data.referenceNumber;
-  doc.text(`Reference: ${displayReference}`, pageWidth / 2, yPosition + 13, { align: 'center' });
-  
-  yPosition += 24;
-
-  // For international transfers, use 3-section layout
-  if (data.transactionType === 'international') {
-    // SECTION 1: Sender Details
-    checkPageSpace(40);
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(headerR, headerG, headerB);
-    doc.text('Sender Details', margin, yPosition);
-    yPosition += 4;
-
-    const senderDetails: [string, string][] = [];
-    if (data.senderName) {
-      senderDetails.push(['Account Holder', data.senderName]);
-    }
-    if (data.senderAccountNumber) {
-      senderDetails.push(['Account Number', data.senderAccountNumber]);
-    }
-    if (data.senderAccountType) {
-      senderDetails.push(['Account Type', data.senderAccountType]);
-    }
-    // Fallback if sender details not provided
-    if (senderDetails.length === 0) {
-      senderDetails.push(['From Account', data.fromAccount]);
-    }
-
-    autoTable(doc, {
-      startY: yPosition,
-      head: [],
-      body: senderDetails,
-      theme: 'plain',
-      styles: { fontSize: 9, cellPadding: 2 },
-      columnStyles: {
-        0: { fontStyle: 'bold', cellWidth: 42, textColor: [60, 60, 60] },
-        1: { cellWidth: 'auto', textColor: [30, 30, 30] },
-      },
-      margin: { left: margin, right: margin },
-    });
-    yPosition = (doc as any).lastAutoTable.finalY + 8;
-
-    // SECTION 2: Receiver Details
-    checkPageSpace(60);
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(headerR, headerG, headerB);
-    doc.text('Receiver Details', margin, yPosition);
-    yPosition += 4;
-
-    const receiverDetails: [string, string][] = [
-      ['Recipient Name', data.recipientName || '-'],
-    ];
-    if (data.recipientAccount) {
-      receiverDetails.push(['Account Number', data.recipientAccount]);
-    }
-    receiverDetails.push(['Bank Name', data.bankName || '-']);
-    if (data.bankAddress) {
-      receiverDetails.push(['Bank Address', data.bankAddress]);
-    }
-    if (data.correspondentBank) {
-      receiverDetails.push(['Correspondent Bank', data.correspondentBank]);
-    }
-    if (data.swiftCode) {
-      receiverDetails.push(['SWIFT/BIC Code', data.swiftCode]);
-    }
-    if (data.iban) {
-      receiverDetails.push(['IBAN', data.iban]);
-    }
-    if (data.recipientAddress) {
-      receiverDetails.push(['Recipient Address', data.recipientAddress]);
-    }
-    if (data.recipientCountry) {
-      receiverDetails.push(['Country', data.recipientCountry]);
-    }
-
-    autoTable(doc, {
-      startY: yPosition,
-      head: [],
-      body: receiverDetails,
-      theme: 'plain',
-      styles: { fontSize: 9, cellPadding: 2 },
-      columnStyles: {
-        0: { fontStyle: 'bold', cellWidth: 42, textColor: [60, 60, 60] },
-        1: { cellWidth: 'auto', textColor: [30, 30, 30] },
-      },
-      margin: { left: margin, right: margin },
-    });
-    yPosition = (doc as any).lastAutoTable.finalY + 8;
-
-    // SECTION 3: Transfer Information
-    checkPageSpace(50);
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(headerR, headerG, headerB);
-    doc.text('Transfer Information', margin, yPosition);
-    yPosition += 4;
-
-    const transferInfo: [string, string][] = [
-      ['Transfer Type', getTransferTypeLabel(data.transactionType)],
-      ['Amount', `$${formatAmount(data.amount)}${data.currency && data.currency !== 'USD' ? ` (${data.currency})` : ''}`],
-      ['Status', getStatusLabel(data.status)],
-    ];
-    if (data.priority) {
-      transferInfo.push(['Priority', data.priority.charAt(0).toUpperCase() + data.priority.slice(1)]);
-    }
-    transferInfo.push(['Processing Time', getProcessingTime(data.transactionType, data.priority)]);
-    transferInfo.push(['Date & Time', data.timestamp]);
-    transferInfo.push(['Transaction Reference', displayReference]);
-    if (data.description) {
-      transferInfo.push(['Reference', data.description]);
-    }
-
-    autoTable(doc, {
-      startY: yPosition,
-      head: [],
-      body: transferInfo,
-      theme: 'plain',
-      styles: { fontSize: 9, cellPadding: 2 },
-      columnStyles: {
-        0: { fontStyle: 'bold', cellWidth: 42, textColor: [60, 60, 60] },
-        1: { cellWidth: 'auto', textColor: [30, 30, 30] },
-      },
-      margin: { left: margin, right: margin },
-    });
-    yPosition = (doc as any).lastAutoTable.finalY + 8;
-
-  } else {
-    // Original layout for internal and external transfers
     // Transfer Details Section
-    checkPageSpace(50);
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(headerR, headerG, headerB);
@@ -431,7 +494,6 @@ export const generateTransferReceipt = async (
     yPosition = (doc as any).lastAutoTable.finalY + 8;
 
     // Account Information Section
-    checkPageSpace(50);
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(headerR, headerG, headerB);
@@ -473,71 +535,62 @@ export const generateTransferReceipt = async (
       margin: { left: margin, right: margin },
     });
     yPosition = (doc as any).lastAutoTable.finalY + 8;
-  }
 
-  // Important Notice for International/External Transfers
-  if (data.transactionType !== 'internal') {
-    const noticeHeight = data.transactionType === 'international' ? 28 : 20;
-    checkPageSpace(noticeHeight + 10);
-    
-    doc.setFillColor(254, 249, 195);
-    doc.setDrawColor(234, 179, 8);
-    doc.roundedRect(margin, yPosition, pageWidth - 2 * margin, noticeHeight, 2, 2, 'FD');
-    
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(161, 98, 7);
-    doc.text('Important Notice:', margin + 4, yPosition + 6);
-    
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(113, 63, 18);
-    if (data.transactionType === 'international') {
-      doc.text('• This transfer is being processed through the SWIFT network.', margin + 4, yPosition + 12);
-      doc.text('• Exchange rates are determined at time of processing.', margin + 4, yPosition + 17);
-      doc.text('• Processing time may vary based on correspondent banks.', margin + 4, yPosition + 22);
-    } else {
+    // Important Notice for External Transfers
+    if (data.transactionType === 'external') {
+      doc.setFillColor(254, 249, 195);
+      doc.setDrawColor(234, 179, 8);
+      doc.roundedRect(margin, yPosition, pageWidth - 2 * margin, 20, 2, 2, 'FD');
+      
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(161, 98, 7);
+      doc.text('Important Notice:', margin + 4, yPosition + 6);
+      
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(113, 63, 18);
       doc.text('• This transfer is pending approval and may take 1-3 business days.', margin + 4, yPosition + 12);
+      
+      yPosition += 26;
     }
-    
-    yPosition += noticeHeight + 6;
-  }
 
-  // Custom Message Section (if provided)
-  if (customMessage) {
-    const textLines = doc.splitTextToSize(customMessage, pageWidth - 2 * margin - 8);
-    const messageHeight = Math.max(16, textLines.length * 4 + 8);
+    // Custom message if provided
+    const customMessage = bankSettings.receiptCustomMessage;
+    if (customMessage) {
+      const textLines = doc.splitTextToSize(customMessage, pageWidth - 2 * margin - 8);
+      const messageHeight = Math.max(16, textLines.length * 4 + 8);
+      
+      doc.setFillColor(240, 249, 255);
+      doc.setDrawColor(headerR, headerG, headerB);
+      doc.roundedRect(margin, yPosition, pageWidth - 2 * margin, messageHeight, 2, 2, 'FD');
+      
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(headerR, headerG, headerB);
+      doc.text(textLines, margin + 4, yPosition + 6);
+      
+      yPosition += messageHeight + 6;
+    }
+
+    // Footer
+    const footerY = pageHeight - 30;
     
-    checkPageSpace(messageHeight + 6);
-    doc.setFillColor(240, 249, 255);
-    doc.setDrawColor(headerR, headerG, headerB);
-    doc.roundedRect(margin, yPosition, pageWidth - 2 * margin, messageHeight, 2, 2, 'FD');
+    doc.setDrawColor(200, 200, 200);
+    doc.setLineWidth(0.2);
+    doc.line(margin, footerY, pageWidth - margin, footerY);
     
     doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(headerR, headerG, headerB);
-    doc.text(textLines, margin + 4, yPosition + 6);
+    doc.setTextColor(100, 100, 100);
     
-    yPosition += messageHeight + 6;
+    doc.text(bankSettings.bankName, pageWidth / 2, footerY + 5, { align: 'center' });
+    doc.text(bankSettings.bankAddress, pageWidth / 2, footerY + 10, { align: 'center' });
+    doc.text(`Phone: ${bankSettings.bankPhone} | Email: ${bankSettings.contactEmail}`, pageWidth / 2, footerY + 15, { align: 'center' });
+    
+    doc.setFontSize(7);
+    doc.setTextColor(150, 150, 150);
+    doc.text(footerDisclaimer, pageWidth / 2, footerY + 22, { align: 'center' });
   }
-
-  // Footer
-  const footerY = pageHeight - 30;
-  
-  doc.setDrawColor(200, 200, 200);
-  doc.setLineWidth(0.2);
-  doc.line(margin, footerY, pageWidth - margin, footerY);
-  
-  doc.setFontSize(8);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(100, 100, 100);
-  
-  doc.text(bankSettings.bankName, pageWidth / 2, footerY + 5, { align: 'center' });
-  doc.text(bankSettings.bankAddress, pageWidth / 2, footerY + 10, { align: 'center' });
-  doc.text(`Phone: ${bankSettings.bankPhone} | Email: ${bankSettings.contactEmail}`, pageWidth / 2, footerY + 15, { align: 'center' });
-  
-  doc.setFontSize(7);
-  doc.setTextColor(150, 150, 150);
-  doc.text(footerDisclaimer, pageWidth / 2, footerY + 22, { align: 'center' });
 
   // Save the PDF
   const fileName = `Transfer_Receipt_${displayReference}_${new Date().toISOString().split('T')[0]}.pdf`;
