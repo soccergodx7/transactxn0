@@ -106,7 +106,6 @@ serve(async (req) => {
         )
       }
     }
-    }
 
     console.log('User completely deleted:', userId)
 
