@@ -46,7 +46,11 @@ export const EmailVerificationStep = ({ email, onVerified, onSkip }: EmailVerifi
         body: { email }
       });
 
-      if (error) throw error;
+      // When edge function returns non-2xx, error is set but data still contains the response body
+      if (error) {
+        const errorMessage = data?.error || 'Failed to send verification code. Please try again.';
+        throw new Error(errorMessage);
+      }
 
       // Only skip if explicitly told to skip (verification disabled)
       if (data.skipped === true) {
