@@ -8,7 +8,7 @@ const corsHeaders = {
 
 interface DecisionRequest {
   application_id: string;
-  decision: 'approved' | 'rejected';
+  decision: "approved" | "rejected";
   rejection_reason?: string;
   admin_notes?: string;
   account_number?: string;
@@ -26,44 +26,52 @@ const handler = async (req: Request): Promise<Response> => {
   try {
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
     );
 
     const request: DecisionRequest = await req.json();
-    const { application_id, decision, rejection_reason, account_number, account_type, login_email, temporary_password } = request;
+    const {
+      application_id,
+      decision,
+      rejection_reason,
+      account_number,
+      account_type,
+      login_email,
+      temporary_password,
+    } = request;
 
-    console.log('Processing application decision:', { application_id, decision });
+    console.log("Processing application decision:", { application_id, decision });
 
     // Fetch application details
     const { data: application, error: appError } = await supabaseAdmin
-      .from('account_applications')
-      .select('*')
-      .eq('id', application_id)
+      .from("account_applications")
+      .select("*")
+      .eq("id", application_id)
       .single();
 
     if (appError || !application) {
-      throw new Error('Application not found');
+      throw new Error("Application not found");
     }
 
     // Fetch website settings for bank info
-    const { data: settingsData } = await supabaseAdmin.rpc('get_website_settings');
+    const { data: settingsData } = await supabaseAdmin.rpc("get_website_settings");
     const settings = settingsData?.[0] || {};
-    
-    const bankName = settings.bank_name || 'Capital Investment Bank';
-    const bankEmail = settings.bank_email || settings.support_email || 'support@bank.com';
-    const bankPhone = settings.bank_phone || '';
+
+    const bankName = settings.bank_name || "Capital Investment Bank";
+    const bankEmail = settings.bank_email || settings.support_email || "support@capinvbank.com";
+    const bankPhone = settings.bank_phone || "";
 
     // Fetch appropriate email template
-    const templateName = decision === 'approved' ? 'application_approved' : 'application_rejected';
+    const templateName = decision === "approved" ? "application_approved" : "application_rejected";
     const { data: templateData, error: templateError } = await supabaseAdmin
-      .from('email_templates')
-      .select('*')
-      .eq('template_name', templateName)
-      .eq('is_active', true)
+      .from("email_templates")
+      .select("*")
+      .eq("template_name", templateName)
+      .eq("is_active", true)
       .single();
 
     if (templateError || !templateData) {
-      console.error('Template not found:', templateName, templateError);
+      console.error("Template not found:", templateName, templateError);
       throw new Error(`Email template '${templateName}' not found or inactive`);
     }
 
@@ -75,50 +83,52 @@ const handler = async (req: Request): Promise<Response> => {
 
     // Common replacements
     const replacements: Record<string, string> = {
-      '{{bank_name}}': bankName,
-      '{bank_name}': bankName,
-      '{{bank_email}}': bankEmail,
-      '{bank_email}': bankEmail,
-      '{{bank_phone}}': bankPhone,
-      '{bank_phone}': bankPhone,
-      '{{applicant_name}}': applicantName,
-      '{applicant_name}': applicantName,
-      '{{reference_number}}': application.reference_number,
-      '{reference_number}': application.reference_number,
+      "{{bank_name}}": bankName,
+      "{bank_name}": bankName,
+      "{{bank_email}}": bankEmail,
+      "{bank_email}": bankEmail,
+      "{{bank_phone}}": bankPhone,
+      "{bank_phone}": bankPhone,
+      "{{applicant_name}}": applicantName,
+      "{applicant_name}": applicantName,
+      "{{reference_number}}": application.reference_number,
+      "{reference_number}": application.reference_number,
     };
 
-    if (decision === 'approved') {
+    if (decision === "approved") {
       // Add approval-specific variables
-      const formattedAccountType = (account_type || application.account_type || 'Standard')
-        .replace(/_/g, ' ')
+      const formattedAccountType = (account_type || application.account_type || "Standard")
+        .replace(/_/g, " ")
         .replace(/\b\w/g, (l: string) => l.toUpperCase());
-      
+
       // SECURITY: Include the temporary password in the email
       // This password was generated server-side and is only sent via email
       // It is never stored in the database
-      const passwordDisplay = temporary_password || '(Password sent separately)';
-      const passwordMessage = 'Please change your password after your first login for security.';
+      const passwordDisplay = temporary_password || "(Password sent separately)";
+      const passwordMessage = "Please change your password after your first login for security.";
 
-      replacements['{{account_number}}'] = account_number || 'Pending Assignment';
-      replacements['{account_number}'] = account_number || 'Pending Assignment';
-      replacements['{{account_type}}'] = formattedAccountType;
-      replacements['{account_type}'] = formattedAccountType;
+      replacements["{{account_number}}"] = account_number || "Pending Assignment";
+      replacements["{account_number}"] = account_number || "Pending Assignment";
+      replacements["{{account_type}}"] = formattedAccountType;
+      replacements["{account_type}"] = formattedAccountType;
       // Use email for login, not username
-      replacements['{{login_email}}'] = login_email || application.email;
-      replacements['{login_email}'] = login_email || application.email;
-      replacements['{{username}}'] = login_email || application.email; // Backward compatibility
-      replacements['{username}'] = login_email || application.email;
+      replacements["{{login_email}}"] = login_email || application.email;
+      replacements["{login_email}"] = login_email || application.email;
+      replacements["{{username}}"] = login_email || application.email; // Backward compatibility
+      replacements["{username}"] = login_email || application.email;
       // SECURITY: Include the actual temporary password for user to login
-      replacements['{{temporary_password}}'] = passwordDisplay;
-      replacements['{temporary_password}'] = passwordDisplay;
-      replacements['{{redacted_password}}'] = passwordDisplay;
-      replacements['{redacted_password}'] = passwordDisplay;
-      replacements['{{password_message}}'] = passwordMessage;
-      replacements['{password_message}'] = passwordMessage;
+      replacements["{{temporary_password}}"] = passwordDisplay;
+      replacements["{temporary_password}"] = passwordDisplay;
+      replacements["{{redacted_password}}"] = passwordDisplay;
+      replacements["{redacted_password}"] = passwordDisplay;
+      replacements["{{password_message}}"] = passwordMessage;
+      replacements["{password_message}"] = passwordMessage;
     } else {
       // Rejection-specific variables
-      replacements['{{rejection_reason}}'] = rejection_reason || 'Your application did not meet our current requirements.';
-      replacements['{rejection_reason}'] = rejection_reason || 'Your application did not meet our current requirements.';
+      replacements["{{rejection_reason}}"] =
+        rejection_reason || "Your application did not meet our current requirements.";
+      replacements["{rejection_reason}"] =
+        rejection_reason || "Your application did not meet our current requirements.";
     }
 
     // Apply all replacements
@@ -128,43 +138,43 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     // Send email via send-email-smtp function
-    const { error: emailError } = await supabaseAdmin.functions.invoke('send-email-smtp', {
+    const { error: emailError } = await supabaseAdmin.functions.invoke("send-email-smtp", {
       body: {
         to: application.email,
         subject: subjectContent,
         html: htmlContent,
         from_name: bankName,
-      }
+      },
     });
 
     if (emailError) {
-      console.error('Error sending email:', emailError);
+      console.error("Error sending email:", emailError);
       // Don't throw - log but continue (admin action already succeeded)
     }
 
     console.log(`Application ${decision} email sent to ${application.email}`);
 
     return new Response(
-      JSON.stringify({ 
-        success: true, 
-        message: `${decision === 'approved' ? 'Approval' : 'Rejection'} email sent successfully` 
+      JSON.stringify({
+        success: true,
+        message: `${decision === "approved" ? "Approval" : "Rejection"} email sent successfully`,
       }),
-      { 
-        status: 200, 
-        headers: { "Content-Type": "application/json", ...corsHeaders } 
-      }
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json", ...corsHeaders },
+      },
     );
   } catch (error: any) {
     console.error("Error sending application decision email:", error);
     return new Response(
-      JSON.stringify({ 
-        success: false, 
-        error: error.message 
+      JSON.stringify({
+        success: false,
+        error: error.message,
       }),
-      { 
-        status: 500, 
-        headers: { "Content-Type": "application/json", ...corsHeaders } 
-      }
+      {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...corsHeaders },
+      },
     );
   }
 };
