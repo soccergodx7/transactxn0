@@ -48,9 +48,11 @@ export const TemplatePreview = ({ template, onClose }: TemplatePreviewProps) => 
 
   const processTemplate = (template: string) => {
     let processed = template;
+    // Support both {var} and {{var}} formats
     Object.entries(sampleData).forEach(([key, value]) => {
-      const regex = new RegExp(`{${key}}`, 'g');
-      processed = processed.replace(regex, value);
+      const singleBrace = new RegExp(`\\{${key}\\}`, 'g');
+      const doubleBrace = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
+      processed = processed.replace(singleBrace, value).replace(doubleBrace, value);
     });
     return processed;
   };

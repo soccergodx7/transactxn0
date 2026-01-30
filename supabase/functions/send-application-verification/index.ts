@@ -87,15 +87,23 @@ serve(async (req) => {
     let emailHtml: string;
 
     if (templateData && templateData.is_active) {
-      // Use custom template with variable replacement
-      emailSubject = templateData.subject_template
-        .replace(/\{\{bank_name\}\}/g, effectiveBankName);
+      // Use custom template with variable replacement (support both {var} and {{var}} formats)
+      const templateVariables: Record<string, string> = {
+        bank_name: effectiveBankName,
+        verification_code: verificationCode,
+        expiry_time: '15 minutes',
+        applicant_email: email
+      };
       
-      emailHtml = templateData.html_template
-        .replace(/\{\{bank_name\}\}/g, effectiveBankName)
-        .replace(/\{\{verification_code\}\}/g, verificationCode)
-        .replace(/\{\{expiry_time\}\}/g, '15 minutes')
-        .replace(/\{\{applicant_email\}\}/g, email);
+      emailSubject = templateData.subject_template;
+      emailHtml = templateData.html_template;
+      
+      Object.entries(templateVariables).forEach(([key, value]) => {
+        const singleBrace = new RegExp(`\\{${key}\\}`, 'g');
+        const doubleBrace = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
+        emailSubject = emailSubject.replace(singleBrace, value).replace(doubleBrace, value);
+        emailHtml = emailHtml.replace(singleBrace, value).replace(doubleBrace, value);
+      });
     } else {
       // Fall back to hardcoded template
       emailSubject = `${effectiveBankName} - Email Verification Code`;
