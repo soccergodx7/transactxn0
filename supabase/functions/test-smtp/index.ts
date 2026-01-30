@@ -26,15 +26,16 @@ const handler = async (req: Request): Promise<Response> => {
 
     console.log('Testing SMTP connection, sending to:', test_email);
 
-    // Get SMTP settings from database
-    const { data: settingsData, error: settingsError } = await supabase.rpc('get_website_settings');
+    // Get SMTP settings from database - use direct table query with service role
+    const { data: settings, error: settingsError } = await supabase
+      .from('website_settings')
+      .select('smtp_enabled, smtp_host, smtp_port, smtp_use_ssl, smtp_username, smtp_password, smtp_from_email, smtp_from_name, bank_name')
+      .single();
     
     if (settingsError) {
       console.error('Error fetching settings:', settingsError);
       throw new Error('Failed to fetch SMTP settings');
     }
-
-    const settings = settingsData?.[0];
     
     if (!settings?.smtp_enabled) {
       throw new Error('SMTP is not enabled');
@@ -46,11 +47,15 @@ const handler = async (req: Request): Promise<Response> => {
 
     console.log('Connecting to SMTP server:', settings.smtp_host, 'port:', settings.smtp_port);
 
+    const port = settings.smtp_port || 587;
+    // Port 465 uses implicit TLS, port 587/25 use STARTTLS
+    const useImplicitTLS = port === 465;
+
     const client = new SMTPClient({
       connection: {
         hostname: settings.smtp_host,
-        port: settings.smtp_port || 587,
-        tls: settings.smtp_use_ssl ?? true,
+        port: port,
+        tls: useImplicitTLS,
         auth: {
           username: settings.smtp_username,
           password: settings.smtp_password,
