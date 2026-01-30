@@ -1,125 +1,153 @@
 
-# Plan: Standardize Email Template Variable Processing
+
+# Plan: Enforce Security Code and Mandatory Password Change on First Login
 
 ## Problem Summary
 
-The email notification system has inconsistent variable placeholder handling, causing some template variables to display incorrectly (e.g., `{{bank_name}}` showing literally instead of being replaced with the actual bank name).
+After account approval, users should be:
+1. Required to enter their security code (set during application) on first login
+2. Presented with a mandatory password change dialog after security code verification
 
-**Root Causes:**
-1. Templates in the database use mixed formats (`{variable}` vs `{{variable}}`)
-2. Edge functions have inconsistent variable replacement logic
-3. The admin template editor only inserts single-brace format
-
----
-
-## Solution: Dual-Format Support Everywhere
-
-Rather than updating all templates in the database (which would require a complex migration and risk breaking existing customizations), the fix will ensure **all edge functions and frontend components support both `{variable}` and `{{variable}}` formats** consistently.
+Currently, the security code verification flow and email 2FA flow skip the password change check, navigating directly to the dashboard.
 
 ---
 
-## Files to Modify
+## Current Flow Analysis
 
-### 1. `supabase/functions/send-application-verification/index.ts`
-**Problem:** Only replaces `{{variable}}` format, missing single-brace support
-**Fix:** Add both replacement patterns for all variables
+| Step | Current Behavior | Expected Behavior |
+|------|-----------------|-------------------|
+| 1. User logs in with temp password | Works correctly | No change needed |
+| 2. Security code prompt appears | Works correctly | No change needed |
+| 3. After security code verified | Navigates to dashboard | Should check `must_change_password` |
+| 4. Password change prompt | Only shown for direct login | Should also show after security code/2FA |
+
+---
+
+## Solution
+
+Modify the `handleSecurityCodeSubmit` and `handleEmail2FASubmit` functions in `Auth.tsx` to check for `must_change_password` after successful verification, instead of navigating directly to the dashboard.
+
+---
+
+## File Changes
+
+### `src/pages/Auth.tsx`
+
+**Change 1: Update `handleSecurityCodeSubmit` (around lines 376-398)**
+
+After successful security code verification and re-authentication, add a check for `must_change_password`:
 
 ```text
-Current (lines 91-98):
-  emailSubject = templateData.subject_template
-    .replace(/\{\{bank_name\}\}/g, effectiveBankName);
-  emailHtml = templateData.html_template
-    .replace(/\{\{bank_name\}\}/g, effectiveBankName)
-    .replace(/\{\{verification_code\}\}/g, verificationCode)
-    ...
+Current flow (lines 376-398):
+  1. Verify security code
+  2. Sign in user
+  3. Track login IP
+  4. Clear all security states
+  5. Let navigation happen automatically via useAuth
 
-New approach:
-  Create a unified replacement function that handles both formats
-  for all variables: bank_name, verification_code, expiry_time, applicant_email
+New flow:
+  1. Verify security code
+  2. Sign in user
+  3. Track login IP
+  4. Check if must_change_password is true
+  5. If yes: set mustChangePassword state to true (show password change form)
+  6. If no: clear states and navigate to dashboard
 ```
 
-### 2. `supabase/functions/send-transaction-email/index.ts`
-**Problem:** Only replaces `{variable}` format (lines 118-122)
-**Fix:** Add dual-format replacement using regex for both patterns
+**Change 2: Update `handleEmail2FASubmit` (around lines 534-556)**
+
+After successful email 2FA verification:
 
 ```text
-Current (lines 118-122):
-  Object.entries(templateVariables).forEach(([key, value]) => {
-    const regex = new RegExp(`{${key}}`, 'g');
-    processedSubject = processedSubject.replace(regex, value);
-    processedHtml = processedHtml.replace(regex, value);
-  });
+Current flow (lines 534-556):
+  1. Verify email code
+  2. Sign in user
+  3. Track login IP
+  4. Clear email 2FA states
+  5. Navigate directly to dashboard
 
-New approach:
-  Add a second regex for {{variable}} format
-```
-
-### 3. `supabase/functions/send-transfer-notification/index.ts`
-**Problem:** Only replaces `{variable}` format (lines 137-141)
-**Fix:** Same dual-format replacement approach
-
-### 4. `src/components/admin/email-templates/TemplatePreview.tsx`
-**Problem:** Only replaces `{variable}` format (lines 49-55)
-**Fix:** Add dual-format replacement for template preview rendering
-
-```text
-Current (lines 49-55):
-  const processTemplate = (template: string) => {
-    let processed = template;
-    Object.entries(sampleData).forEach(([key, value]) => {
-      const regex = new RegExp(`{${key}}`, 'g');
-      processed = processed.replace(regex, value);
-    });
-    return processed;
-  };
-
-New approach:
-  Add regex for {{variable}} format as well
+New flow:
+  1. Verify email code
+  2. Sign in user
+  3. Track login IP
+  4. Check if must_change_password is true
+  5. If yes: set mustChangePassword state to true (show password change form)
+  6. If no: clear states and navigate to dashboard
 ```
 
 ---
 
-## Implementation Details
+## Technical Details
 
-### Unified Variable Replacement Pattern
+### Code Changes for `handleSecurityCodeSubmit`
 
-All edge functions will use this consistent approach:
+After the login tracking (around line 388), add:
 
 ```typescript
-// Replace template variables (handle both {var} and {{var}} formats)
-Object.entries(templateVariables).forEach(([key, value]) => {
-  const singleBrace = new RegExp(`\\{${key}\\}`, 'g');
-  const doubleBrace = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
-  processedSubject = processedSubject.replace(singleBrace, value).replace(doubleBrace, value);
-  processedHtml = processedHtml.replace(singleBrace, value).replace(doubleBrace, value);
-});
+// Check if user must change password (first login after approval)
+const { data: securityData } = await supabase
+  .from('user_security')
+  .select('must_change_password')
+  .eq('user_id', sessionData.session.user.id)
+  .single();
+
+if (securityData?.must_change_password) {
+  // Keep user signed in but show password change form
+  setRequiresSecurityCode(false);
+  setSecurityCode("");
+  setTempUserId(null);
+  setSecurityCodeAttempts(0);
+  setValidatedCredentials(null);
+  setMustChangePassword(true);
+  return;
+}
 ```
 
-### Edge Functions Already Correctly Handling Both Formats
-These functions already implement dual-format replacement and require no changes:
-- `send-application-decision/index.ts` (lines 77-128)
-- `process-account-application/index.ts` (lines 148-166)
-- `send-crypto-deposit-email/index.ts` (lines 112-117)
-- `send-email-2fa/index.ts` (lines 195-199)
+### Code Changes for `handleEmail2FASubmit`
+
+After the login tracking (around line 545), add the same check before clearing states and navigating.
 
 ---
 
-## Summary of Changes
+## Flow Diagram After Fix
 
-| File | Current Issue | Fix |
-|------|---------------|-----|
-| `send-application-verification/index.ts` | Only `{{var}}` | Add `{var}` support |
-| `send-transaction-email/index.ts` | Only `{var}` | Add `{{var}}` support |
-| `send-transfer-notification/index.ts` | Only `{var}` | Add `{{var}}` support |
-| `TemplatePreview.tsx` | Only `{var}` | Add `{{var}}` support for preview |
+```text
+User Login → Enter Temp Password → Security Code Prompt
+                                         ↓
+                              Verify Security Code
+                                         ↓
+                              Check must_change_password
+                                    ↙        ↘
+                                 Yes           No
+                                  ↓             ↓
+                          Show Password    Navigate to
+                          Change Dialog     Dashboard
+                                  ↓
+                          User Sets New Password
+                                  ↓
+                          Clear must_change_password
+                                  ↓
+                          Navigate to Dashboard
+```
 
 ---
 
-## Testing Recommendations
+## User Experience After Fix
 
-After implementation:
-1. Test sending account application verification email
-2. Test application approval email
-3. Test transaction credit/debit alerts
-4. Test transfer notification emails (domestic and international)
-5. Verify template preview in admin console shows variables correctly for both formats
+1. **First Login**: User enters temporary password from email
+2. **Security Code**: User enters 10-digit security code set during application
+3. **Password Change Dialog**: Modal appears requiring new password
+4. **Dashboard**: User can now access their account
+5. **Security Settings**: User can disable security code for future logins if desired
+
+---
+
+## Summary
+
+| File | Change |
+|------|--------|
+| `src/pages/Auth.tsx` | Add `must_change_password` check after security code verification |
+| `src/pages/Auth.tsx` | Add `must_change_password` check after email 2FA verification |
+
+No backend changes needed - the `must_change_password` flag is already being set correctly by the `approve-account-application` edge function.
+
