@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -399,7 +399,8 @@ export const InternationalTransfer = () => {
     setHasProcessed(false); // Reset processing flag
   };
 
-  const handleProgressComplete = async () => {
+  // Memoize to prevent animation restart on re-render
+  const handleProgressComplete = useCallback(async () => {
     // Prevent double processing - only process if not already processed
     if (hasProcessed) {
       console.log('Transfer already processed, skipping duplicate call');
@@ -413,7 +414,7 @@ export const InternationalTransfer = () => {
     // After successful processing, move to confirmation step
     // (processTransfer sets transferResult on success)
     setTransferStep('confirmation');
-  };
+  }, [hasProcessed]);
 
   const handleProgressCancel = () => {
     // Reset to form without processing

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -265,14 +265,15 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
     }
   };
 
-  const handleProgressComplete = async () => {
+  // Memoize to prevent animation restart on re-render
+  const handleProgressComplete = useCallback(async () => {
     // Prevent double processing - only process if not already processed
     if (hasProcessed) return;
     setHasProcessed(true);
 
     // Now actually process the transfer when progress animation completes
     await processTransfer();
-  };
+  }, [hasProcessed]);
 
   const handleProgressCancel = () => {
     // Reset to form without processing
