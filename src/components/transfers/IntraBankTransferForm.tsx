@@ -189,27 +189,39 @@ export const IntraBankTransferForm = ({ accounts, onTransferComplete }: IntraBan
       const finalAmount = fromCurrency !== toCurrency ? convertAmount(amount, fromCurrency, toCurrency) : amount;
 
       // Use intra-bank transfer RPC - transfers are immediate within same bank
-      const { data, error } = await (supabase as any).rpc("process_intrabank_transfer", {
+      const { data, error } = await supabase.rpc("process_intrabank_transfer", {
         p_from_account_id: formData.fromAccount,
         p_to_account_id: recipientAccountId,
         p_amount: amount,
         p_converted_amount: finalAmount,
-        p_from_currency: fromCurrency,
-        p_to_currency: toCurrency,
         p_description: formData.description || `Transfer to ${recipientName}`,
       });
+
       if (error) throw error;
-      if (!data.success) {
+
+      // Cast the JSON response to the expected shape
+      const result = data as { 
+        success: boolean; 
+        error?: string; 
+        reference_number?: string;
+        transfer_id?: string;
+        from_currency?: string;
+        to_currency?: string;
+        amount?: number;
+        converted_amount?: number;
+      };
+
+      if (!result.success) {
         toast({
           title: "Transfer Failed",
-          description: data.error,
+          description: result.error || "Unknown error occurred",
           variant: "destructive",
         });
         setTransferStep("form");
         return;
       }
       setTransferResult({
-        referenceNumber: data.reference_number || `CIB-${Date.now()}`,
+        referenceNumber: result.reference_number || `CIB-${Date.now()}`,
         amount: amount,
         convertedAmount: fromCurrency !== toCurrency ? finalAmount : undefined,
         fromCurrency,
