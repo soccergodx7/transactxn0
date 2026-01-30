@@ -134,10 +134,12 @@ const handler = async (req: Request): Promise<Response> => {
     let processedSubject = template.subject_template;
     let processedHtml = template.html_template;
 
+    // Replace template variables (support both {var} and {{var}} formats)
     Object.entries(templateVariables).forEach(([key, value]) => {
-      const regex = new RegExp(`\\{${key}\\}`, 'g');
-      processedSubject = processedSubject.replace(regex, value);
-      processedHtml = processedHtml.replace(regex, value);
+      const singleBrace = new RegExp(`\\{${key}\\}`, 'g');
+      const doubleBrace = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
+      processedSubject = processedSubject.replace(singleBrace, value).replace(doubleBrace, value);
+      processedHtml = processedHtml.replace(singleBrace, value).replace(doubleBrace, value);
     });
 
     // Check if SMTP is enabled
