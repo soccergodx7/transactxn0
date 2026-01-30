@@ -125,11 +125,17 @@ serve(async (req) => {
       // Use SMTP
       const { SMTPClient } = await import("https://deno.land/x/denomailer@1.6.0/mod.ts");
       
+      const port = settings.smtp_port || 587;
+      // Port 465 uses implicit TLS, port 587/25 use STARTTLS
+      const useImplicitTLS = port === 465;
+      
       const client = new SMTPClient({
         connection: {
           hostname: settings.smtp_host,
-          port: settings.smtp_port || 587,
-          tls: settings.smtp_use_ssl,
+          port: port,
+          // Only use tls:true for port 465 (implicit TLS)
+          // For port 587, denomailer handles STARTTLS automatically when tls is false
+          tls: useImplicitTLS,
           auth: {
             username: settings.smtp_username || '',
             password: settings.smtp_password || '',
