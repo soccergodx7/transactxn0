@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -177,18 +177,30 @@ export const IntraBankTransferForm = ({ accounts, onTransferComplete }: IntraBan
     setShowExchangeModal(false);
     setTransferStep("progress");
   };
-  const processTransfer = async () => {
+  const processTransfer = useCallback(async (): Promise<boolean> => {
+    const amount = parseDecimalAmount(formData.amount);
+    const fromAccount = accounts.find((acc) => acc.id === formData.fromAccount);
+    const fromCurrency = fromAccount?.currency || "USD";
+    const toCurrency = recipientCurrency || fromCurrency;
+
+    // Determine the final amount (use converted amount if cross-currency)
+    let finalAmount = amount;
+    if (exchangeData && fromCurrency !== toCurrency) {
+      finalAmount = exchangeData.toAmount;
+    }
+
     setLoading(true);
     try {
-      const amount = parseDecimalAmount(formData.amount);
-      const fromAccount = accounts.find((acc) => acc.id === formData.fromAccount);
-      const fromCurrency = fromAccount?.currency || "USD";
-      const toCurrency = recipientCurrency || "USD";
+      // Validate we have a recipient account ID
+      if (!recipientAccountId) {
+        toast({
+          title: "Transfer Failed",
+          description: "Recipient account not found. Please verify the account number.",
+          variant: "destructive",
+        });
+        return false;
+      }
 
-      // Calculate converted amount if currencies differ
-      const finalAmount = fromCurrency !== toCurrency ? convertAmount(amount, fromCurrency, toCurrency) : amount;
-
-      // Use intra-bank transfer RPC - transfers are immediate within same bank
       const { data, error } = await supabase.rpc("process_intrabank_transfer", {
         p_from_account_id: formData.fromAccount,
         p_to_account_id: recipientAccountId,
@@ -217,9 +229,9 @@ export const IntraBankTransferForm = ({ accounts, onTransferComplete }: IntraBan
           description: result.error || "Unknown error occurred",
           variant: "destructive",
         });
-        setTransferStep("form");
-        return;
+        return false;
       }
+
       setTransferResult({
         referenceNumber: result.reference_number || `CIB-${Date.now()}`,
         amount: amount,
@@ -233,10 +245,13 @@ export const IntraBankTransferForm = ({ accounts, onTransferComplete }: IntraBan
         status: "completed",
         description: formData.description || undefined,
       });
+
       toast({
         title: "Transfer Successful",
         description: `Transfer to ${recipientName} completed successfully.`,
       });
+
+      return true;
     } catch (error) {
       console.error("Error processing transfer:", error);
       toast({
@@ -244,17 +259,27 @@ export const IntraBankTransferForm = ({ accounts, onTransferComplete }: IntraBan
         description: "Unable to process transfer. Please try again.",
         variant: "destructive",
       });
-      setTransferStep("form");
+      return false;
     } finally {
       setLoading(false);
     }
-  };
-  const handleProgressComplete = async () => {
+  }, [formData, accounts, recipientAccountId, recipientCurrency, recipientName, exchangeData, toast]);
+
+  const handleProgressComplete = useCallback(async () => {
     if (hasProcessed) return;
     setHasProcessed(true);
-    await processTransfer();
-    setTransferStep("confirmation");
-  };
+    
+    const success = await processTransfer();
+    
+    if (success) {
+      setTransferStep("confirmation");
+    } else {
+      // Transfer failed - return to form so user can retry
+      setTransferStep("form");
+      setHasProcessed(false);
+    }
+  }, [hasProcessed, processTransfer]);
+
   const handleProgressCancel = () => {
     setTransferStep("form");
     setHasProcessed(false);

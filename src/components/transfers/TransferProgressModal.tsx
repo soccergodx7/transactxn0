@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +6,7 @@ import { CheckCircle, Clock, Globe, Building, ArrowRight } from "lucide-react";
 import { TransferCodeVerification } from "./TransferCodeVerification";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+
 interface TransferProgressModalProps {
   open: boolean;
   onComplete: () => void;
@@ -65,18 +66,25 @@ export const TransferProgressModal = ({
   const [transferCodes, setTransferCodes] = useState<TransferCode[]>([]);
   const [isProcessingCodes, setIsProcessingCodes] = useState(false);
   const [isCancelled, setIsCancelled] = useState(false);
-  const [hasAnimationCompleted, setHasAnimationCompleted] = useState(false);
 
-  // Use ref to store the latest onComplete without triggering re-renders
+  // Use refs for guards to avoid triggering effect re-runs
+  const hasAnimationCompletedRef = useRef(false);
+  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const onCompleteRef = useRef(onComplete);
-  
-  // Keep ref updated with latest callback
+
+  // Keep onComplete ref updated
   useEffect(() => {
     onCompleteRef.current = onComplete;
   }, [onComplete]);
 
   const steps = progressSteps[transferType];
   const totalSteps = steps.length;
+
+  // Helper to clear all timeouts
+  const clearAllTimeouts = useCallback(() => {
+    timeoutsRef.current.forEach(clearTimeout);
+    timeoutsRef.current = [];
+  }, []);
 
   // Fetch transfer codes for international transfers
   useEffect(() => {
@@ -159,8 +167,10 @@ export const TransferProgressModal = ({
     }
   };
 
-  const continueTransferProgress = () => {
-    let timeouts: NodeJS.Timeout[] = [];
+  const continueTransferProgress = useCallback(() => {
+    // Clear any existing timeouts before starting new ones
+    clearAllTimeouts();
+    
     let accumulatedDelay = 0;
     const complianceStepIndex = 1; // "Compliance verification" is the second step (index 1)
 
@@ -173,33 +183,32 @@ export const TransferProgressModal = ({
       }
       
       const timeout = setTimeout(() => {
+        // Don't update if already cancelled or completed
+        if (hasAnimationCompletedRef.current) return;
+        
         setCurrentStep(index + 1);
         setProgress(((index + 1) / totalSteps) * 100);
         
         if (index === totalSteps - 1) {
           setIsComplete(true);
-          setHasAnimationCompleted(true);
+          hasAnimationCompletedRef.current = true;
           // Complete after a brief pause to show final state
-          setTimeout(() => {
+          const completeTimeout = setTimeout(() => {
             onCompleteRef.current();
           }, 1500);
+          timeoutsRef.current.push(completeTimeout);
         }
       }, accumulatedDelay);
       
-      timeouts.push(timeout);
+      timeoutsRef.current.push(timeout);
     });
+  }, [steps, totalSteps, clearAllTimeouts]);
 
-    return () => {
-      timeouts.forEach(clearTimeout);
-    };
-  };
-
+  // Main effect for running the progress animation
   useEffect(() => {
-    // Track timeouts for cleanup
-    let timeouts: NodeJS.Timeout[] = [];
-    
     if (!open) {
       // Reset all state when modal closes
+      clearAllTimeouts();
       setCurrentStep(0);
       setProgress(0);
       setIsComplete(false);
@@ -207,14 +216,17 @@ export const TransferProgressModal = ({
       setCurrentCodeIndex(0);
       setIsProcessingCodes(false);
       setIsCancelled(false);
-      setHasAnimationCompleted(false);
+      hasAnimationCompletedRef.current = false;
       return;
     }
 
     // If cancelled or already completed, don't proceed
-    if (isCancelled || hasAnimationCompleted) {
+    if (isCancelled || hasAnimationCompletedRef.current) {
       return;
     }
+
+    // Clear any previous timeouts when starting fresh
+    clearAllTimeouts();
 
     if (transferType !== 'international' || transferCodes.length === 0) {
       // For non-international transfers or no codes, proceed normally
@@ -224,52 +236,60 @@ export const TransferProgressModal = ({
         accumulatedDelay += step.delay;
         
         const timeout = setTimeout(() => {
-          // Check if cancelled or already completed before updating
-          if (isCancelled || hasAnimationCompleted) return;
+          // Check guards before updating state
+          if (hasAnimationCompletedRef.current || isCancelled) return;
           
           setCurrentStep(index + 1);
           setProgress(((index + 1) / totalSteps) * 100);
           
           if (index === totalSteps - 1) {
             setIsComplete(true);
-            setHasAnimationCompleted(true);
+            hasAnimationCompletedRef.current = true;
             const completeTimeout = setTimeout(() => {
               if (!isCancelled) {
                 onCompleteRef.current();
               }
             }, 1500);
-            timeouts.push(completeTimeout);
+            timeoutsRef.current.push(completeTimeout);
           }
         }, accumulatedDelay);
         
-        timeouts.push(timeout);
+        timeoutsRef.current.push(timeout);
       });
     } else {
       // For international transfers with codes, start the process
       // First step: "Validating SWIFT details"
       const firstStepTimeout = setTimeout(() => {
-        if (isCancelled || hasAnimationCompleted) return;
+        if (hasAnimationCompletedRef.current || isCancelled) return;
         
         setCurrentStep(1);
         setProgress((1 / totalSteps) * 100);
         
         // After first step, show code verification
         const codeTimeout = setTimeout(() => {
-          if (isCancelled || hasAnimationCompleted) return;
+          if (hasAnimationCompletedRef.current || isCancelled) return;
           setIsProcessingCodes(true);
           setShowCodeVerification(true);
         }, 500);
-        timeouts.push(codeTimeout);
+        timeoutsRef.current.push(codeTimeout);
       }, steps[0].delay);
       
-      timeouts.push(firstStepTimeout);
+      timeoutsRef.current.push(firstStepTimeout);
     }
 
-    // Cleanup function - clear all timeouts when modal closes or component unmounts
+    // Cleanup ONLY on unmount or when modal closes - not on every re-render
     return () => {
-      timeouts.forEach(clearTimeout);
+      // Only clear timeouts if modal is closing (open will be false on next render)
+      // We check !open in the effect body, so cleanup here is for unmount
     };
-  }, [open, steps, totalSteps, transferType, transferCodes, isCancelled, hasAnimationCompleted]);
+  }, [open, transferType, transferCodes.length, isCancelled, steps, totalSteps, clearAllTimeouts]);
+
+  // Separate cleanup effect for when modal actually closes
+  useEffect(() => {
+    return () => {
+      clearAllTimeouts();
+    };
+  }, [clearAllTimeouts]);
 
   const getTransferIcon = () => {
     switch (transferType) {
