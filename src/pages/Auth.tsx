@@ -381,12 +381,31 @@ const Auth = () => {
               await supabase.functions.invoke('track-login', {
                 body: { user_id: sessionData.session.user.id }
               });
+              
+              // Check if user must change password (first login after approval)
+              const { data: securityData } = await supabase
+                .from('user_security')
+                .select('must_change_password')
+                .eq('user_id', sessionData.session.user.id)
+                .single();
+                
+              if (securityData?.must_change_password) {
+                console.log('User must change password on first login after security code verification');
+                // Clear security code states but keep user signed in
+                setRequiresSecurityCode(false);
+                setSecurityCode("");
+                setTempUserId(null);
+                setSecurityCodeAttempts(0);
+                setValidatedCredentials(null);
+                setMustChangePassword(true);
+                return;
+              }
             }
           } catch (trackError) {
             console.error('Error tracking login:', trackError);
           }
           
-          // Clear all security states
+          // Clear all security states - normal flow (no password change required)
           setRequiresSecurityCode(false);
           setSecurityCode("");
           setTempUserId(null);
@@ -539,12 +558,31 @@ const Auth = () => {
             await supabase.functions.invoke('track-login', {
               body: { user_id: sessionData.session.user.id }
             });
+            
+            // Check if user must change password (first login after approval)
+            const { data: securityData } = await supabase
+              .from('user_security')
+              .select('must_change_password')
+              .eq('user_id', sessionData.session.user.id)
+              .single();
+              
+            if (securityData?.must_change_password) {
+              console.log('User must change password on first login after email 2FA verification');
+              // Clear email 2FA states but keep user signed in
+              setRequiresEmail2FA(false);
+              setEmail2FACode("");
+              setEmail2FAAttempts(0);
+              setTempUserId(null);
+              setValidatedCredentials(null);
+              setMustChangePassword(true);
+              return;
+            }
           }
         } catch (trackError) {
           console.error('Error tracking login:', trackError);
         }
 
-        // Clear all email 2FA states
+        // Clear all email 2FA states - normal flow (no password change required)
         setRequiresEmail2FA(false);
         setEmail2FACode("");
         setEmail2FAAttempts(0);
@@ -552,7 +590,6 @@ const Auth = () => {
         setValidatedCredentials(null);
         
         // Navigate directly to dashboard after successful 2FA verification
-        // Don't rely on useEffect as it may not trigger immediately
         navigate("/dashboard");
       } else {
         setErrors([signInError.message]);
