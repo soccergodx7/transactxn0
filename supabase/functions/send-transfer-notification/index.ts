@@ -124,6 +124,8 @@ const handler = async (req: Request): Promise<Response> => {
     const bankName = settingsData?.bank_name || 'Capital Investment Bank';
     const bankAddress = settingsData?.bank_address || '123 Main Street, Cityville, ST 12345';
     const contactEmail = settingsData?.support_email || settingsData?.bank_email || 'support@capitalinvbank.com';
+    const bankEmail = settingsData?.bank_email || settingsData?.support_email || 'support@capitalinvbank.com';
+    const bankPhone = settingsData?.bank_phone || '';
 
     // Process template variables - format amount with thousands separator
     const formattedAmount = amount.toLocaleString('en-US', { 
@@ -137,6 +139,8 @@ const handler = async (req: Request): Promise<Response> => {
       bank_name: bankName,
       bank_address: bankAddress,
       contact_email: contactEmail,
+      bank_email: bankEmail,
+      bank_phone: bankPhone,
       amount: formattedAmount,
       reference_number: reference_number || 'N/A',
       from_account: from_account || 'N/A',

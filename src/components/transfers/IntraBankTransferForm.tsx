@@ -320,7 +320,8 @@ export const IntraBankTransferForm = ({ accounts, onTransferComplete }: IntraBan
             description: description || `Transfer to ${recipientName}`,
             account_number: fromAccountNumber,
             reference_number: result.reference_number,
-            new_balance: result.from_balance_after
+            new_balance: result.from_balance_after,
+            currency: fromCurrency
           }
         });
         console.log('Debit alert sent to sender');
@@ -341,7 +342,8 @@ export const IntraBankTransferForm = ({ accounts, onTransferComplete }: IntraBan
             description: `Transfer from ${result.from_name || 'sender'}`,
             account_number: result.to_account_number,
             reference_number: result.reference_number,
-            new_balance: result.to_balance_after
+            new_balance: result.to_balance_after,
+            currency: toCurrency
           }
         });
         console.log('Credit alert sent to recipient');
