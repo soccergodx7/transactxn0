@@ -27,14 +27,14 @@ export const WebsiteSettings = () => {
     bankAddress: '',
     bankPhone: '',
     contactEmail: '',
-    emailAlertsEnabled: false,
+    emailAlertsEnabled: true,
     authEmailsEnabled: true,
     showNavigationMenu: true,
     websiteVisibility: true,
     showKycPage: true,
     // Email Provider Settings
     resendEnabled: false,
-    smtpEnabled: false,
+    smtpEnabled: true,
     smtpHost: '',
     smtpPort: 587,
     smtpUsername: '',
@@ -71,14 +71,14 @@ export const WebsiteSettings = () => {
   useEffect(() => {
     if (settings) {
       // Guard: Don't overwrite form data with stale defaults if admin settings failed to load
-      // Check if we have valid admin settings (at least one email provider should be enabled)
-      const hasValidAdminSettings = settings.smtpEnabled || settings.resendEnabled || settings.emailAlertsEnabled;
-      const formHasProviderEnabled = formData.smtpEnabled || formData.resendEnabled;
+      // If all admin-controlled email settings are false, this likely means the admin RPC failed
+      // and we have stale defaults - skip update to preserve form state
+      const looksLikeStaleDefaults = !settings.smtpEnabled && !settings.resendEnabled && !settings.emailAlertsEnabled;
+      const formHasValidConfig = formData.smtpEnabled || formData.resendEnabled;
       
-      // If settings show both providers disabled but form has one enabled, skip update
-      // This prevents overwriting valid form state with bad defaults from failed admin RPC
-      if (!hasValidAdminSettings && formHasProviderEnabled) {
-        console.warn('Skipping form update: admin settings may not have loaded correctly');
+      // Skip if settings appear to be stale defaults but form already has a valid provider config
+      if (looksLikeStaleDefaults && formHasValidConfig) {
+        console.warn('Skipping form update: settings appear to be stale defaults (all email settings false)');
         return;
       }
       
