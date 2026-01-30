@@ -46,9 +46,25 @@ export const EmailVerificationStep = ({ email, onVerified, onSkip }: EmailVerifi
         body: { email }
       });
 
-      // When edge function returns non-2xx, error is set but data still contains the response body
+      // When edge function returns non-2xx, extract error message properly
       if (error) {
-        const errorMessage = data?.error || 'Failed to send verification code. Please try again.';
+        let errorMessage = 'Failed to send verification code. Please try again.';
+        
+        // Try to get error from data first
+        if (data?.error) {
+          errorMessage = data.error;
+        } else if (error.context && typeof error.context.json === 'function') {
+          // Parse error from response body
+          try {
+            const body = await error.context.json();
+            if (body?.error) {
+              errorMessage = body.error;
+            }
+          } catch {
+            // Body might be consumed, use default
+          }
+        }
+        
         throw new Error(errorMessage);
       }
 
