@@ -1,177 +1,162 @@
 
-# Fix Plan: Transfer Confirmation Page and Email Notifications
+
+# Fix Plan: Transfer Animation Recycling Issue
 
 ## Problem Summary
-Three issues have been identified affecting both domestic (Other Banks) and international transfers:
-
-1. **Confirmation page not displaying for domestic transfers** - The confirmation page is not shown after a successful transfer
-2. **Pending transfer notification emails not being sent** - Users don't receive emails when they submit transfers
-3. **Approved transfer notification emails not being sent** - Users don't receive emails when admin approves transfers (especially for quick approvals)
+The transfer animation for domestic transfers (and potentially international) recycles/loops before displaying the confirmation page. The animation restarts from the beginning instead of completing and transitioning to the confirmation screen.
 
 ---
 
-## Root Cause Analysis
+## Root Cause
 
-### Issue 1: Confirmation Page Not Displaying (Domestic Transfers)
-Looking at the code flow in `ExternalTransferForm.tsx`:
-- The `handleProgressComplete()` function calls `processTransfer()` and waits for it
-- `processTransfer()` sets `transferStep` to "confirmation" on success (line 254)
-- However, there's a potential race condition: the function sets both `transferResult` and `transferStep` sequentially
+The `TransferProgressModal` component has a `useEffect` that controls the animation timing with these dependencies:
 
-The confirmation page rendering condition at line 316 is:
 ```javascript
-if (transferStep === "confirmation" && transferResult)
+useEffect(() => {
+  // Animation logic with setTimeout calls
+}, [open, onComplete, steps, totalSteps, transferType, transferCodes, isCancelled]);
 ```
 
-This should work, but comparing with `InternationalTransfer.tsx`, the international version explicitly sets `setTransferStep('confirmation')` AFTER `processTransfer()` completes in `handleProgressComplete()` (line 415), providing a cleaner separation of concerns.
+**The Problem**: The `onComplete` callback is passed as an inline function reference from parent components. Since React creates a new function reference on every render, any state change in the parent (like `setLoading(true)`) causes:
 
-### Issue 2: Email Notifications Bypassed When "Email Alerts Disabled"
-The edge function logs show:
-```
-Email alerts are disabled globally
-```
-This is expected behavior when email alerts are disabled in settings. However, the edge function is also using `get_website_settings` RPC which may have the same issue we fixed in `test-smtp` - it doesn't return SMTP credentials due to RLS restrictions.
+1. Parent component re-renders
+2. New `onComplete` function reference is created
+3. `useEffect` in `TransferProgressModal` sees a changed dependency
+4. All existing timeouts are cleared (cleanup function runs)
+5. Animation restarts from step 0
 
-### Issue 3: Quick Approve Button Missing Transfer Data for Emails
-In `AdminForeignRemittances.tsx` (international transfers):
-- Lines 276-280: The quick approve button calls `handleApproval(remittance.id, 'approved')` without setting `detailsDialogRemittance`
-- Lines 142-163: The email notification logic relies on `detailsDialogRemittance` being set
-- Since `detailsDialogRemittance` is null during quick approvals, the email is never sent
-
-Similarly in `AdminPendingExternalTransfers.tsx` (domestic transfers):
-- Lines 247-253: The quick approve button calls `handleApproval(transfer.id, true, transfer)` - this correctly passes the transfer data
-- However, the function signature needs the transfer to be used consistently
+This creates an infinite loop where the animation keeps restarting before it can complete.
 
 ---
 
 ## Technical Solution
 
-### 1. Fix Confirmation Page Display for External Transfers
-**File:** `src/components/transfers/ExternalTransferForm.tsx`
+### 1. Memoize the `onComplete` Callbacks
 
-Update `handleProgressComplete()` to explicitly set the confirmation step after processing, matching the pattern used in international transfers:
+Wrap the `handleProgressComplete` function in `useCallback` in both transfer form components to ensure a stable function reference.
 
-```text
-const handleProgressComplete = async () => {
+**File: `src/components/transfers/ExternalTransferForm.tsx`**
+
+```typescript
+import { useState, useEffect, useCallback } from "react";
+
+// Memoize to prevent animation restart on re-render
+const handleProgressComplete = useCallback(async () => {
   if (hasProcessed) return;
   setHasProcessed(true);
-
   await processTransfer();
+}, [hasProcessed]);
+```
+
+**File: `src/components/transfers/InternationalTransfer.tsx`**
+
+```typescript
+import { useState, useEffect, useCallback } from "react";
+
+// Memoize to prevent animation restart on re-render
+const handleProgressComplete = useCallback(async () => {
+  if (hasProcessed) {
+    console.log('Transfer already processed, skipping duplicate call');
+    return;
+  }
+  setHasProcessed(true);
+  await processTransfer();
+  setTransferStep('confirmation');
+}, [hasProcessed]);
+```
+
+### 2. Remove `onComplete` from useEffect Dependencies
+
+Modify `TransferProgressModal.tsx` to use a ref for the `onComplete` callback instead of including it in the dependency array, preventing unnecessary effect re-runs.
+
+**File: `src/components/transfers/TransferProgressModal.tsx`**
+
+```typescript
+import { useEffect, useState, useRef } from "react";
+
+export const TransferProgressModal = ({ 
+  open, 
+  onComplete,
+  onCancel,
+  transferType, 
+  transferData,
+  userId
+}: TransferProgressModalProps) => {
+  // Use ref to store the latest onComplete without triggering re-renders
+  const onCompleteRef = useRef(onComplete);
   
-  // Only transition to confirmation if processTransfer was successful
-  // (transferResult will be set on success)
+  // Keep ref updated with latest callback
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  // ... rest of state declarations ...
+
+  const continueTransferProgress = () => {
+    // ... existing logic ...
+    
+    // Use ref instead of direct callback
+    setTimeout(() => {
+      onCompleteRef.current();
+    }, 1500);
+  };
+
+  useEffect(() => {
+    // ... existing animation logic ...
+    
+    // Replace all onComplete() calls with onCompleteRef.current()
+    
+    // IMPORTANT: Remove onComplete from dependency array
+  }, [open, steps, totalSteps, transferType, transferCodes, isCancelled]);
+  
+  // ...
 };
 ```
 
-And ensure `processTransfer()` properly sets both states before transitioning.
+### 3. Add Animation Completion Flag
 
-### 2. Fix Edge Function Settings Retrieval
-**File:** `supabase/functions/send-transfer-notification/index.ts`
+Add an additional guard in the modal to prevent the animation from restarting after it has completed:
 
-Replace the RPC call with a direct query using service role (same fix as `test-smtp`):
+```typescript
+const [hasAnimationCompleted, setHasAnimationCompleted] = useState(false);
 
-```text
-// Current (problematic)
-const { data: settingsData } = await supabase.rpc('get_website_settings');
-
-// Fixed
-const { data: settingsData } = await supabase
-  .from('website_settings')
-  .select('*')
-  .single();
-```
-
-Also fix the TLS configuration for SMTP (same issue as before):
-```text
-const port = settingsData.smtp_port || 587;
-const useImplicitTLS = port === 465;
-
-const client = new SMTPClient({
-  connection: {
-    hostname: settingsData.smtp_host,
-    port: port,
-    tls: useImplicitTLS,  // Only true for port 465
-    ...
+useEffect(() => {
+  if (!open) {
+    // Reset state including animation completion flag
+    setHasAnimationCompleted(false);
+    // ... other resets
+    return;
   }
-});
-```
 
-### 3. Fix Quick Approve Email Notifications for International Transfers
-**File:** `src/components/admin/AdminForeignRemittances.tsx`
-
-Update `handleApproval()` to accept the remittance data as an optional parameter:
-
-```text
-const handleApproval = async (
-  remittanceId: string, 
-  action: 'approved' | 'rejected', 
-  closeDialog = false,
-  remittance?: ForeignRemittance  // Add optional parameter
-) => {
-  // ... validation logic ...
+  // Don't restart if already completed
+  if (hasAnimationCompleted) return;
   
-  if (result.success) {
-    // Send approval notification email if transfer was approved
-    const remittanceData = remittance || detailsDialogRemittance;
-    if (action === 'approved' && remittanceData) {
-      // Send email using remittanceData
-    }
+  // ... animation logic ...
+  
+  if (index === totalSteps - 1) {
+    setIsComplete(true);
+    setHasAnimationCompleted(true); // Mark as complete to prevent restart
+    // ...
   }
-}
-```
-
-Update the quick approve button to pass the remittance:
-```text
-<Button 
-  size="sm" 
-  onClick={() => {
-    setAdminNotes("");
-    handleApproval(remittance.id, 'approved', false, remittance);  // Pass remittance
-  }}
-  disabled={loading}
->
+}, [open, steps, totalSteps, transferType, transferCodes, isCancelled, hasAnimationCompleted]);
 ```
 
 ---
 
 ## Files to Modify
 
-1. **`src/components/transfers/ExternalTransferForm.tsx`**
-   - Align `handleProgressComplete()` pattern with international transfers for consistency
+1. **`src/components/transfers/TransferProgressModal.tsx`**
+   - Use `useRef` for `onComplete` callback
+   - Remove `onComplete` from `useEffect` dependencies
+   - Add `hasAnimationCompleted` state guard
 
-2. **`supabase/functions/send-transfer-notification/index.ts`**
-   - Replace RPC call with direct table query using service role
-   - Fix SMTP TLS configuration (port 465 vs 587 handling)
+2. **`src/components/transfers/ExternalTransferForm.tsx`**
+   - Import `useCallback` from React
+   - Wrap `handleProgressComplete` in `useCallback`
 
-3. **`src/components/admin/AdminForeignRemittances.tsx`**
-   - Update `handleApproval()` function signature to accept remittance data
-   - Pass remittance data in quick approve button click handler
-
----
-
-## Technical Details
-
-### SMTP TLS Configuration Logic
-```text
-const port = settings.smtp_port || 587;
-const useImplicitTLS = port === 465;
-
-// Port 465 = Implicit TLS (connection starts encrypted)
-// Port 587 = STARTTLS (connection upgrades to encrypted)
-// Port 25 = No TLS (legacy, not recommended)
-
-const client = new SMTPClient({
-  connection: {
-    hostname: settings.smtp_host,
-    port: port,
-    tls: useImplicitTLS,
-    auth: { username, password }
-  }
-});
-```
-
-### Edge Function Deployment
-The `send-transfer-notification` function will be automatically deployed after code changes.
+3. **`src/components/transfers/InternationalTransfer.tsx`**
+   - Import `useCallback` from React
+   - Wrap `handleProgressComplete` in `useCallback`
 
 ---
 
@@ -179,27 +164,22 @@ The `send-transfer-notification` function will be automatically deployed after c
 
 After implementation:
 
-1. **Test Confirmation Page:**
-   - Submit a domestic transfer (Other Banks)
-   - Verify the progress animation completes
-   - Confirm the confirmation page displays with transfer details
-   - Test the "Download PDF Receipt" button
+1. **Test Domestic Transfer (Other Banks)**:
+   - Fill out the external transfer form
+   - Confirm the review modal
+   - Watch the progress animation
+   - Verify it completes all 4 steps without restarting
+   - Confirm the confirmation page displays with receipt download option
 
-2. **Test Submission Emails:**
-   - Submit a domestic transfer
-   - Check edge function logs for email sending
-   - Verify user receives "Transfer Submitted" email
+2. **Test International Transfer**:
+   - Fill out the international transfer form
+   - Complete any security code prompts
+   - Watch the progress animation
+   - Verify it completes without recycling
+   - Confirm the confirmation page displays correctly
 
-3. **Test Approval Emails (Quick Approve):**
-   - As admin, click the quick approve checkmark button
-   - Check edge function logs
-   - Verify user receives "Transfer Approved" email
+3. **Edge Cases**:
+   - Test with security code enabled for transfers
+   - Test cancellation during animation
+   - Test multiple transfers in succession
 
-4. **Test International Transfers:**
-   - Repeat all above tests for international transfers
-   - Verify both submission and approval emails work
-
-5. **Test Dialog Approve Path:**
-   - Open transfer details dialog
-   - Click "Approve Transfer" button
-   - Verify email is sent
