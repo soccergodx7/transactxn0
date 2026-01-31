@@ -15,14 +15,15 @@ interface ApproveApplicationRequest {
 function generateAccountNumber(accountType: string): string {
   const prefixes: Record<string, string> = {
     'checking': 'CHK',
-    'premium-checking': 'PCK',
+    'premium_checking': 'PCK',
     'savings': 'SAV',
-    'premium-savings': 'PSV',
-    'high-yield-savings': 'HYS',
-    'escrow': 'ESC',
-    'call': 'CAL',
-    'investment': 'INV',
-    'trust': 'TRU'
+    'premium_savings': 'PSV',
+    'high_yield_savings': 'HYS',
+    'escrow_account': 'ESC',
+    'investment_account': 'INV',
+    'trust_account': 'TRU',
+    'business': 'BUS',
+    'business_account': 'BIZ'
   };
   const prefix = prefixes[accountType] || 'ACC';
   const timestamp = Date.now().toString().slice(-8);
@@ -199,20 +200,24 @@ const handler = async (req: Request): Promise<Response> => {
       console.error('Error assigning user role:', roleInsertError);
     }
 
-    // Map application account type to database enum
+    // Map application account type to database enum values
+    // Database enum uses underscores: checking, savings, business, premium_checking, 
+    // premium_savings, high_yield_savings, trust_account, escrow_account, investment_account, business_account
     const accountTypeMap: Record<string, string> = {
       'checking': 'checking',
-      'premium-checking': 'premium-checking',
+      'premium-checking': 'premium_checking',
       'savings': 'savings',
-      'premium-savings': 'premium-savings',
-      'high-yield-savings': 'high-yield-savings',
-      'escrow': 'escrow',
-      'call': 'call',
-      'investment': 'investment',
-      'trust': 'trust'
+      'premium-savings': 'premium_savings',
+      'high-yield-savings': 'high_yield_savings',
+      'escrow': 'escrow_account',
+      'call': 'savings',  // Map 'call' to savings as it's a similar deposit account
+      'investment': 'investment_account',
+      'trust': 'trust_account',
+      'business': 'business',
+      'business-account': 'business_account'
     };
     
-    const dbAccountType = accountTypeMap[application.account_type] || 'checking';
+    const dbAccountType = accountTypeMap[application.account_type?.toLowerCase()] || 'checking';
     
     // Generate account number with type prefix
     const accountNumber = generateAccountNumber(dbAccountType);
