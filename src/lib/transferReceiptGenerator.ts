@@ -190,40 +190,50 @@ export const generateTransferReceipt = async (
 
   // For international transfers, use compact single-page layout
   if (data.transactionType === 'international') {
-    // ===== HEADER: Logo and Bank Name =====
+    // ===== HEADER: Right-aligned Bank Name with Address =====
+    const rightMargin = pageWidth - margin;
+    
+    // Logo on the left
     if (logoBase64 && showLogo) {
       try {
         doc.addImage(logoBase64, 'PNG', margin, yPosition, logoDimensions.width, logoDimensions.height);
-        doc.setFontSize(14);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(headerR, headerG, headerB);
-        doc.text(bankSettings.bankName, margin + logoDimensions.width + 4, yPosition + 9);
       } catch {
-        doc.setFontSize(14);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(headerR, headerG, headerB);
-        doc.text(bankSettings.bankName, margin, yPosition + 9);
+        // Skip logo if it fails
       }
-    } else {
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(headerR, headerG, headerB);
-      doc.text(bankSettings.bankName, margin, yPosition + 9);
     }
-    yPosition += 18;
+    
+    // Bank name and address right-aligned
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(headerR, headerG, headerB);
+    doc.text(bankSettings.bankName, rightMargin, yPosition + 6, { align: 'right' });
+    
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(80, 80, 80);
+    
+    // Split address into lines if it's long
+    const addressLines = doc.splitTextToSize(bankSettings.bankAddress, 80);
+    let addressY = yPosition + 12;
+    addressLines.forEach((line: string) => {
+      doc.text(line, rightMargin, addressY, { align: 'right' });
+      addressY += 4;
+    });
+    
+    yPosition += Math.max(20, addressLines.length * 4 + 14);
 
     // Thin separator line
     doc.setDrawColor(200, 200, 200);
     doc.setLineWidth(0.3);
     doc.line(margin, yPosition, pageWidth - margin, yPosition);
-    yPosition += 6;
+    yPosition += 8;
 
     // ===== TITLE: Wire Receipt - International Money Transfer =====
     doc.setFontSize(11);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(30, 30, 30);
     doc.text('Wire Receipt - International Money Transfer', margin, yPosition);
-    yPosition += 6;
+    yPosition += 8;
 
     // Date line
     doc.setFontSize(9);
@@ -240,7 +250,7 @@ export const generateTransferReceipt = async (
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(headerR, headerG, headerB);
       doc.text(title, margin, yPosition);
-      yPosition += 5;
+      yPosition += 7;
     };
 
     // Helper function to render a field row (right-aligned label, left-aligned value)
@@ -262,7 +272,7 @@ export const generateTransferReceipt = async (
       const maxValueWidth = pageWidth - valueStartX - margin;
       const lines = doc.splitTextToSize(value, maxValueWidth);
       doc.text(lines, valueStartX, yPosition);
-      yPosition += lines.length * 4 + 1;
+      yPosition += lines.length * 5 + 2;
     };
 
     // ===== SECTION: Destination Country =====
