@@ -76,6 +76,7 @@ export const accountDetailsSchema = z.object({
   accountOwnership: z.enum(['individual', 'joint', 'corporate']),
   accountName: z.string().min(1, 'Account name is required').max(200),
   accountType: z.string().min(1, 'Account type is required'),
+  currency: z.string().min(1, 'Currency is required'),
   jointApplicant: jointApplicantSchema.optional(),
   businessRegistrationNumber: z.string().max(100).optional(),
   companyName: z.string().max(200).optional(),

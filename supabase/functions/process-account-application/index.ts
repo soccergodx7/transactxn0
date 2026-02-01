@@ -83,6 +83,7 @@ serve(async (req) => {
         account_ownership: applicationData.accountOwnership,
         account_name: applicationData.accountName,
         account_type: applicationData.accountType,
+        currency: applicationData.currency || 'USD',
         joint_applicant_data: applicationData.jointApplicant,
         business_registration_number: applicationData.businessRegistrationNumber,
         company_name: applicationData.companyName,

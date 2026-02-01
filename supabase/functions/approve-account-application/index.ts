@@ -20,6 +20,7 @@ function generateAccountNumber(accountType: string): string {
     'premium_savings': 'PSV',
     'high_yield_savings': 'HYS',
     'escrow_account': 'ESC',
+    'call_account': 'CAL',
     'investment_account': 'INV',
     'trust_account': 'TRU',
     'business': 'BUS',
@@ -202,7 +203,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     // Map application account type to database enum values
     // Database enum uses underscores: checking, savings, business, premium_checking, 
-    // premium_savings, high_yield_savings, trust_account, escrow_account, investment_account, business_account
+    // premium_savings, high_yield_savings, trust_account, escrow_account, investment_account, business_account, call_account
     const accountTypeMap: Record<string, string> = {
       'checking': 'checking',
       'premium-checking': 'premium_checking',
@@ -210,7 +211,7 @@ const handler = async (req: Request): Promise<Response> => {
       'premium-savings': 'premium_savings',
       'high-yield-savings': 'high_yield_savings',
       'escrow': 'escrow_account',
-      'call': 'savings',  // Map 'call' to savings as it's a similar deposit account
+      'call': 'call_account',
       'investment': 'investment_account',
       'trust': 'trust_account',
       'business': 'business',
@@ -218,6 +219,9 @@ const handler = async (req: Request): Promise<Response> => {
     };
     
     const dbAccountType = accountTypeMap[application.account_type?.toLowerCase()] || 'checking';
+    
+    // Get currency from application (default to USD)
+    const accountCurrency = application.currency || 'USD';
     
     // Generate account number with type prefix
     const accountNumber = generateAccountNumber(dbAccountType);
@@ -230,7 +234,7 @@ const handler = async (req: Request): Promise<Response> => {
         account_type: dbAccountType,
         balance: 0,
         status: 'awaiting_deposit',
-        currency: 'USD'
+        currency: accountCurrency
       })
       .select()
       .single();

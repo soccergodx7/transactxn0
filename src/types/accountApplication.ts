@@ -35,6 +35,7 @@ export interface AccountDetails {
   accountOwnership: 'individual' | 'joint' | 'corporate';
   accountName: string;
   accountType: string;
+  currency: string;
   jointApplicant?: JointApplicant;
   businessRegistrationNumber?: string;
   companyName?: string;
@@ -43,6 +44,12 @@ export interface AccountDetails {
   employmentStatus?: string;
   sourceOfFunds?: string;
 }
+
+export const CURRENCIES = [
+  { value: 'USD', label: 'US Dollar (USD)' },
+  { value: 'EUR', label: 'Euro (EUR)' },
+  { value: 'GBP', label: 'British Pound (GBP)' },
+];
 
 export interface IdentityVerification {
   idType: string;

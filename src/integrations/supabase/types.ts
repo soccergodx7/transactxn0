@@ -27,6 +27,7 @@ export type Database = {
           company_name: string | null
           country: string
           created_at: string
+          currency: string | null
           date_of_birth: string
           desired_username: string
           electronic_consent: boolean
@@ -80,6 +81,7 @@ export type Database = {
           company_name?: string | null
           country: string
           created_at?: string
+          currency?: string | null
           date_of_birth: string
           desired_username: string
           electronic_consent?: boolean
@@ -133,6 +135,7 @@ export type Database = {
           company_name?: string | null
           country?: string
           created_at?: string
+          currency?: string | null
           date_of_birth?: string
           desired_username?: string
           electronic_consent?: boolean
@@ -2120,6 +2123,7 @@ export type Database = {
         | "escrow_account"
         | "investment_account"
         | "business_account"
+        | "call_account"
       app_role: "user" | "admin"
       deposit_status: "pending" | "approved" | "rejected"
       kyc_status: "pending" | "approved" | "rejected"
@@ -2286,6 +2290,7 @@ export const Constants = {
         "escrow_account",
         "investment_account",
         "business_account",
+        "call_account",
       ],
       app_role: ["user", "admin"],
       deposit_status: ["pending", "approved", "rejected"],
