@@ -143,10 +143,22 @@ export const AdminForeignRemittances = () => {
       const result = data as { success: boolean; message?: string; error?: string };
       
       if (result.success) {
-        // Send approval notification email if transfer was approved
+        // Apply international transfer charge if transfer was approved
         // Use passed remittance data OR dialog remittance (for quick approve vs dialog approve)
         const remittanceData = remittance || detailsDialogRemittance;
         if (action === 'approved' && remittanceData) {
+          try {
+            await supabase.rpc('apply_international_transfer_charge', {
+              p_account_id: remittanceData.account_id,
+              p_reference_number: remittanceData.id.substring(0, 8)
+            });
+            console.log('International transfer charge applied successfully');
+          } catch (chargeError) {
+            console.error('Failed to apply transfer charge:', chargeError);
+            // Don't fail the approval if charge fails
+          }
+
+          // Send approval notification email
           try {
             await supabase.functions.invoke('send-transfer-notification', {
               body: {
