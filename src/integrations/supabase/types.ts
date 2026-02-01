@@ -1129,6 +1129,7 @@ export type Database = {
           loan_applications_allowed: boolean | null
           loan_repayment_account_id: string | null
           phone: string | null
+          title: string | null
           transfer_code_1_enabled: boolean | null
           transfer_code_1_name: string | null
           transfer_code_1_value: string | null
@@ -1153,6 +1154,7 @@ export type Database = {
           loan_applications_allowed?: boolean | null
           loan_repayment_account_id?: string | null
           phone?: string | null
+          title?: string | null
           transfer_code_1_enabled?: boolean | null
           transfer_code_1_name?: string | null
           transfer_code_1_value?: string | null
@@ -1177,6 +1179,7 @@ export type Database = {
           loan_applications_allowed?: boolean | null
           loan_repayment_account_id?: string | null
           phone?: string | null
+          title?: string | null
           transfer_code_1_enabled?: boolean | null
           transfer_code_1_name?: string | null
           transfer_code_1_value?: string | null
@@ -1378,6 +1381,30 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      transfer_charges: {
+        Row: {
+          domestic_charge: number
+          id: string
+          international_charge: number
+          updated_at: string | null
+          updated_by: string | null
+        }
+        Insert: {
+          domestic_charge?: number
+          id?: string
+          international_charge?: number
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          domestic_charge?: number
+          id?: string
+          international_charge?: number
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: []
       }
       transfers: {
         Row: {
@@ -1782,6 +1809,14 @@ export type Database = {
           target_user_id: string
         }
         Returns: Json
+      }
+      apply_domestic_transfer_charge: {
+        Args: { p_account_id: string; p_reference_number: string }
+        Returns: undefined
+      }
+      apply_international_transfer_charge: {
+        Args: { p_account_id: string; p_reference_number: string }
+        Returns: undefined
       }
       approve_account_application: {
         Args: { p_admin_notes?: string; p_application_id: string }

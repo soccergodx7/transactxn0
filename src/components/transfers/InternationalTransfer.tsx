@@ -18,6 +18,7 @@ import { TransferConfirmation } from "./TransferConfirmation";
 import { TransferLimitExceededModal } from "./TransferLimitExceededModal";
 import { AccountBlockedModal } from "./AccountBlockedModal";
 import { TransferSecurityCodeModal } from "./TransferSecurityCodeModal";
+import { ALLOWED_COUNTRIES, TRANSFER_CURRENCIES } from "@/lib/countries";
 
 interface Account {
   id: string;
@@ -69,6 +70,8 @@ export const InternationalTransfer = () => {
     recipientName: "",
     recipientAddress: "",
     recipientAccountNumber: "",
+    recipientCountry: "",
+    transferCurrency: "",
     amount: "",
     purposeOfTransfer: "",
     priority: "normal"
@@ -179,7 +182,7 @@ export const InternationalTransfer = () => {
 
   const validateForm = () => {
     const errors: {[key: string]: string} = {};
-    const required = ['fromAccount', 'swiftCode', 'bankName', 'bankAddress', 'recipientName', 'recipientAddress', 'recipientAccountNumber', 'amount', 'purposeOfTransfer'];
+    const required = ['fromAccount', 'swiftCode', 'bankName', 'bankAddress', 'recipientName', 'recipientAddress', 'recipientAccountNumber', 'recipientCountry', 'transferCurrency', 'amount', 'purposeOfTransfer'];
     
     // Check required fields
     required.forEach(field => {
@@ -300,8 +303,8 @@ export const InternationalTransfer = () => {
           p_recipient_name: currentFormData.recipientName,
           p_recipient_account: currentFormData.recipientAccountNumber,
           p_bank_name: currentFormData.bankName,
-          p_recipient_country: 'International',
-          p_currency: 'USD',
+          p_recipient_country: currentFormData.recipientCountry,
+          p_currency: currentFormData.transferCurrency,
           p_purpose: currentFormData.purposeOfTransfer || null,
           p_swift_code: currentFormData.swiftCode || null,
           p_iban: currentFormData.iban || null,
@@ -325,6 +328,11 @@ export const InternationalTransfer = () => {
       console.log('Transfer created successfully - amount debited from account:', data);
 
       const fromAccount = accounts.find(acc => acc.id === currentFormData.fromAccount);
+      
+      // Ensure fromAccount exists for receipt - this should always be true since user selected it
+      if (!fromAccount) {
+        console.error('Source account not found after transfer - this should not happen');
+      }
       
       // Build from_account string with null-check to prevent "undefined" in emails
       const fromAccountDisplay = fromAccount 
@@ -356,16 +364,16 @@ export const InternationalTransfer = () => {
         swiftCode: currentFormData.swiftCode || undefined,
         iban: currentFormData.iban || undefined,
         recipientAddress: currentFormData.recipientAddress || undefined,
-        recipientCountry: 'International',
+        recipientCountry: currentFormData.recipientCountry,
         description: currentFormData.purposeOfTransfer || undefined,
-        currency: 'USD',
+        currency: currentFormData.transferCurrency,
         timestamp: new Date().toLocaleString(),
         status: 'submitted',
         priority: currentFormData.priority,
-        // Sender details for PDF receipt
+        // Sender details for PDF receipt - ensure we have actual values
         senderName: senderName,
-        senderAccountNumber: fromAccount?.account_number || '',
-        senderAccountType: fromAccount ? capitalizeAccountType(fromAccount.account_type) : '',
+        senderAccountNumber: fromAccount?.account_number || 'N/A',
+        senderAccountType: fromAccount ? capitalizeAccountType(fromAccount.account_type) : 'N/A',
       });
 
       // Send email notification for transfer submission
@@ -428,6 +436,8 @@ export const InternationalTransfer = () => {
       recipientName: "",
       recipientAddress: "",
       recipientAccountNumber: "",
+      recipientCountry: "",
+      transferCurrency: "",
       amount: "",
       purposeOfTransfer: "",
       priority: "normal"
@@ -656,6 +666,52 @@ export const InternationalTransfer = () => {
                   {validationErrors.recipientAccountNumber && (
                     <p className="text-sm text-red-500">{validationErrors.recipientAccountNumber}</p>
                   )}
+                </div>
+
+                {/* Recipient Country and Transfer Currency */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="recipientCountry">Recipient Country *</Label>
+                    <Select
+                      value={formData.recipientCountry}
+                      onValueChange={(value) => handleInputChange('recipientCountry', value)}
+                    >
+                      <SelectTrigger className={validationErrors.recipientCountry ? 'border-red-500' : ''}>
+                        <SelectValue placeholder="Select destination country" />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-[300px]">
+                        {ALLOWED_COUNTRIES.map((country) => (
+                          <SelectItem key={country} value={country}>
+                            {country}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {validationErrors.recipientCountry && (
+                      <p className="text-sm text-red-500">{validationErrors.recipientCountry}</p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="transferCurrency">Transfer Currency *</Label>
+                    <Select
+                      value={formData.transferCurrency}
+                      onValueChange={(value) => handleInputChange('transferCurrency', value)}
+                    >
+                      <SelectTrigger className={validationErrors.transferCurrency ? 'border-red-500' : ''}>
+                        <SelectValue placeholder="Select currency" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {TRANSFER_CURRENCIES.map((currency) => (
+                          <SelectItem key={currency.value} value={currency.value}>
+                            {currency.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {validationErrors.transferCurrency && (
+                      <p className="text-sm text-red-500">{validationErrors.transferCurrency}</p>
+                    )}
+                  </div>
                 </div>
 
                 {/* Transfer Details */}

@@ -159,7 +159,7 @@ const handler = async (req: Request): Promise<Response> => {
     console.log('Created auth user:', userId);
 
     // Create or update profile (use upsert to handle race condition with auth trigger)
-    const fullName = [application.title, application.first_name, application.middle_name, application.last_name]
+    const fullName = [application.first_name, application.middle_name, application.last_name]
       .filter(Boolean)
       .join(' ');
 
@@ -172,7 +172,8 @@ const handler = async (req: Request): Promise<Response> => {
         .filter(Boolean)
         .join(', '),
       date_of_birth: application.date_of_birth,
-      username: application.desired_username || null
+      username: application.desired_username || null,
+      title: application.title || null
     };
 
     // Use upsert with onConflict to handle the case where a trigger already created the profile

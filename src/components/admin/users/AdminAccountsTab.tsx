@@ -98,6 +98,12 @@ export const AdminAccountsTab = () => {
   }>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Transfer Charges state
+  const [transferChargesDialogOpen, setTransferChargesDialogOpen] = useState(false);
+  const [domesticCharge, setDomesticCharge] = useState("25");
+  const [internationalCharge, setInternationalCharge] = useState("50");
+  const [transferChargesLoading, setTransferChargesLoading] = useState(false);
+
   const fetchAccounts = async () => {
     try {
       setAccountsLoading(true);
@@ -140,7 +146,82 @@ export const AdminAccountsTab = () => {
 
   useEffect(() => {
     fetchAccounts();
+    fetchTransferCharges();
   }, []);
+
+  const fetchTransferCharges = async () => {
+    try {
+      const { data, error } = await (supabase as any)
+        .from('transfer_charges')
+        .select('*')
+        .limit(1)
+        .single();
+
+      if (error && error.code !== 'PGRST116') {
+        console.error('Error fetching transfer charges:', error);
+        return;
+      }
+
+      if (data) {
+        setDomesticCharge(data.domestic_charge?.toString() || "25");
+        setInternationalCharge(data.international_charge?.toString() || "50");
+      }
+    } catch (error) {
+      console.error('Error fetching transfer charges:', error);
+    }
+  };
+
+  const saveTransferCharges = async () => {
+    setTransferChargesLoading(true);
+    try {
+      const domesticValue = parseFloat(domesticCharge);
+      const internationalValue = parseFloat(internationalCharge);
+
+      if (isNaN(domesticValue) || domesticValue < 0) {
+        toast({
+          title: "Error",
+          description: "Domestic charge must be a valid positive number",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (isNaN(internationalValue) || internationalValue < 0) {
+        toast({
+          title: "Error",
+          description: "International charge must be a valid positive number",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Upsert the transfer charges
+      const { error } = await (supabase as any)
+        .from('transfer_charges')
+        .upsert({
+          domestic_charge: domesticValue,
+          international_charge: internationalValue,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'id' });
+
+      if (error) throw error;
+
+      toast({
+        title: "Success",
+        description: "Transfer charges updated successfully",
+      });
+      setTransferChargesDialogOpen(false);
+    } catch (error) {
+      console.error('Error saving transfer charges:', error);
+      toast({
+        title: "Error",
+        description: "Failed to save transfer charges",
+        variant: "destructive",
+      });
+    } finally {
+      setTransferChargesLoading(false);
+    }
+  };
 
   const groupAccountsByUser = (accounts: Account[]): GroupedAccount[] => {
     const groups = accounts.reduce((acc, account) => {
@@ -705,8 +786,8 @@ export const AdminAccountsTab = () => {
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          {/* Search Bar */}
-          <div className="flex items-center gap-4">
+          {/* Search Bar and Transfer Charges Button */}
+          <div className="flex items-center justify-between gap-4">
             <div className="relative flex-1 max-w-sm">
               <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
               <Input
@@ -716,6 +797,16 @@ export const AdminAccountsTab = () => {
                 className="pl-10"
               />
             </div>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                fetchTransferCharges();
+                setTransferChargesDialogOpen(true);
+              }}
+            >
+              <DollarSign className="h-4 w-4 mr-2" />
+              Transfer Charges
+            </Button>
           </div>
 
           {accountsLoading ? (
@@ -1393,6 +1484,76 @@ export const AdminAccountsTab = () => {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Transfer Charges Dialog */}
+      <Dialog open={transferChargesDialogOpen} onOpenChange={setTransferChargesDialogOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <DollarSign className="h-5 w-5" />
+              Transfer Charges Configuration
+            </DialogTitle>
+            <DialogDescription>
+              Set the transfer fees that are automatically deducted when admin approves transfers.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <div className="space-y-2">
+              <Label htmlFor="domesticCharge">Domestic Charges (Other Banks)</Label>
+              <div className="relative">
+                <DollarSign className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                <Input
+                  id="domesticCharge"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={domesticCharge}
+                  onChange={(e) => setDomesticCharge(e.target.value)}
+                  className="pl-10"
+                  placeholder="25.00"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Fee charged when an external (other bank) transfer is approved.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="internationalCharge">International Wire Charges</Label>
+              <div className="relative">
+                <DollarSign className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                <Input
+                  id="internationalCharge"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={internationalCharge}
+                  onChange={(e) => setInternationalCharge(e.target.value)}
+                  className="pl-10"
+                  placeholder="50.00"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Fee charged when an international wire transfer is approved.
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2 justify-end pt-4">
+            <Button 
+              variant="outline" 
+              onClick={() => setTransferChargesDialogOpen(false)}
+              disabled={transferChargesLoading}
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={saveTransferCharges}
+              disabled={transferChargesLoading}
+            >
+              {transferChargesLoading ? "Saving..." : "Save Charges"}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </Card>
