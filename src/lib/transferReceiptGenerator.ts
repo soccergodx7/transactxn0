@@ -310,10 +310,15 @@ export const generateTransferReceipt = async (
     // ===== SECTION: Transfer Details =====
     renderSectionHeader('Transfer details');
     
-    // From account with account type and number
-    const fromAccountDisplay = data.senderAccountType && data.senderAccountNumber
+    // From account with account type and number - ensure we have valid values
+    const hasValidSenderDetails = data.senderAccountType && 
+      data.senderAccountNumber && 
+      data.senderAccountType !== 'N/A' && 
+      data.senderAccountNumber !== 'N/A';
+    
+    const fromAccountDisplay = hasValidSenderDetails
       ? `${data.senderAccountType} (${data.senderAccountNumber})`
-      : data.fromAccount;
+      : (data.fromAccount && data.fromAccount !== 'N/A' ? data.fromAccount : 'Not Available');
     renderField('From account', fromAccountDisplay);
     
     renderField('Transfer currency', data.currency || 'USD');
