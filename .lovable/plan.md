@@ -1,445 +1,256 @@
 
-
-# Implementation Plan: International Transfer Enhancements and User Greeting Fix
+# Implementation Plan: Fix Email Verification, Receipt Display, and User Greeting Issues
 
 ## Overview
 
-This plan addresses four requirements:
-1. Add Recipient Country and Transfer Currency dropdowns to the international wire transfer form
-2. Fix the "From Account" showing as "N/A" on the PDF receipt
-3. Fix the user greeting to show Title + Last Name (or First Name if no title)
-4. Add Transfer Charges feature with automatic debiting on approval
+This plan addresses three critical bugs:
+1. Email verification code submission fails with "Edge Function returned a non-2xx status code"
+2. International wire transfer receipt shows "N/A (N/A)" instead of the sender's account details
+3. User dashboard greeting shows only the title (e.g., "Mr.") without the name
 
 ---
 
-## Issue 1: Add Recipient Country and Transfer Currency to International Transfer Form
-
-### Current State
-- The form has a hardcoded `recipientCountry: 'International'` in the `processTransfer` function
-- Currency is hardcoded as `'USD'` when creating the transfer
-- The `foreign_remittances` table already has `recipient_country` and `currency` columns
-
-### Solution
-
-**File: `src/components/transfers/InternationalTransfer.tsx`**
-
-1. Add new form fields to `formData` state:
-   - `recipientCountry: ""` 
-   - `transferCurrency: ""` (defaults to selected account's currency)
-
-2. Create a countries list constant (excluding US-sanctioned countries):
-   ```typescript
-   const ALLOWED_COUNTRIES = [
-     "Afghanistan", "Albania", "Algeria", // ... full list
-     // EXCLUDING: North Korea, Iran, Syria, Cuba, Russia, Belarus, Venezuela, Myanmar
-   ].sort();
-   ```
-
-3. Add two new form controls:
-   - **Recipient Country**: A searchable dropdown with all allowed countries
-   - **Transfer Currency**: A dropdown defaulting to the source account's currency (USD, EUR, GBP)
-
-4. Update `validateForm()` to require `recipientCountry` and `transferCurrency`
-
-5. Update `processTransfer()` to pass the selected values instead of hardcoded ones:
-   ```typescript
-   p_recipient_country: currentFormData.recipientCountry,
-   p_currency: currentFormData.transferCurrency,
-   ```
-
-6. Update `setTransferResult()` to include:
-   ```typescript
-   recipientCountry: currentFormData.recipientCountry,
-   currency: currentFormData.transferCurrency,
-   ```
-
-**File: `src/lib/transferReceiptGenerator.ts`**
-
-The receipt already renders `data.recipientCountry` in the "Destination country" section - no changes needed once the correct value is passed.
-
----
-
-## Issue 2: Fix "From Account" Showing N/A on PDF Receipt
+## Issue 1: Email Verification Edge Function Error
 
 ### Root Cause
-Looking at the code flow in `transferReceiptGenerator.ts`:
+In `supabase/functions/verify-application-code/index.ts` at lines 53-56:
 
 ```typescript
-// Lines 314-317
-const fromAccountDisplay = data.senderAccountType && data.senderAccountNumber
-  ? `${data.senderAccountType} (${data.senderAccountNumber})`
-  : data.fromAccount;
+await supabaseAdmin
+  .from('email_verification_codes')
+  .update({ attempts: supabaseAdmin.rpc('increment_attempts') })
+  .eq('email', email.toLowerCase());
 ```
 
-The issue is that `data.fromAccount` is being set to `'N/A'` when the account lookup fails in `InternationalTransfer.tsx`:
-
-```typescript
-// Line 330-332
-const fromAccountDisplay = fromAccount 
-  ? `${capitalizeAccountType(fromAccount.account_type)} - ${fromAccount.account_number}`
-  : 'N/A';
-```
-
-But for the receipt, we're using `senderAccountNumber` and `senderAccountType` which are set separately:
-```typescript
-senderAccountNumber: fromAccount?.account_number || '',
-senderAccountType: fromAccount ? capitalizeAccountType(fromAccount.account_type) : '',
-```
-
-So if `fromAccount` is undefined, both sender fields will be empty strings, and the receipt falls back to `data.fromAccount` which is `'N/A'`.
+This code attempts to call `supabaseAdmin.rpc()` inside an `.update()` call, which is invalid. The `rpc()` method returns a Promise, not a value, and cannot be used inline like this. This causes the edge function to crash.
 
 ### Solution
 
-**File: `src/components/transfers/InternationalTransfer.tsx`**
+Replace the invalid RPC call with a proper SQL increment operation using Supabase's built-in operators or a raw increment approach:
 
-The issue is a timing problem - `fromAccount` lookup happens AFTER accounts have been loaded. We need to ensure the account is found. Looking at the code:
+```typescript
+// First, get the current attempts count
+const { data: existingRecord } = await supabaseAdmin
+  .from('email_verification_codes')
+  .select('attempts')
+  .eq('email', email.toLowerCase())
+  .maybeSingle();
+
+if (existingRecord) {
+  // Increment attempts by 1
+  await supabaseAdmin
+    .from('email_verification_codes')
+    .update({ attempts: (existingRecord.attempts || 0) + 1 })
+    .eq('email', email.toLowerCase());
+}
+```
+
+### File to Modify
+- `supabase/functions/verify-application-code/index.ts`
+
+---
+
+## Issue 2: International Wire Transfer Receipt Shows "N/A (N/A)" for From Account
+
+### Root Cause
+In `src/components/transfers/InternationalTransfer.tsx`, the `fromAccount` lookup at line 330:
 
 ```typescript
 const fromAccount = accounts.find(acc => acc.id === currentFormData.fromAccount);
 ```
 
-This should work if `currentFormData.fromAccount` contains a valid account ID and `accounts` is populated. The issue might be that `accounts` state hasn't loaded or `currentFormData.fromAccount` is not matching.
+This lookup can fail if:
+1. The `accounts` state is stale or has been cleared
+2. The account ID format doesn't match exactly
+3. There's a race condition between state updates
 
-**Fix:**
-1. Add validation at the start of `processTransfer()` to ensure the account is found:
-   ```typescript
-   const fromAccount = accounts.find(acc => acc.id === currentFormData.fromAccount);
-   if (!fromAccount) {
-     throw new Error('Source account not found');
-   }
-   ```
+When `fromAccount` is undefined, the fallback values are set:
+- `senderAccountNumber: fromAccount?.account_number || 'N/A'`
+- `senderAccountType: fromAccount ? capitalizeAccountType(fromAccount.account_type) : 'N/A'`
 
-2. Since we're already fetching accounts in `useEffect` on mount, and the user must select an account from a dropdown, the account should always be found. However, to be safe, we should pass the account data directly instead of relying on lookup:
-   ```typescript
-   senderAccountNumber: fromAccount.account_number,
-   senderAccountType: capitalizeAccountType(fromAccount.account_type),
-   fromAccount: `${capitalizeAccountType(fromAccount.account_type)} - ${fromAccount.account_number}`,
-   ```
+Then in `transferReceiptGenerator.ts` (lines 314-316), the PDF displays:
+```typescript
+const fromAccountDisplay = data.senderAccountType && data.senderAccountNumber
+  ? `${data.senderAccountType} (${data.senderAccountNumber})`
+  : data.fromAccount;
+```
+
+When both are 'N/A', it shows "N/A (N/A)".
+
+### Solution
+
+1. **Validate account exists before processing**: Add an early validation check that throws an error if the account can't be found.
+
+2. **Store account details in formDataRef**: When the user selects an account, immediately capture the account details so they're available even if the accounts state changes.
+
+3. **Fix the fallback logic in receipt generator**: If sender details are 'N/A', fall back to the `fromAccount` display string instead.
+
+### Files to Modify
+- `src/components/transfers/InternationalTransfer.tsx`
+- `src/lib/transferReceiptGenerator.ts`
 
 ---
 
-## Issue 3: Fix User Greeting Display
+## Issue 3: User Greeting Shows Only Title Without Name
 
-### Current State
+### Root Cause
+In `src/pages/Dashboard.tsx` at lines 814-820:
+
 ```typescript
-// Dashboard.tsx line 810
-Welcome back, {profile?.full_name?.split(' ')[0] || 'User'}!
+if (profileWithTitle.title && profile.full_name) {
+  const nameParts = profile.full_name.trim().split(' ');
+  const lastName = nameParts[nameParts.length - 1];
+  return `${profileWithTitle.title} ${lastName}`;
+}
 ```
 
-This shows just the first name. The requirement is:
-- Show **Title + Last Name** if title is available
-- Show **First Name only** if no title
+The issue occurs when:
+1. `full_name` is an empty string "" but truthy (passes the `profile.full_name` check)
+2. `full_name` is whitespace-only (e.g., "   ") - after `.trim()` becomes "", then `.split(' ')` returns `[""]`
+3. `nameParts[nameParts.length - 1]` returns an empty string
 
-### Problem
-The `profiles` table does NOT have a `title` column. However, `account_applications` has `title`, `first_name`, and `last_name` columns.
+Result: `"Mr. "` + `""` = `"Mr. "`
 
-### Solution Options
+### Solution
 
-**Option A: Add title column to profiles table** (Recommended)
-- Add `title` column to `profiles` table
-- Update the account approval process to copy `title` from application to profile
-- Update the greeting logic
+Add validation to ensure the name parts are meaningful before using them:
 
-**Option B: Parse full_name intelligently**
-- Check if `full_name` starts with a known title (Mr., Mrs., Ms., Dr., etc.)
-- If yes, extract and use "Title + Last Name"
-- If no, use first name only
-
-### Implementation (Option A - Recommended)
-
-**Database Migration:**
-```sql
--- Add title column to profiles
-ALTER TABLE profiles ADD COLUMN IF NOT EXISTS title TEXT;
-```
-
-**Update `approve-account-application` edge function:**
-When creating the profile, include the title:
-```typescript
-// When creating profile, include title
-await supabaseAdmin.from('profiles').insert({
-  id: user_id,
-  email: application.email,
-  full_name: `${application.first_name} ${application.last_name}`,
-  title: application.title, // Add this
-  // ... other fields
-});
-```
-
-**File: `src/pages/Dashboard.tsx`**
-
-Update the greeting (around line 810):
 ```typescript
 const getUserGreeting = () => {
   if (!profile) return 'User';
   
-  // If title exists, use "Title Lastname"
-  if (profile.title && profile.full_name) {
-    const nameParts = profile.full_name.trim().split(' ');
+  const fullName = profile.full_name?.trim();
+  
+  // If no meaningful name, use 'User'
+  if (!fullName) return 'User';
+  
+  const profileWithTitle = profile as typeof profile & { title?: string };
+  
+  // If title exists and we have a valid name
+  if (profileWithTitle.title) {
+    const nameParts = fullName.split(' ').filter(part => part.length > 0);
     const lastName = nameParts[nameParts.length - 1];
-    return `${profile.title} ${lastName}`;
+    
+    // Only use "Title Lastname" if lastName is meaningful
+    if (lastName && lastName.length > 0) {
+      return `${profileWithTitle.title} ${lastName}`;
+    }
   }
   
-  // Otherwise, use first name only
-  return profile.full_name?.split(' ')[0] || 'User';
+  // Fallback to first name only
+  const firstName = fullName.split(' ')[0];
+  return firstName || 'User';
 };
-
-// In JSX:
-Welcome back, {getUserGreeting()}!
 ```
+
+### File to Modify
+- `src/pages/Dashboard.tsx`
 
 ---
 
-## Issue 4: Transfer Charges Feature
+## Technical Details
 
-### Requirements
-- Add a "Transfer Charges" button to Admin Accounts tab
-- Dialog with two inputs: "Domestic Charges" (default: 25) and "Intl Wire Charges" (default: 50)
-- Store these values in a database table
-- When admin approves a transfer, automatically debit the user's account with the appropriate charge
+### Changes to `verify-application-code/index.ts`
 
-### Implementation
+Replace the invalid increment logic:
 
-**1. Database Schema**
-
-Create a new table for transfer charges configuration:
-```sql
-CREATE TABLE public.transfer_charges (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  domestic_charge NUMERIC NOT NULL DEFAULT 25.00,
-  international_charge NUMERIC NOT NULL DEFAULT 50.00,
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-  updated_by UUID REFERENCES auth.users(id)
-);
-
--- Insert default row
-INSERT INTO transfer_charges (domestic_charge, international_charge)
-VALUES (25.00, 50.00);
-
--- RLS policies
-ALTER TABLE transfer_charges ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Admins can manage transfer charges" ON transfer_charges
-  FOR ALL USING (has_role(auth.uid(), 'admin'));
-  
-CREATE POLICY "Anyone can read transfer charges" ON transfer_charges
-  FOR SELECT USING (true);
-```
-
-**2. Update Admin Accounts Tab**
-
-**File: `src/components/admin/users/AdminAccountsTab.tsx`**
-
-Add state and dialog for transfer charges:
 ```typescript
-const [transferChargesDialogOpen, setTransferChargesDialogOpen] = useState(false);
-const [domesticCharge, setDomesticCharge] = useState("25");
-const [internationalCharge, setInternationalCharge] = useState("50");
+// BEFORE (invalid):
+await supabaseAdmin
+  .from('email_verification_codes')
+  .update({ attempts: supabaseAdmin.rpc('increment_attempts') })
+  .eq('email', email.toLowerCase());
+
+// AFTER (correct):
+const { data: existingRecord } = await supabaseAdmin
+  .from('email_verification_codes')
+  .select('attempts')
+  .eq('email', email.toLowerCase())
+  .maybeSingle();
+
+if (existingRecord) {
+  await supabaseAdmin
+    .from('email_verification_codes')
+    .update({ attempts: (existingRecord.attempts || 0) + 1 })
+    .eq('email', email.toLowerCase());
+}
 ```
 
-Add button in the UI:
-```tsx
-<Button onClick={() => setTransferChargesDialogOpen(true)}>
-  <DollarSign className="h-4 w-4 mr-2" />
-  Transfer Charges
-</Button>
+### Changes to `InternationalTransfer.tsx`
+
+1. Add early validation in `processTransfer()`:
+```typescript
+const fromAccount = accounts.find(acc => acc.id === currentFormData.fromAccount);
+if (!fromAccount) {
+  throw new Error('Source account not found. Please try again.');
+}
 ```
 
-Add dialog component:
-```tsx
-<Dialog open={transferChargesDialogOpen} onOpenChange={setTransferChargesDialogOpen}>
-  <DialogContent>
-    <DialogHeader>
-      <DialogTitle>Transfer Charges Configuration</DialogTitle>
-      <DialogDescription>
-        Set the charges for domestic and international transfers.
-      </DialogDescription>
-    </DialogHeader>
-    <div className="space-y-4">
-      <div>
-        <Label>Domestic Charges (Other Banks)</Label>
-        <Input 
-          type="number" 
-          value={domesticCharge} 
-          onChange={(e) => setDomesticCharge(e.target.value)}
-          placeholder="25"
-        />
-      </div>
-      <div>
-        <Label>International Wire Charges</Label>
-        <Input 
-          type="number" 
-          value={internationalCharge} 
-          onChange={(e) => setInternationalCharge(e.target.value)}
-          placeholder="50"
-        />
-      </div>
-    </div>
-    <DialogFooter>
-      <Button onClick={handleSaveTransferCharges}>Save Charges</Button>
-    </DialogFooter>
-  </DialogContent>
-</Dialog>
+2. Store account reference when selected (in `handleInputChange`):
+```typescript
+// When selecting account, capture its details immediately
+if (field === 'fromAccount') {
+  const selectedAccount = accounts.find(acc => acc.id === value);
+  setSelectedFromAccount(selectedAccount || null);
+}
 ```
 
-**3. Update Approval Functions**
+### Changes to `transferReceiptGenerator.ts`
 
-**File: `approve_external_transfer` SQL function:**
+Fix the fallback logic at lines 314-316:
 
-Modify to debit transfer charges after approval:
-```sql
--- After approving the transfer, debit the transfer charge
-IF p_approve THEN
-  -- Get domestic charge amount
-  SELECT domestic_charge INTO v_charge_amount
-  FROM transfer_charges
-  LIMIT 1;
-  
-  -- Get account currency
-  SELECT currency INTO v_account_currency
-  FROM accounts
-  WHERE id = v_transaction.account_id;
-  
-  -- Debit the transfer charge
-  UPDATE accounts
-  SET balance = balance - COALESCE(v_charge_amount, 25),
-      updated_at = now()
-  WHERE id = v_transaction.account_id
-  RETURNING balance INTO v_new_balance;
-  
-  -- Create charge transaction record
-  INSERT INTO transactions (
-    account_id,
-    transaction_type,
-    amount,
-    balance_after,
-    description,
-    status,
-    reference_number
-  ) VALUES (
-    v_transaction.account_id,
-    'fee',
-    -COALESCE(v_charge_amount, 25),
-    v_new_balance,
-    'Domestic transfer fee for ' || v_transaction.reference_number,
-    'completed',
-    'FEE-' || v_transaction.reference_number
-  );
-  
-  -- ... rest of approval logic
-END IF;
+```typescript
+// BEFORE:
+const fromAccountDisplay = data.senderAccountType && data.senderAccountNumber
+  ? `${data.senderAccountType} (${data.senderAccountNumber})`
+  : data.fromAccount;
+
+// AFTER:
+const hasValidSenderDetails = data.senderAccountType && 
+  data.senderAccountNumber && 
+  data.senderAccountType !== 'N/A' && 
+  data.senderAccountNumber !== 'N/A';
+
+const fromAccountDisplay = hasValidSenderDetails
+  ? `${data.senderAccountType} (${data.senderAccountNumber})`
+  : (data.fromAccount && data.fromAccount !== 'N/A' ? data.fromAccount : 'Not Available');
 ```
 
-**File: `approve_foreign_remittance` SQL function:**
+### Changes to `Dashboard.tsx`
 
-Similar modification for international transfers:
-```sql
-IF approve THEN
-  -- Get international charge amount
-  SELECT international_charge INTO v_charge_amount
-  FROM transfer_charges
-  LIMIT 1;
+Replace inline greeting logic with robust validation:
+
+```typescript
+{(() => {
+  if (!profile) return 'User';
   
-  -- Debit the transfer charge
-  UPDATE accounts
-  SET balance = balance - COALESCE(v_charge_amount, 50),
-      updated_at = now()
-  WHERE id = v_remittance.account_id
-  RETURNING balance INTO v_new_balance;
+  const fullName = profile.full_name?.trim();
+  if (!fullName) return 'User';
   
-  -- Create charge transaction record
-  INSERT INTO transactions (
-    account_id,
-    transaction_type,
-    amount,
-    balance_after,
-    description,
-    status,
-    reference_number
-  ) VALUES (
-    v_remittance.account_id,
-    'fee',
-    -COALESCE(v_charge_amount, 50),
-    v_new_balance,
-    'International wire transfer fee for ' || v_remittance.reference_number,
-    'completed',
-    'FEE-' || v_remittance.reference_number
-  );
+  const profileWithTitle = profile as typeof profile & { title?: string };
   
-  -- ... rest of approval logic
-END IF;
+  if (profileWithTitle.title) {
+    const nameParts = fullName.split(' ').filter(part => part.length > 0);
+    if (nameParts.length > 0) {
+      const lastName = nameParts[nameParts.length - 1];
+      if (lastName) return `${profileWithTitle.title} ${lastName}`;
+    }
+  }
+  
+  return fullName.split(' ')[0] || 'User';
+})()}
 ```
 
 ---
 
 ## Files to Modify
 
-### Frontend Files
-
-1. **`src/components/transfers/InternationalTransfer.tsx`**
-   - Add `recipientCountry` and `transferCurrency` to form state
-   - Add country list constant (excluding sanctioned countries)
-   - Add two new Select dropdowns for country and currency
-   - Update validation and submission logic
-   - Fix account lookup for receipt data
-
-2. **`src/lib/transferReceiptGenerator.ts`**
-   - No changes needed (already renders recipientCountry and currency)
-
-3. **`src/pages/Dashboard.tsx`**
-   - Update greeting logic to use Title + Last Name or First Name
-
-4. **`src/components/admin/users/AdminAccountsTab.tsx`**
-   - Add Transfer Charges button and dialog
-   - Add state management for charges
-   - Add save/fetch functions for charges
-
-### Database Changes
-
-1. **Add `title` column to `profiles` table**
-2. **Create `transfer_charges` table** with defaults
-3. **Update `approve_external_transfer` function** to debit domestic charges
-4. **Update `approve_foreign_remittance` function** to debit international charges
-
-### Edge Functions
-
-1. **`approve-account-application/index.ts`**
-   - Include `title` when creating user profile
-
----
-
-## US Sanctioned Countries to Exclude
-
-The following countries will be excluded from the recipient country dropdown:
-- North Korea (DPRK)
-- Iran
-- Syria
-- Cuba
-- Russia
-- Belarus
-- Venezuela (partial sanctions)
-- Myanmar/Burma
-- Sudan
-- South Sudan
-- Zimbabwe
-
----
-
-## Technical Flow for Transfer Charges
-
-```text
-1. User submits transfer (domestic or international)
-   └── Amount debited from account immediately
-
-2. Admin reviews and approves transfer
-   └── System checks transfer_charges table
-   └── Debits charge amount from same account
-   └── Creates 'fee' transaction record for audit
-
-3. If admin rejects transfer
-   └── Original amount reversed
-   └── NO charge applied
-```
+| File | Change |
+|------|--------|
+| `supabase/functions/verify-application-code/index.ts` | Fix invalid RPC call for incrementing attempts |
+| `src/components/transfers/InternationalTransfer.tsx` | Add account validation and store account reference |
+| `src/lib/transferReceiptGenerator.ts` | Fix fallback logic for sender account display |
+| `src/pages/Dashboard.tsx` | Add robust validation for greeting display |
 
 ---
 
@@ -447,27 +258,23 @@ The following countries will be excluded from the recipient country dropdown:
 
 After implementation:
 
-1. **Country & Currency Selection:**
-   - Verify all non-sanctioned countries appear in dropdown
-   - Verify currency defaults to source account currency
-   - Confirm values appear on PDF receipt
+1. **Email Verification:**
+   - Start a new account application
+   - Enter email and proceed to verification step
+   - Click "Send Verification Code"
+   - Enter the code received via email
+   - Verify the code is accepted and user proceeds to next step
+   - Test with an invalid code to ensure proper error handling
 
-2. **From Account on Receipt:**
-   - Submit international transfer
-   - Download PDF receipt
-   - Verify sender account number is shown correctly (not N/A)
+2. **International Transfer Receipt:**
+   - Log in as a user with an account
+   - Navigate to Transfers > International Transfer
+   - Complete all required fields and submit
+   - On the confirmation page, verify "From Account" shows correctly (e.g., "Savings Account - 1234567890")
+   - Download the PDF receipt and verify the "From account" field displays the correct account info
 
 3. **User Greeting:**
-   - Create user with title (Mr., Mrs., etc.)
-   - Login and verify greeting shows "Title Lastname"
-   - Create user without title
-   - Login and verify greeting shows "FirstName"
-
-4. **Transfer Charges:**
-   - Set domestic charge to $30, international to $75
-   - Submit and approve a domestic transfer
-   - Verify $30 fee transaction created
-   - Submit and approve an international transfer
-   - Verify $75 fee transaction created
-   - Reject a transfer and verify NO fee charged
-
+   - Test with a user that has title and full name (e.g., "Mr." + "John Smith") → Should show "Mr. Smith"
+   - Test with a user that has title but no full name → Should show "User"
+   - Test with a user that has no title but has full name → Should show "John"
+   - Test with a user that has neither → Should show "User"
