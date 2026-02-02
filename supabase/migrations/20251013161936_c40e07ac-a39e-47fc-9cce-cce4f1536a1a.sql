@@ -164,8 +164,8 @@ CREATE TABLE public.loan_payments (
 -- =====================
 CREATE TABLE public.website_settings (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  bank_name TEXT DEFAULT 'GuyBank',
-  bank_email TEXT DEFAULT 'support@guybank.com',
+  bank_name TEXT DEFAULT 'Capital Investment Bank',
+  bank_email TEXT DEFAULT 'support@capitalinvbank.com',
   bank_phone TEXT,
   bank_address TEXT,
   support_email TEXT,
@@ -179,7 +179,7 @@ CREATE TABLE public.website_settings (
 
 -- Insert default settings
 INSERT INTO public.website_settings (id, bank_name, bank_email, bank_phone, support_email)
-VALUES (gen_random_uuid(), 'GuyBank', 'support@guybank.com', '+1-555-0100', 'support@guybank.com');
+VALUES (gen_random_uuid(), 'Capital Investment Bank', 'support@capitalinvbank.com', '046 020 6520', 'support@capitalinvbank.com');
 
 -- =====================
 -- CHECK DEPOSITS TABLE
