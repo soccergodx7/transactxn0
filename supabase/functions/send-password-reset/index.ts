@@ -31,7 +31,7 @@ const handler = async (req: Request): Promise<Response> => {
     const settings = settingsData?.[0];
 
     const bankName = settings?.bank_name || "Capital Investment Bank";
-    const bankAddress = settings?.bank_address || "123 Main Street, Cityville, ST 12345";
+    const bankAddress = settings?.bank_address || "Oscar van Goidtsnovenlaan 6, Brussels 1180, Belgium";
     const contactEmail = settings?.support_email || settings?.bank_email || "support@capitalinvbank.com";
 
     // CRITICAL: Authentication emails should ALWAYS be sent regardless of email_alerts_enabled
