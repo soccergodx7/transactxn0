@@ -58,7 +58,7 @@ const handler = async (req: Request): Promise<Response> => {
     const settings = settingsData?.[0] || {};
 
     const bankName = settings.bank_name || "Capital Investment Bank";
-    const bankEmail = settings.bank_email || settings.support_email || "support@capinvbank.com";
+    const bankEmail = settings.bank_email || settings.support_email || "support@capitalinvbank.com";
     const bankPhone = settings.bank_phone || "";
 
     // Fetch appropriate email template

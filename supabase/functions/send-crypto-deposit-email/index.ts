@@ -70,7 +70,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     const settings = settingsData?.[0] || {};
     const bankName = settings.bank_name || "Bank";
-    const bankEmail = settings.contact_email || settings.smtp_from_email || "support@capinvbank.com";
+    const bankEmail = settings.contact_email || settings.smtp_from_email || "support@capitalinvbank.com";
     const bankPhone = settings.phone_number || "";
 
     // Determine which template to use

@@ -160,7 +160,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     const bankName = settings?.bank_name || "Capital Investment Bank";
     const bankAddress = settings?.bank_address || "123 Main Street, Cityville, ST 12345";
-    const contactEmail = settings?.support_email || settings?.bank_email || "support@capinvbank.com";
+    const contactEmail = settings?.support_email || settings?.bank_email || "support@capitalinvbank.com";
 
     // Get email template
     const { data: templateData } = await supabase

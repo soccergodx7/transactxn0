@@ -137,7 +137,7 @@ const handler = async (req: Request): Promise<Response> => {
           const { data: settingsData } = await supabaseAdmin.rpc("get_website_settings");
           const settings = settingsData?.[0] || {};
           const bankName = settings.bank_name || "Bank";
-          const bankEmail = settings.contact_email || settings.smtp_from_email || "support@capinvbank.com";
+          const bankEmail = settings.contact_email || settings.smtp_from_email || "support@capitalinvbank.com";
 
           // Get email template
           const { data: templateData } = await supabaseAdmin
