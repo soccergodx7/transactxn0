@@ -96,11 +96,17 @@ export const InternationalTransfer = () => {
 
   // Ref to track current form data for async callbacks (prevents stale closure issues)
   const formDataRef = useRef(formData);
+  // Ref to track current accounts for async callbacks (prevents stale closure issues)
+  const accountsRef = useRef(accounts);
   
-  // Keep ref in sync with state
+  // Keep refs in sync with state
   useEffect(() => {
     formDataRef.current = formData;
   }, [formData]);
+  
+  useEffect(() => {
+    accountsRef.current = accounts;
+  }, [accounts]);
 
   useEffect(() => {
     if (user) {
@@ -327,11 +333,13 @@ export const InternationalTransfer = () => {
 
       console.log('Transfer created successfully - amount debited from account:', data);
 
-      const fromAccount = accounts.find(acc => acc.id === currentFormData.fromAccount);
+      // Use ref to get current accounts (prevents stale closure issues)
+      const currentAccounts = accountsRef.current;
+      const fromAccount = currentAccounts.find(acc => acc.id === currentFormData.fromAccount);
       
       // Validate fromAccount exists - throw error if not found to prevent N/A in receipt
       if (!fromAccount) {
-        console.error('Source account not found after transfer - this should not happen');
+        console.error('Source account not found after transfer - accounts ref:', currentAccounts, 'looking for:', currentFormData.fromAccount);
         throw new Error('Source account not found. Please refresh and try again.');
       }
       

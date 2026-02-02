@@ -816,17 +816,43 @@ const Dashboard = () => {
                     
                     const profileWithTitle = profile as typeof profile & { title?: string };
                     
-                    // If title exists and we have a valid name
+                    // Common titles to check for - used for extraction from full_name if title field is null
+                    const commonTitles = ['Mr.', 'Mrs.', 'Ms.', 'Miss', 'Dr.', 'Prof.', 'Rev.', 'Sir', 'Madam'];
+                    
+                    // If we have a title in the profile
                     if (profileWithTitle.title) {
                       const nameParts = fullName.split(' ').filter(part => part.length > 0);
                       if (nameParts.length > 0) {
                         const lastName = nameParts[nameParts.length - 1];
-                        if (lastName) return `${profileWithTitle.title} ${lastName}`;
+                        // If lastName equals the title (e.g., name is just "Mr."), fall back
+                        if (lastName && lastName !== profileWithTitle.title) {
+                          return `${profileWithTitle.title} ${lastName}`;
+                        }
                       }
                     }
                     
-                    // Fallback to first name only
-                    return fullName.split(' ')[0] || 'User';
+                    // Check if full_name starts with a title (for cases where title is embedded in name)
+                    const nameParts = fullName.split(' ').filter(part => part.length > 0);
+                    if (nameParts.length >= 2) {
+                      const firstPart = nameParts[0];
+                      // Check if first part is a common title
+                      if (commonTitles.includes(firstPart)) {
+                        // Extract title and last name
+                        const extractedTitle = firstPart;
+                        const lastName = nameParts[nameParts.length - 1];
+                        // Make sure lastName is not the same as the title
+                        if (lastName && lastName !== extractedTitle) {
+                          return `${extractedTitle} ${lastName}`;
+                        }
+                      }
+                    }
+                    
+                    // Fallback: use the last name if available (more professional), otherwise first name
+                    if (nameParts.length >= 2) {
+                      return nameParts[nameParts.length - 1];
+                    }
+                    
+                    return nameParts[0] || 'User';
                   })()}!
                 </h1>
                 <p className="text-xs sm:text-sm text-muted-foreground truncate">{profile?.email}</p>
