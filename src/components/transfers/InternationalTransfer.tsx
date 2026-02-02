@@ -329,15 +329,14 @@ export const InternationalTransfer = () => {
 
       const fromAccount = accounts.find(acc => acc.id === currentFormData.fromAccount);
       
-      // Ensure fromAccount exists for receipt - this should always be true since user selected it
+      // Validate fromAccount exists - throw error if not found to prevent N/A in receipt
       if (!fromAccount) {
         console.error('Source account not found after transfer - this should not happen');
+        throw new Error('Source account not found. Please refresh and try again.');
       }
       
-      // Build from_account string with null-check to prevent "undefined" in emails
-      const fromAccountDisplay = fromAccount 
-        ? `${capitalizeAccountType(fromAccount.account_type)} - ${fromAccount.account_number}`
-        : 'N/A';
+      // Build from_account string - fromAccount is now guaranteed to exist
+      const fromAccountDisplay = `${capitalizeAccountType(fromAccount.account_type)} - ${fromAccount.account_number}`;
 
       // Fetch user profile for sender name
       let senderName = '';
@@ -370,10 +369,10 @@ export const InternationalTransfer = () => {
         timestamp: new Date().toLocaleString(),
         status: 'submitted',
         priority: currentFormData.priority,
-        // Sender details for PDF receipt - ensure we have actual values
+        // Sender details for PDF receipt - fromAccount is guaranteed to exist at this point
         senderName: senderName,
-        senderAccountNumber: fromAccount?.account_number || 'N/A',
-        senderAccountType: fromAccount ? capitalizeAccountType(fromAccount.account_type) : 'N/A',
+        senderAccountNumber: fromAccount.account_number,
+        senderAccountType: capitalizeAccountType(fromAccount.account_type),
       });
 
       // Send email notification for transfer submission

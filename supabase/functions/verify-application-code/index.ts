@@ -49,11 +49,19 @@ serve(async (req) => {
       .single();
 
     if (fetchError || !verificationData) {
-      // Increment attempts if a record exists for this email
-      await supabaseAdmin
+      // Increment attempts if a record exists for this email - fetch and increment properly
+      const { data: existingRecord } = await supabaseAdmin
         .from('email_verification_codes')
-        .update({ attempts: supabaseAdmin.rpc('increment_attempts') })
-        .eq('email', email.toLowerCase());
+        .select('attempts')
+        .eq('email', email.toLowerCase())
+        .maybeSingle();
+
+      if (existingRecord) {
+        await supabaseAdmin
+          .from('email_verification_codes')
+          .update({ attempts: (existingRecord.attempts || 0) + 1 })
+          .eq('email', email.toLowerCase());
+      }
 
       return new Response(
         JSON.stringify({ error: 'Invalid verification code' }),

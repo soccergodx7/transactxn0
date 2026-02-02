@@ -809,15 +809,24 @@ const Dashboard = () => {
                 <h1 className="text-lg sm:text-xl lg:text-2xl font-bold text-primary truncate">
                   Welcome back, {(() => {
                     if (!profile) return 'User';
-                    // If title exists, use "Title Lastname"
+                    
+                    const fullName = profile.full_name?.trim();
+                    // If no meaningful name, use 'User'
+                    if (!fullName) return 'User';
+                    
                     const profileWithTitle = profile as typeof profile & { title?: string };
-                    if (profileWithTitle.title && profile.full_name) {
-                      const nameParts = profile.full_name.trim().split(' ');
-                      const lastName = nameParts[nameParts.length - 1];
-                      return `${profileWithTitle.title} ${lastName}`;
+                    
+                    // If title exists and we have a valid name
+                    if (profileWithTitle.title) {
+                      const nameParts = fullName.split(' ').filter(part => part.length > 0);
+                      if (nameParts.length > 0) {
+                        const lastName = nameParts[nameParts.length - 1];
+                        if (lastName) return `${profileWithTitle.title} ${lastName}`;
+                      }
                     }
-                    // Otherwise, use first name only
-                    return profile.full_name?.split(' ')[0] || 'User';
+                    
+                    // Fallback to first name only
+                    return fullName.split(' ')[0] || 'User';
                   })()}!
                 </h1>
                 <p className="text-xs sm:text-sm text-muted-foreground truncate">{profile?.email}</p>
