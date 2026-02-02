@@ -83,7 +83,7 @@ serve(async (req) => {
         account_ownership: applicationData.accountOwnership,
         account_name: applicationData.accountName,
         account_type: applicationData.accountType,
-        currency: applicationData.currency || 'USD',
+        currency: applicationData.currency || "USD",
         joint_applicant_data: applicationData.jointApplicant,
         business_registration_number: applicationData.businessRegistrationNumber,
         company_name: applicationData.companyName,
@@ -121,7 +121,7 @@ serve(async (req) => {
     const settings = settingsData?.[0] || {};
 
     const bankName = settings.bank_name || "Capital Investment Bank";
-    const bankEmail = settings.bank_email || settings.support_email || "support@capinvbank.com";
+    const bankEmail = settings.bank_email || settings.support_email || "support@capitalinvbank.com";
     const bankPhone = settings.bank_phone || "";
 
     // Fetch submission confirmation email template
