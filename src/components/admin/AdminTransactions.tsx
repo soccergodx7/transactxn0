@@ -6,7 +6,7 @@ import { Activity, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatAmount } from "@/lib/utils";
 import { AdminCreatedTransactions } from "./AdminCreatedTransactions";
-import type { AdminRole } from "@/pages/AdminDashboard";
+
 interface Transaction {
   id: string;
   account_id?: string;
@@ -22,12 +22,7 @@ interface Transaction {
   account_type?: string;
 }
 
-interface AdminTransactionsProps {
-  adminRole?: AdminRole;
-  currentAdminId?: string;
-}
-
-export const AdminTransactions = ({ adminRole, currentAdminId }: AdminTransactionsProps) => {
+export const AdminTransactions = () => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -290,7 +285,7 @@ export const AdminTransactions = ({ adminRole, currentAdminId }: AdminTransactio
         </TabsContent>
         
         <TabsContent value="admin" className="space-y-4">
-          <AdminCreatedTransactions adminRole={adminRole} currentAdminId={currentAdminId} />
+          <AdminCreatedTransactions />
         </TabsContent>
       </Tabs>
     </div>

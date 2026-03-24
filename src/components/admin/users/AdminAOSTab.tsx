@@ -8,7 +8,6 @@ import { useToast } from "@/hooks/use-toast";
 import { Search, Eye, Calendar, Mail, Phone, User, FileText } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ApplicationDetailsDialog } from "./ApplicationDetailsDialog";
-import type { AdminRole } from "@/pages/AdminDashboard";
 
 interface Application {
   id: string;
@@ -62,13 +61,7 @@ interface Application {
   updated_at: string;
 }
 
-interface AdminAOSTabProps {
-  adminRole?: AdminRole;
-  currentAdminId?: string;
-}
-
-export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => {
-  const [adminCreatedAt, setAdminCreatedAt] = useState<string | null>(null);
+export const AdminAOSTab = () => {
   const [applications, setApplications] = useState<Application[]>([]);
   const [filteredApplications, setFilteredApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
@@ -77,21 +70,6 @@ export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => 
   const [selectedApplication, setSelectedApplication] = useState<Application | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const { toast } = useToast();
-
-  // Fetch the virtual admin's creation date for filtering
-  useEffect(() => {
-    if (adminRole === 'virtual_admin' && currentAdminId) {
-      const fetchAdminCreatedAt = async () => {
-        const { data } = await supabase
-          .from('profiles')
-          .select('created_at')
-          .eq('id', currentAdminId)
-          .single();
-        if (data) setAdminCreatedAt(data.created_at);
-      };
-      fetchAdminCreatedAt();
-    }
-  }, [adminRole, currentAdminId]);
 
   useEffect(() => {
     fetchApplications();
@@ -141,11 +119,6 @@ export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => 
 
   const filterApplications = () => {
     let filtered = applications;
-
-    // Virtual admin: only see applications submitted after their account was created
-    if (adminRole === 'virtual_admin' && adminCreatedAt) {
-      filtered = filtered.filter(app => new Date(app.created_at) > new Date(adminCreatedAt));
-    }
 
     // Status filter
     if (statusFilter !== "all") {

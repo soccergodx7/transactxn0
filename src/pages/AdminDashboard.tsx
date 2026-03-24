@@ -17,12 +17,11 @@ import { RefactoredAdminUserManagement } from "@/components/admin/users/Refactor
 import { AdminTransactions } from "@/components/admin/AdminTransactions";
 import { AdminReports } from "@/components/admin/AdminReports";
 import { AdminAuditLogs } from "@/components/admin/AdminAuditLogs";
+
 import { AdminSecurityCenter } from "@/components/admin/AdminSecurityCenter";
 import { AdminDeposits } from "@/components/admin/AdminDeposits";
 import { WebsiteSettings } from "@/components/admin/WebsiteSettings";
 import { EmailTemplateManager } from "@/components/admin/email-templates/EmailTemplateManager";
-
-export type AdminRole = 'admin' | 'virtual_admin';
 
 const AdminDashboard = () => {
   const { user, profile, loading, signOut } = useAuth();
@@ -34,7 +33,6 @@ const AdminDashboard = () => {
   const [confirmOtp, setConfirmOtp] = useState("");
   const [otpMessage, setOtpMessage] = useState("");
   const [roleVerified, setRoleVerified] = useState(false);
-  const [adminRole, setAdminRole] = useState<AdminRole>('admin');
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -50,20 +48,22 @@ const AdminDashboard = () => {
     }
   };
 
+  // Auto-logout functionality - only enable after profile is loaded and role verified
   useInactivityTimer({
-    timeout: 15 * 60 * 1000,
+    timeout: 15 * 60 * 1000, // 15 minutes (increased from 5)
     onTimeout: handleLogout,
     enabled: !!user && !!profile && !loading && roleVerified
   });
 
+  // Secure navigation monitoring - only enable after profile is loaded and role verified
   useSecureNavigation({
     isAuthenticated: !!user,
-    userRole: 'admin',
+    userRole: 'admin', // Server-side validation via RLS policies
     onLogout: handleLogout,
     enabled: !!user && !!profile && !loading && roleVerified
   });
 
-  // Strict role-based access control - verify user is an admin or virtual_admin
+  // Strict role-based access control - verify user is an admin
   useEffect(() => {
     const verifyAdminRole = async () => {
       if (!user?.id || loading) return;
@@ -79,9 +79,8 @@ const AdminDashboard = () => {
           console.error('Error checking role:', error);
         }
         
-        // Accept both admin and virtual_admin roles
-        const role = roleData?.role as string;
-        if (!role || (role !== 'admin' && role !== 'virtual_admin')) {
+        // If user does not have admin role, sign them out and redirect to user auth
+        if (!roleData || roleData.role !== 'admin') {
           toast({
             title: "Access Denied",
             description: "You do not have admin privileges. Redirecting to user login.",
@@ -92,10 +91,10 @@ const AdminDashboard = () => {
           return;
         }
         
-        setAdminRole(role as AdminRole);
         setRoleVerified(true);
       } catch (error) {
         console.error('Error verifying admin role:', error);
+        // On error, deny access to be safe
         await signOut();
         navigate('/auth');
       }
@@ -107,17 +106,12 @@ const AdminDashboard = () => {
   }, [user, loading, signOut, navigate, toast]);
 
   useEffect(() => {
+    // Redirect if not authenticated (admin check via server-side RLS)
     if (!loading && !user) {
       navigate("/admin-auth");
     }
   }, [user, loading, navigate]);
 
-  // Block virtual_admin from accessing website settings
-  useEffect(() => {
-    if (adminRole === 'virtual_admin' && activeSection === 'website') {
-      setActiveSection('overview');
-    }
-  }, [activeSection, adminRole]);
 
   const handleAdminOtpChange = () => {
     if (newOtp !== confirmOtp) {
@@ -128,6 +122,8 @@ const AdminDashboard = () => {
       setOtpMessage("OTP must be 6-10 digits");
       return;
     }
+    
+    // Simulate OTP update
     setOtpMessage("Admin OTP updated successfully");
     setNewOtp("");
     setConfirmOtp("");
@@ -140,21 +136,19 @@ const AdminDashboard = () => {
   const renderSectionContent = () => {
     switch (activeSection) {
       case "users":
-        return <RefactoredAdminUserManagement adminRole={adminRole} currentAdminId={user?.id || ''} />;
+        return <RefactoredAdminUserManagement />;
       case "transactions":
-        return <AdminTransactions adminRole={adminRole} currentAdminId={user?.id || ''} />;
+        return <AdminTransactions />;
       case "deposits":
         return <AdminDeposits />;
       case "reports":
         return <AdminReports />;
       case "website":
-        // Double-check: virtual_admin should never reach here
-        if (adminRole === 'virtual_admin') return <AdminOverview onSectionChange={setActiveSection} />;
         return <WebsiteSettings />;
       case "email-templates":
         return <EmailTemplateManager />;
       case "settings":
-        return <AdminSettingsPage adminRole={adminRole} />;
+        return <AdminSettingsPage />;
       case "system-settings":
         return (
           <AdminSettings
@@ -174,6 +168,7 @@ const AdminDashboard = () => {
     }
   };
 
+  // Show loading spinner while auth is loading
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -185,6 +180,7 @@ const AdminDashboard = () => {
     );
   }
 
+  // Don't render until authenticated and role verified
   if (!user || !profile || !roleVerified) {
     return null;
   }
@@ -193,13 +189,14 @@ const AdminDashboard = () => {
     <div className="min-h-screen bg-background">
       <AdminHeader onLogout={handleLogout} isLoggingOut={isLoggingOut} />
       
+      {/* Admin Dashboard Content */}
       <section className="py-4 sm:py-6 lg:py-8">
         <div className="container mx-auto px-2 sm:px-4">
           <AdminWelcome 
             admin={{ 
               email: profile?.email || '',
               name: profile?.full_name || 'Admin',
-              role: 'admin',
+              role: 'admin', // Server-validated via RLS
               avatar_url: profile?.avatar_url || undefined
             }}
             onLogout={handleLogout} 
@@ -209,10 +206,10 @@ const AdminDashboard = () => {
 
           <AdminNavigation 
             activeSection={activeSection} 
-            onSectionChange={setActiveSection}
-            adminRole={adminRole}
+            onSectionChange={setActiveSection} 
           />
 
+          {/* Page Content */}
           {renderSectionContent()}
 
           <AdminFooter />

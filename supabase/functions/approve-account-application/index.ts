@@ -92,15 +92,14 @@ const handler = async (req: Request): Promise<Response> => {
       throw new Error('Unauthorized');
     }
 
-    // Check if caller is admin or virtual_admin
+    // Check if caller is admin
     const { data: roleData, error: roleError } = await supabaseAdmin
       .from('user_roles')
       .select('role')
       .eq('user_id', callingUser.id)
       .single();
 
-    const callerRole = roleData?.role as string;
-    if (roleError || (callerRole !== 'admin' && callerRole !== 'virtual_admin')) {
+    if (roleError || roleData?.role !== 'admin') {
       throw new Error('Unauthorized: Admin access required');
     }
 
@@ -164,7 +163,7 @@ const handler = async (req: Request): Promise<Response> => {
       .filter(Boolean)
       .join(' ');
 
-    const profileData: any = {
+    const profileData = {
       id: userId,
       email: application.email,
       full_name: fullName,
@@ -174,8 +173,7 @@ const handler = async (req: Request): Promise<Response> => {
         .join(', '),
       date_of_birth: application.date_of_birth,
       username: application.desired_username || null,
-      title: application.title || null,
-      created_by_admin: callingUser.id
+      title: application.title || null
     };
 
     // Use upsert with onConflict to handle the case where a trigger already created the profile

@@ -1,7 +1,6 @@
 
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { AdminRole } from "@/pages/AdminDashboard";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -45,12 +44,7 @@ type AccountType =
   | 'investment_account'
   | 'business_account';
 
-interface AdminUsersTabProps {
-  adminRole?: AdminRole;
-  currentAdminId?: string;
-}
-
-export const AdminUsersTab = ({ adminRole, currentAdminId }: AdminUsersTabProps) => {
+export const AdminUsersTab = () => {
   const { toast } = useToast();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -487,15 +481,8 @@ export const AdminUsersTab = ({ adminRole, currentAdminId }: AdminUsersTabProps)
   };
 
   // Filter out admin users - they should be managed in Admin Settings
-  // For virtual_admin: only show users they created
   const filteredUsers = users
-    .filter(user => user.role !== 'admin' && user.role !== 'virtual_admin')
-    .filter(user => {
-      if (adminRole === 'virtual_admin' && currentAdminId) {
-        return (user as any).created_by_admin === currentAdminId;
-      }
-      return true;
-    })
+    .filter(user => user.role !== 'admin')
     .filter(user =>
       user.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       user.email.toLowerCase().includes(searchTerm.toLowerCase())

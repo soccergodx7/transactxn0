@@ -39,7 +39,7 @@ export const OptimizedUserManagement = () => {
 
   // Debounced search function
   const debouncedSearch = useMemo(() => {
-    let timeoutId: ReturnType<typeof setTimeout>;
+    let timeoutId: NodeJS.Timeout;
     return (term: string) => {
       clearTimeout(timeoutId);
       timeoutId = setTimeout(() => {

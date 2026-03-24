@@ -1958,7 +1958,6 @@ export type Database = {
         Returns: boolean
       }
       hash_security_code: { Args: { p_code: string }; Returns: string }
-      is_any_admin: { Args: { _user_id: string }; Returns: boolean }
       lookup_intrabank_recipient: {
         Args: { p_account_number: string }
         Returns: Json
