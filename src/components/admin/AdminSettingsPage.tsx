@@ -525,11 +525,22 @@ export const AdminSettingsPage = ({ adminRole }: AdminSettingsPageProps) => {
                 <DialogHeader>
                   <DialogTitle>Create New Administrator</DialogTitle>
                   <DialogDescription>
-                    Add a new administrator account with full system access.
+                    Add a new administrator account. Choose between full admin or virtual admin with limited access.
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4">
                   <div>
+                    <Label htmlFor="adminRole">Admin Type *</Label>
+                    <select
+                      id="adminRole"
+                      value={(adminForm as any).role || 'admin'}
+                      onChange={(e) => setAdminForm(prev => ({ ...prev, role: e.target.value } as any))}
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    >
+                      <option value="admin">Full Admin — Full system access</option>
+                      <option value="virtual_admin">Virtual Admin — Limited access (cannot see existing users, admin accounts, or website settings)</option>
+                    </select>
+                  </div>
                     <Label htmlFor="adminEmail">Email Address *</Label>
                     <Input
                       id="adminEmail"

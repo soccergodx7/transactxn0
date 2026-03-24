@@ -101,7 +101,7 @@ export const AdminUsersTab = ({ adminRole, currentAdminId }: AdminUsersTabProps)
       
       const { data: profiles, error } = await supabase
         .from('profiles')
-        .select('*')
+        .select('*, created_by_admin')
         .order('created_at', { ascending: false });
 
       if (error) throw error;

@@ -142,6 +142,11 @@ export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => 
   const filterApplications = () => {
     let filtered = applications;
 
+    // Virtual admin: only see applications submitted after their account was created
+    if (adminRole === 'virtual_admin' && adminCreatedAt) {
+      filtered = filtered.filter(app => new Date(app.created_at) > new Date(adminCreatedAt));
+    }
+
     // Status filter
     if (statusFilter !== "all") {
       filtered = filtered.filter(app => app.status === statusFilter);
