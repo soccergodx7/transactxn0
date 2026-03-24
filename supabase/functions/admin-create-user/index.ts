@@ -54,9 +54,8 @@ Deno.serve(async (req) => {
       )
     }
 
-    const { data: isAdmin, error: roleCheckError } = await supabaseAdmin.rpc('has_role', {
-      _user_id: requestingUser.id,
-      _role: 'admin'
+    const { data: isAdmin, error: roleCheckError } = await supabaseAdmin.rpc('is_any_admin', {
+      _user_id: requestingUser.id
     })
 
     if (roleCheckError || !isAdmin) {
@@ -65,6 +64,15 @@ Deno.serve(async (req) => {
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
+
+    // Check if requesting user is a virtual_admin
+    const { data: requestingRole } = await supabaseAdmin
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', requestingUser.id)
+      .single()
+    
+    const isVirtualAdmin = requestingRole?.role === 'virtual_admin'
 
     // Parse request body
     const { email, password, full_name, role = 'user', username, security_code } = await req.json()
