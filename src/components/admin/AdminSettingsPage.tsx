@@ -96,6 +96,11 @@ export const AdminSettingsPage = ({ adminRole }: AdminSettingsPageProps) => {
   }, [superAdminEmail]);
 
   const fetchAdminUsers = async () => {
+    // Virtual admins cannot see admin accounts
+    if (adminRole === 'virtual_admin') {
+      setLoadingAdmins(false);
+      return;
+    }
     setLoadingAdmins(true);
     try {
       const { data: adminRoles, error: rolesError } = await supabase

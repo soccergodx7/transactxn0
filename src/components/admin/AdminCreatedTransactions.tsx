@@ -45,12 +45,19 @@ export const AdminCreatedTransactions = ({ adminRole, currentAdminId }: AdminCre
       console.log('Fetching admin-created transactions...');
       
       // Step 1: Fetch transactions created by admin
-      const { data: transactionData, error: transactionError } = await supabase
+      let query = supabase
         .from('transactions')
-        .select('id, amount, transaction_type, description, status, created_at, reference_number, account_id')
+        .select('id, amount, transaction_type, description, status, created_at, reference_number, account_id, created_by')
         .not('created_by', 'is', null)
         .order('created_at', { ascending: false })
         .limit(100);
+
+      // Virtual admins only see their own created transactions
+      if (adminRole === 'virtual_admin' && currentAdminId) {
+        query = query.eq('created_by', currentAdminId);
+      }
+
+      const { data: transactionData, error: transactionError } = await query;
 
       if (transactionError) {
         console.error('Transaction query error:', transactionError);
