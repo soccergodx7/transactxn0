@@ -22,7 +22,12 @@ interface Transaction {
   account_type?: string;
 }
 
-export const AdminTransactions = () => {
+interface AdminTransactionsProps {
+  adminRole?: AdminRole;
+  currentAdminId?: string;
+}
+
+export const AdminTransactions = ({ adminRole, currentAdminId }: AdminTransactionsProps) => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
