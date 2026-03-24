@@ -508,7 +508,9 @@ export const AdminSettingsPage = ({ adminRole }: AdminSettingsPageProps) => {
                 Administrator Management
               </CardTitle>
               <CardDescription>
-                Manage administrator accounts, security settings, and access controls
+                {adminRole === 'virtual_admin' 
+                  ? 'View your admin settings'
+                  : 'Manage administrator accounts, security settings, and access controls'}
               </CardDescription>
             </div>
             {currentUserIsDefaultAdmin && (
