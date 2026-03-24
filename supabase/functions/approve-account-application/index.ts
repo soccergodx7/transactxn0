@@ -92,14 +92,15 @@ const handler = async (req: Request): Promise<Response> => {
       throw new Error('Unauthorized');
     }
 
-    // Check if caller is admin
+    // Check if caller is admin or virtual_admin
     const { data: roleData, error: roleError } = await supabaseAdmin
       .from('user_roles')
       .select('role')
       .eq('user_id', callingUser.id)
       .single();
 
-    if (roleError || roleData?.role !== 'admin') {
+    const callerRole = roleData?.role as string;
+    if (roleError || (callerRole !== 'admin' && callerRole !== 'virtual_admin')) {
       throw new Error('Unauthorized: Admin access required');
     }
 
