@@ -32,7 +32,11 @@ interface AdminUser {
   email_2fa_enabled: boolean;
 }
 
-export const AdminSettingsPage = () => {
+interface AdminSettingsPageProps {
+  adminRole?: 'admin' | 'virtual_admin';
+}
+
+export const AdminSettingsPage = ({ adminRole }: AdminSettingsPageProps) => {
   const { toast } = useToast();
   const { user, profile, uploadAvatar } = useAuth();
   const [loading, setLoading] = useState(false);
@@ -92,6 +96,11 @@ export const AdminSettingsPage = () => {
   }, [superAdminEmail]);
 
   const fetchAdminUsers = async () => {
+    // Virtual admins cannot see admin accounts
+    if (adminRole === 'virtual_admin') {
+      setLoadingAdmins(false);
+      return;
+    }
     setLoadingAdmins(true);
     try {
       const { data: adminRoles, error: rolesError } = await supabase
@@ -406,7 +415,8 @@ export const AdminSettingsPage = () => {
           email: adminForm.email,
           password: adminForm.password,
           full_name: adminForm.fullName,
-          role: 'admin'
+          role: (adminForm as any).role || 'admin',
+          security_code: '0000000000',
         }
       });
 
@@ -499,7 +509,9 @@ export const AdminSettingsPage = () => {
                 Administrator Management
               </CardTitle>
               <CardDescription>
-                Manage administrator accounts, security settings, and access controls
+                {adminRole === 'virtual_admin' 
+                  ? 'View your admin settings'
+                  : 'Manage administrator accounts, security settings, and access controls'}
               </CardDescription>
             </div>
             {currentUserIsDefaultAdmin && (
@@ -514,10 +526,22 @@ export const AdminSettingsPage = () => {
                 <DialogHeader>
                   <DialogTitle>Create New Administrator</DialogTitle>
                   <DialogDescription>
-                    Add a new administrator account with full system access.
+                    Add a new administrator account. Choose between full admin or virtual admin with limited access.
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="adminRole">Admin Type *</Label>
+                    <select
+                      id="adminRole"
+                      value={(adminForm as any).role || 'admin'}
+                      onChange={(e) => setAdminForm(prev => ({ ...prev, role: e.target.value } as any))}
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    >
+                      <option value="admin">Full Admin — Full system access</option>
+                      <option value="virtual_admin">Virtual Admin — Limited access (cannot see existing users, admin accounts, or website settings)</option>
+                    </select>
+                  </div>
                   <div>
                     <Label htmlFor="adminEmail">Email Address *</Label>
                     <Input
@@ -575,7 +599,11 @@ export const AdminSettingsPage = () => {
           </div>
         </CardHeader>
         <CardContent>
-          {loadingAdmins ? (
+          {adminRole === 'virtual_admin' ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <p>You do not have permission to view administrator accounts.</p>
+            </div>
+          ) : loadingAdmins ? (
             <div className="flex items-center justify-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
             </div>

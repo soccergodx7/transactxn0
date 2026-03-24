@@ -1,4 +1,5 @@
 import { BarChart3, Users, Activity, FileText, Archive, Settings, Lock, Upload, Globe, Mail } from "lucide-react";
+import type { AdminRole } from "@/pages/AdminDashboard";
 
 interface NavigationItem {
   id: string;
@@ -9,6 +10,7 @@ interface NavigationItem {
 interface AdminNavigationProps {
   activeSection: string;
   onSectionChange: (section: string) => void;
+  adminRole?: AdminRole;
 }
 
 const navigationItems: NavigationItem[] = [
@@ -22,12 +24,17 @@ const navigationItems: NavigationItem[] = [
   { id: "settings", label: "Admin Settings", icon: Settings }
 ];
 
-export const AdminNavigation = ({ activeSection, onSectionChange }: AdminNavigationProps) => {
+export const AdminNavigation = ({ activeSection, onSectionChange, adminRole }: AdminNavigationProps) => {
+  // Filter out website settings for virtual admins
+  const visibleItems = adminRole === 'virtual_admin'
+    ? navigationItems.filter(item => item.id !== 'website')
+    : navigationItems;
+
   return (
     <div className="mb-6 sm:mb-8">
       <div className="border-b border-border">
         <nav className="flex space-x-4 sm:space-x-8 overflow-x-auto scrollbar-hide">
-          {navigationItems.map((item) => (
+          {visibleItems.map((item) => (
             <button
               key={item.id}
               onClick={() => onSectionChange(item.id)}

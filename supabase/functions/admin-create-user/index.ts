@@ -54,9 +54,8 @@ Deno.serve(async (req) => {
       )
     }
 
-    const { data: isAdmin, error: roleCheckError } = await supabaseAdmin.rpc('has_role', {
-      _user_id: requestingUser.id,
-      _role: 'admin'
+    const { data: isAdmin, error: roleCheckError } = await supabaseAdmin.rpc('is_any_admin', {
+      _user_id: requestingUser.id
     })
 
     if (roleCheckError || !isAdmin) {
@@ -66,8 +65,25 @@ Deno.serve(async (req) => {
       )
     }
 
+    // Check if requesting user is a virtual_admin
+    const { data: requestingRole } = await supabaseAdmin
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', requestingUser.id)
+      .single()
+    
+    const isVirtualAdmin = requestingRole?.role === 'virtual_admin'
+
     // Parse request body
     const { email, password, full_name, role = 'user', username, security_code } = await req.json()
+
+    // Virtual admins can only create 'user' role accounts
+    if (isVirtualAdmin && role !== 'user') {
+      return new Response(
+        JSON.stringify({ error: 'Virtual admins can only create user accounts' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
     if (!email || !password || !full_name) {
       return new Response(
@@ -145,17 +161,17 @@ Deno.serve(async (req) => {
         )
       }
 
-      // Update profile with username if provided
-      if (username) {
-        const { error: usernameError } = await supabaseAdmin
-          .from('profiles')
-          .update({ username })
-          .eq('id', user.user.id)
+      // Update profile with username and created_by_admin
+      const profileUpdate: any = { created_by_admin: requestingUser.id }
+      if (username) profileUpdate.username = username
 
-        if (usernameError) {
-          console.error('Error setting username:', usernameError)
-          // Don't fail the entire operation, just log the error
-        }
+      const { error: profileUpdateError } = await supabaseAdmin
+        .from('profiles')
+        .update(profileUpdate)
+        .eq('id', user.user.id)
+
+      if (profileUpdateError) {
+        console.error('Error updating profile:', profileUpdateError)
       }
 
       // Hash security code and create user_security record
