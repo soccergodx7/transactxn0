@@ -78,6 +78,21 @@ export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => 
   const [detailsOpen, setDetailsOpen] = useState(false);
   const { toast } = useToast();
 
+  // Fetch the virtual admin's creation date for filtering
+  useEffect(() => {
+    if (adminRole === 'virtual_admin' && currentAdminId) {
+      const fetchAdminCreatedAt = async () => {
+        const { data } = await supabase
+          .from('profiles')
+          .select('created_at')
+          .eq('id', currentAdminId)
+          .single();
+        if (data) setAdminCreatedAt(data.created_at);
+      };
+      fetchAdminCreatedAt();
+    }
+  }, [adminRole, currentAdminId]);
+
   useEffect(() => {
     fetchApplications();
 
