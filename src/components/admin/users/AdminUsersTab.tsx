@@ -487,8 +487,15 @@ export const AdminUsersTab = ({ adminRole, currentAdminId }: AdminUsersTabProps)
   };
 
   // Filter out admin users - they should be managed in Admin Settings
+  // For virtual_admin: only show users they created
   const filteredUsers = users
-    .filter(user => user.role !== 'admin')
+    .filter(user => user.role !== 'admin' && user.role !== 'virtual_admin')
+    .filter(user => {
+      if (adminRole === 'virtual_admin' && currentAdminId) {
+        return (user as any).created_by_admin === currentAdminId;
+      }
+      return true;
+    })
     .filter(user =>
       user.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       user.email.toLowerCase().includes(searchTerm.toLowerCase())

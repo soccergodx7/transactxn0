@@ -10,8 +10,14 @@ import { AdminKYCTab } from "./AdminKYCTab";
 import { AdminSupportTab } from "./AdminSupportTab";
 import { AdminForeignRemittances } from "@/components/admin/AdminForeignRemittances";
 import { AdminAOSTab } from "./AdminAOSTab";
+import type { AdminRole } from "@/pages/AdminDashboard";
 
-export const RefactoredAdminUserManagement = () => {
+interface RefactoredAdminUserManagementProps {
+  adminRole?: AdminRole;
+  currentAdminId?: string;
+}
+
+export const RefactoredAdminUserManagement = ({ adminRole, currentAdminId }: RefactoredAdminUserManagementProps) => {
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -66,7 +72,7 @@ export const RefactoredAdminUserManagement = () => {
 
         {/* Tab Content */}
         <TabsContent value="users">
-          <AdminUsersTab />
+          <AdminUsersTab adminRole={adminRole} currentAdminId={currentAdminId} />
         </TabsContent>
 
         <TabsContent value="accounts">
@@ -94,7 +100,7 @@ export const RefactoredAdminUserManagement = () => {
         </TabsContent>
 
         <TabsContent value="aos">
-          <AdminAOSTab />
+          <AdminAOSTab adminRole={adminRole} currentAdminId={currentAdminId} />
         </TabsContent>
       </Tabs>
     </div>
