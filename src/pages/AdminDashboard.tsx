@@ -80,7 +80,8 @@ const AdminDashboard = () => {
         }
         
         // Accept both admin and virtual_admin roles
-        if (!roleData || (roleData.role !== 'admin' && roleData.role !== 'virtual_admin')) {
+        const role = roleData?.role as string;
+        if (!role || (role !== 'admin' && role !== 'virtual_admin')) {
           toast({
             title: "Access Denied",
             description: "You do not have admin privileges. Redirecting to user login.",
