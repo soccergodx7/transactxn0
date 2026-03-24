@@ -6,7 +6,7 @@ import { Activity, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatAmount } from "@/lib/utils";
 import { AdminCreatedTransactions } from "./AdminCreatedTransactions";
-
+import type { AdminRole } from "@/pages/AdminDashboard";
 interface Transaction {
   id: string;
   account_id?: string;
