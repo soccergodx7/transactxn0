@@ -77,6 +77,14 @@ Deno.serve(async (req) => {
     // Parse request body
     const { email, password, full_name, role = 'user', username, security_code } = await req.json()
 
+    // Virtual admins can only create 'user' role accounts
+    if (isVirtualAdmin && role !== 'user') {
+      return new Response(
+        JSON.stringify({ error: 'Virtual admins can only create user accounts' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
     if (!email || !password || !full_name) {
       return new Response(
         JSON.stringify({ error: 'Missing required fields' }),

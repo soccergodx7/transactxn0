@@ -599,7 +599,11 @@ export const AdminSettingsPage = ({ adminRole }: AdminSettingsPageProps) => {
           </div>
         </CardHeader>
         <CardContent>
-          {loadingAdmins ? (
+          {adminRole === 'virtual_admin' ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <p>You do not have permission to view administrator accounts.</p>
+            </div>
+          ) : loadingAdmins ? (
             <div className="flex items-center justify-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
             </div>
