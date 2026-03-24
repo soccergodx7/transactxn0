@@ -161,17 +161,17 @@ Deno.serve(async (req) => {
         )
       }
 
-      // Update profile with username if provided
-      if (username) {
-        const { error: usernameError } = await supabaseAdmin
-          .from('profiles')
-          .update({ username })
-          .eq('id', user.user.id)
+      // Update profile with username and created_by_admin
+      const profileUpdate: any = { created_by_admin: requestingUser.id }
+      if (username) profileUpdate.username = username
 
-        if (usernameError) {
-          console.error('Error setting username:', usernameError)
-          // Don't fail the entire operation, just log the error
-        }
+      const { error: profileUpdateError } = await supabaseAdmin
+        .from('profiles')
+        .update(profileUpdate)
+        .eq('id', user.user.id)
+
+      if (profileUpdateError) {
+        console.error('Error updating profile:', profileUpdateError)
       }
 
       // Hash security code and create user_security record

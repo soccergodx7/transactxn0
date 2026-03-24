@@ -164,7 +164,7 @@ const handler = async (req: Request): Promise<Response> => {
       .filter(Boolean)
       .join(' ');
 
-    const profileData = {
+    const profileData: any = {
       id: userId,
       email: application.email,
       full_name: fullName,
@@ -174,7 +174,8 @@ const handler = async (req: Request): Promise<Response> => {
         .join(', '),
       date_of_birth: application.date_of_birth,
       username: application.desired_username || null,
-      title: application.title || null
+      title: application.title || null,
+      created_by_admin: callingUser.id
     };
 
     // Use upsert with onConflict to handle the case where a trigger already created the profile
