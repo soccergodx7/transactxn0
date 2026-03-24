@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { formatAmount } from "@/lib/utils";
 import { EditTransactionModal } from "./EditTransactionModal";
+import type { AdminRole } from "@/pages/AdminDashboard";
 
 interface AdminTransaction {
   id: string;
