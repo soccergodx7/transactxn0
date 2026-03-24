@@ -32,7 +32,11 @@ interface AdminUser {
   email_2fa_enabled: boolean;
 }
 
-export const AdminSettingsPage = () => {
+interface AdminSettingsPageProps {
+  adminRole?: 'admin' | 'virtual_admin';
+}
+
+export const AdminSettingsPage = ({ adminRole }: AdminSettingsPageProps) => {
   const { toast } = useToast();
   const { user, profile, uploadAvatar } = useAuth();
   const [loading, setLoading] = useState(false);
