@@ -92,7 +92,7 @@ const AdminDashboard = () => {
           return;
         }
         
-        setAdminRole(roleData.role as AdminRole);
+        setAdminRole(role as AdminRole);
         setRoleVerified(true);
       } catch (error) {
         console.error('Error verifying admin role:', error);

@@ -290,7 +290,7 @@ export const AdminTransactions = ({ adminRole, currentAdminId }: AdminTransactio
         </TabsContent>
         
         <TabsContent value="admin" className="space-y-4">
-          <AdminCreatedTransactions />
+          <AdminCreatedTransactions adminRole={adminRole} currentAdminId={currentAdminId} />
         </TabsContent>
       </Tabs>
     </div>
