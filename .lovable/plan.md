@@ -1,245 +1,118 @@
 
-# Implementation Plan: Fix Email Verification, Receipt Display, and User Greeting Issues
+
+# Implementation Plan: Virtual Admin Role System
 
 ## Overview
 
-This plan addresses three critical bugs:
-1. Email verification code submission fails with "Edge Function returned a non-2xx status code"
-2. International wire transfer receipt shows "N/A (N/A)" instead of the sender's account details
-3. User dashboard greeting shows only the title (e.g., "Mr.") without the name
+Introduce a new `virtual_admin` role that provides limited admin access. The default (super) admin can create virtual admin accounts that have restricted visibility and permissions within the admin console.
 
 ---
 
-## Issue 1: Email Verification Edge Function Error
+## Database Changes
 
-### Root Cause
-In `supabase/functions/verify-application-code/index.ts` at lines 53-56:
-
-```typescript
-await supabaseAdmin
-  .from('email_verification_codes')
-  .update({ attempts: supabaseAdmin.rpc('increment_attempts') })
-  .eq('email', email.toLowerCase());
+### 1. Add `virtual_admin` to `app_role` enum
+```sql
+ALTER TYPE public.app_role ADD VALUE 'virtual_admin';
 ```
 
-This code attempts to call `supabaseAdmin.rpc()` inside an `.update()` call, which is invalid. The `rpc()` method returns a Promise, not a value, and cannot be used inline like this. This causes the edge function to crash.
-
-### Solution
-
-Replace the invalid RPC call with a proper SQL increment operation using Supabase's built-in operators or a raw increment approach:
-
-```typescript
-// First, get the current attempts count
-const { data: existingRecord } = await supabaseAdmin
-  .from('email_verification_codes')
-  .select('attempts')
-  .eq('email', email.toLowerCase())
-  .maybeSingle();
-
-if (existingRecord) {
-  // Increment attempts by 1
-  await supabaseAdmin
-    .from('email_verification_codes')
-    .update({ attempts: (existingRecord.attempts || 0) + 1 })
-    .eq('email', email.toLowerCase());
-}
+### 2. Add `created_by_admin` column to `profiles` table
+Track which admin created a user, so virtual admins only see users they created.
+```sql
+ALTER TABLE public.profiles ADD COLUMN created_by_admin uuid;
 ```
 
-### File to Modify
-- `supabase/functions/verify-application-code/index.ts`
+### 3. Add `created_by_admin` column to `account_applications` table
+Track which applications were submitted after a virtual admin's creation timestamp (for "newly submitted" logic).
+
+### 4. Update `has_role` function
+Update to also return true for `virtual_admin` when checking for `admin` role (so existing RLS policies continue to work), OR create a separate `is_any_admin` function.
+
+**Chosen approach**: Create an `is_any_admin(_user_id uuid)` security definer function that checks for either `admin` or `virtual_admin` roles. Update all existing RLS policies that use `has_role(auth.uid(), 'admin')` to use `is_any_admin(auth.uid())` instead. This preserves the distinction between the two roles while granting virtual admins base-level admin data access.
+
+### 5. Update RLS policies
+All admin-related RLS policies currently check `has_role(auth.uid(), 'admin')`. These need to also allow `virtual_admin`. Using the `is_any_admin()` function simplifies this.
 
 ---
 
-## Issue 2: International Wire Transfer Receipt Shows "N/A (N/A)" for From Account
+## Frontend Changes
 
-### Root Cause
-In `src/components/transfers/InternationalTransfer.tsx`, the `fromAccount` lookup at line 330:
+### 1. AdminDashboard.tsx — Role verification and context
+- Update `verifyAdminRole` to accept both `admin` and `virtual_admin` roles
+- Store the admin's role type in state (`adminRole: 'admin' | 'virtual_admin'`)
+- Pass `adminRole` and `user.id` as props to child components
 
-```typescript
-const fromAccount = accounts.find(acc => acc.id === currentFormData.fromAccount);
-```
+### 2. AdminNavigation.tsx — Hide Website Settings for virtual admins
+- Accept `adminRole` prop
+- Filter out `website` navigation item when `adminRole === 'virtual_admin'`
 
-This lookup can fail if:
-1. The `accounts` state is stale or has been cleared
-2. The account ID format doesn't match exactly
-3. There's a race condition between state updates
+### 3. AdminDashboard.tsx — Block section access
+- If virtual admin tries to access `website` section, redirect to overview
+- Pass `adminRole` to all section components
 
-When `fromAccount` is undefined, the fallback values are set:
-- `senderAccountNumber: fromAccount?.account_number || 'N/A'`
-- `senderAccountType: fromAccount ? capitalizeAccountType(fromAccount.account_type) : 'N/A'`
+### 4. AdminUsersTab.tsx — Filter users by creator
+- Accept `adminRole` and `currentAdminId` props
+- When `adminRole === 'virtual_admin'`: filter users to only show those where `created_by_admin === currentAdminId`
+- Virtual admins can still create new users (the `admin-create-user` edge function will set `created_by_admin`)
 
-Then in `transferReceiptGenerator.ts` (lines 314-316), the PDF displays:
-```typescript
-const fromAccountDisplay = data.senderAccountType && data.senderAccountNumber
-  ? `${data.senderAccountType} (${data.senderAccountNumber})`
-  : data.fromAccount;
-```
+### 5. AdminTransactions.tsx — Filter transactions for virtual admins
+- Accept `adminRole` and `currentAdminId` props
+- When `adminRole === 'virtual_admin'`:
+  - "All Transactions" tab: only show transactions for users created by this virtual admin
+  - "Admin Transactions" tab: only show transactions where `created_by === currentAdminId`
 
-When both are 'N/A', it shows "N/A (N/A)".
+### 6. AdminCreatedTransactions.tsx — Filter by current admin
+- Accept `adminRole` and `currentAdminId` props
+- When `virtual_admin`: add `.eq('created_by', currentAdminId)` filter
 
-### Solution
+### 7. AdminSettingsPage.tsx — Hide admin accounts from virtual admins
+- When `adminRole === 'virtual_admin'`: hide the admin user list entirely
+- Virtual admins cannot add or manage other admin accounts
 
-1. **Validate account exists before processing**: Add an early validation check that throws an error if the account can't be found.
+### 8. AdminAOSTab.tsx — Filter account applications
+- Accept `adminRole` and `currentAdminId` props
+- When `virtual_admin`:
+  - Can only see applications submitted after the virtual admin account was created
+  - Can approve new applications but cannot approve/reject applications that were pending before their account creation
+  - Already-pending applications (before virtual admin creation) remain visible to other admins only
 
-2. **Store account details in formDataRef**: When the user selects an account, immediately capture the account details so they're available even if the accounts state changes.
+### 9. AdminSettingsPage.tsx — Add Virtual Admin creation
+- In the "Add Administrator" dialog (available only to super admin), add a role selector: "Full Admin" vs "Virtual Admin"
+- Virtual admin creation sets the `virtual_admin` role instead of `admin`
 
-3. **Fix the fallback logic in receipt generator**: If sender details are 'N/A', fall back to the `fromAccount` display string instead.
-
-### Files to Modify
-- `src/components/transfers/InternationalTransfer.tsx`
-- `src/lib/transferReceiptGenerator.ts`
-
----
-
-## Issue 3: User Greeting Shows Only Title Without Name
-
-### Root Cause
-In `src/pages/Dashboard.tsx` at lines 814-820:
-
-```typescript
-if (profileWithTitle.title && profile.full_name) {
-  const nameParts = profile.full_name.trim().split(' ');
-  const lastName = nameParts[nameParts.length - 1];
-  return `${profileWithTitle.title} ${lastName}`;
-}
-```
-
-The issue occurs when:
-1. `full_name` is an empty string "" but truthy (passes the `profile.full_name` check)
-2. `full_name` is whitespace-only (e.g., "   ") - after `.trim()` becomes "", then `.split(' ')` returns `[""]`
-3. `nameParts[nameParts.length - 1]` returns an empty string
-
-Result: `"Mr. "` + `""` = `"Mr. "`
-
-### Solution
-
-Add validation to ensure the name parts are meaningful before using them:
-
-```typescript
-const getUserGreeting = () => {
-  if (!profile) return 'User';
-  
-  const fullName = profile.full_name?.trim();
-  
-  // If no meaningful name, use 'User'
-  if (!fullName) return 'User';
-  
-  const profileWithTitle = profile as typeof profile & { title?: string };
-  
-  // If title exists and we have a valid name
-  if (profileWithTitle.title) {
-    const nameParts = fullName.split(' ').filter(part => part.length > 0);
-    const lastName = nameParts[nameParts.length - 1];
-    
-    // Only use "Title Lastname" if lastName is meaningful
-    if (lastName && lastName.length > 0) {
-      return `${profileWithTitle.title} ${lastName}`;
-    }
-  }
-  
-  // Fallback to first name only
-  const firstName = fullName.split(' ')[0];
-  return firstName || 'User';
-};
-```
-
-### File to Modify
-- `src/pages/Dashboard.tsx`
+### 10. admin-create-user edge function
+- Update to store `created_by_admin` in the profile when creating users
+- Accept and pass through the requesting admin's ID
 
 ---
 
-## Technical Details
+## Edge Function Changes
 
-### Changes to `verify-application-code/index.ts`
+### `admin-create-user/index.ts`
+- After creating the user profile, update `profiles.created_by_admin` with the requesting admin's ID
+- Validate that `virtual_admin` role users can only create `user` role accounts (not admin/virtual_admin)
 
-Replace the invalid increment logic:
+### `approve-account-application/index.ts`
+- Update role check to accept both `admin` and `virtual_admin`
+- When a virtual admin approves, set `created_by_admin` on the new profile
 
-```typescript
-// BEFORE (invalid):
-await supabaseAdmin
-  .from('email_verification_codes')
-  .update({ attempts: supabaseAdmin.rpc('increment_attempts') })
-  .eq('email', email.toLowerCase());
+---
 
-// AFTER (correct):
-const { data: existingRecord } = await supabaseAdmin
-  .from('email_verification_codes')
-  .select('attempts')
-  .eq('email', email.toLowerCase())
-  .maybeSingle();
+## Summary of Restrictions for Virtual Admin
 
-if (existingRecord) {
-  await supabaseAdmin
-    .from('email_verification_codes')
-    .update({ attempts: (existingRecord.attempts || 0) + 1 })
-    .eq('email', email.toLowerCase());
-}
-```
-
-### Changes to `InternationalTransfer.tsx`
-
-1. Add early validation in `processTransfer()`:
-```typescript
-const fromAccount = accounts.find(acc => acc.id === currentFormData.fromAccount);
-if (!fromAccount) {
-  throw new Error('Source account not found. Please try again.');
-}
-```
-
-2. Store account reference when selected (in `handleInputChange`):
-```typescript
-// When selecting account, capture its details immediately
-if (field === 'fromAccount') {
-  const selectedAccount = accounts.find(acc => acc.id === value);
-  setSelectedFromAccount(selectedAccount || null);
-}
-```
-
-### Changes to `transferReceiptGenerator.ts`
-
-Fix the fallback logic at lines 314-316:
-
-```typescript
-// BEFORE:
-const fromAccountDisplay = data.senderAccountType && data.senderAccountNumber
-  ? `${data.senderAccountType} (${data.senderAccountNumber})`
-  : data.fromAccount;
-
-// AFTER:
-const hasValidSenderDetails = data.senderAccountType && 
-  data.senderAccountNumber && 
-  data.senderAccountType !== 'N/A' && 
-  data.senderAccountNumber !== 'N/A';
-
-const fromAccountDisplay = hasValidSenderDetails
-  ? `${data.senderAccountType} (${data.senderAccountNumber})`
-  : (data.fromAccount && data.fromAccount !== 'N/A' ? data.fromAccount : 'Not Available');
-```
-
-### Changes to `Dashboard.tsx`
-
-Replace inline greeting logic with robust validation:
-
-```typescript
-{(() => {
-  if (!profile) return 'User';
-  
-  const fullName = profile.full_name?.trim();
-  if (!fullName) return 'User';
-  
-  const profileWithTitle = profile as typeof profile & { title?: string };
-  
-  if (profileWithTitle.title) {
-    const nameParts = fullName.split(' ').filter(part => part.length > 0);
-    if (nameParts.length > 0) {
-      const lastName = nameParts[nameParts.length - 1];
-      if (lastName) return `${profileWithTitle.title} ${lastName}`;
-    }
-  }
-  
-  return fullName.split(' ')[0] || 'User';
-})()}
-```
+| Feature | Access |
+|---------|--------|
+| Create users | Yes (sets `created_by_admin`) |
+| View users | Only users they created |
+| View all transactions | Only for users they created |
+| View admin transactions | Only their own |
+| Approve new applications | Yes (submitted after their creation) |
+| Approve old pending applications | No |
+| View admin accounts | No |
+| Website Settings | No access |
+| Email Templates | Yes |
+| Deposits | Yes |
+| Reports | Yes |
+| Other admin functions | Yes |
 
 ---
 
@@ -247,34 +120,15 @@ Replace inline greeting logic with robust validation:
 
 | File | Change |
 |------|--------|
-| `supabase/functions/verify-application-code/index.ts` | Fix invalid RPC call for incrementing attempts |
-| `src/components/transfers/InternationalTransfer.tsx` | Add account validation and store account reference |
-| `src/lib/transferReceiptGenerator.ts` | Fix fallback logic for sender account display |
-| `src/pages/Dashboard.tsx` | Add robust validation for greeting display |
+| Migration SQL | Add `virtual_admin` to enum, add `created_by_admin` column, create `is_any_admin()` function, update RLS policies |
+| `src/pages/AdminDashboard.tsx` | Store admin role, pass as prop, block website section |
+| `src/components/admin/AdminNavigation.tsx` | Accept `adminRole`, hide website settings |
+| `src/components/admin/users/AdminUsersTab.tsx` | Filter users by `created_by_admin` |
+| `src/components/admin/users/RefactoredAdminUserManagement.tsx` | Pass through `adminRole` and `currentAdminId` |
+| `src/components/admin/AdminTransactions.tsx` | Filter transactions for virtual admins |
+| `src/components/admin/AdminCreatedTransactions.tsx` | Filter by `created_by` for virtual admins |
+| `src/components/admin/AdminSettingsPage.tsx` | Hide admin list, add virtual admin creation option |
+| `src/components/admin/users/AdminAOSTab.tsx` | Filter applications for virtual admins |
+| `supabase/functions/admin-create-user/index.ts` | Set `created_by_admin` on profile |
+| `supabase/functions/approve-account-application/index.ts` | Accept virtual_admin role |
 
----
-
-## Testing Checklist
-
-After implementation:
-
-1. **Email Verification:**
-   - Start a new account application
-   - Enter email and proceed to verification step
-   - Click "Send Verification Code"
-   - Enter the code received via email
-   - Verify the code is accepted and user proceeds to next step
-   - Test with an invalid code to ensure proper error handling
-
-2. **International Transfer Receipt:**
-   - Log in as a user with an account
-   - Navigate to Transfers > International Transfer
-   - Complete all required fields and submit
-   - On the confirmation page, verify "From Account" shows correctly (e.g., "Savings Account - 1234567890")
-   - Download the PDF receipt and verify the "From account" field displays the correct account info
-
-3. **User Greeting:**
-   - Test with a user that has title and full name (e.g., "Mr." + "John Smith") → Should show "Mr. Smith"
-   - Test with a user that has title but no full name → Should show "User"
-   - Test with a user that has no title but has full name → Should show "John"
-   - Test with a user that has neither → Should show "User"
