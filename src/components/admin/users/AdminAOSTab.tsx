@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Search, Eye, Calendar, Mail, Phone, User, FileText } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ApplicationDetailsDialog } from "./ApplicationDetailsDialog";
+import type { AdminRole } from "@/pages/AdminDashboard";
 
 interface Application {
   id: string;
