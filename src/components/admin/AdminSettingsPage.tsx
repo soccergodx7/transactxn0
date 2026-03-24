@@ -541,6 +541,7 @@ export const AdminSettingsPage = ({ adminRole }: AdminSettingsPageProps) => {
                       <option value="virtual_admin">Virtual Admin — Limited access (cannot see existing users, admin accounts, or website settings)</option>
                     </select>
                   </div>
+                  <div>
                     <Label htmlFor="adminEmail">Email Address *</Label>
                     <Input
                       id="adminEmail"
