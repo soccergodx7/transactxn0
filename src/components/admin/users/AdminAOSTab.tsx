@@ -62,7 +62,12 @@ interface Application {
   updated_at: string;
 }
 
-export const AdminAOSTab = () => {
+interface AdminAOSTabProps {
+  adminRole?: AdminRole;
+  currentAdminId?: string;
+}
+
+export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => {
   const [applications, setApplications] = useState<Application[]>([]);
   const [filteredApplications, setFilteredApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
