@@ -415,7 +415,8 @@ export const AdminSettingsPage = ({ adminRole }: AdminSettingsPageProps) => {
           email: adminForm.email,
           password: adminForm.password,
           full_name: adminForm.fullName,
-          role: 'admin'
+          role: (adminForm as any).role || 'admin',
+          security_code: '0000000000',
         }
       });
 
