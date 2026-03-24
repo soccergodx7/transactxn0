@@ -25,7 +25,12 @@ interface AdminTransaction {
   user_email: string;
 }
 
-export const AdminCreatedTransactions = () => {
+interface AdminCreatedTransactionsProps {
+  adminRole?: AdminRole;
+  currentAdminId?: string;
+}
+
+export const AdminCreatedTransactions = ({ adminRole, currentAdminId }: AdminCreatedTransactionsProps) => {
   const { toast } = useToast();
   const [transactions, setTransactions] = useState<AdminTransaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
