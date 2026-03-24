@@ -45,7 +45,12 @@ type AccountType =
   | 'investment_account'
   | 'business_account';
 
-export const AdminUsersTab = () => {
+interface AdminUsersTabProps {
+  adminRole?: AdminRole;
+  currentAdminId?: string;
+}
+
+export const AdminUsersTab = ({ adminRole, currentAdminId }: AdminUsersTabProps) => {
   const { toast } = useToast();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
