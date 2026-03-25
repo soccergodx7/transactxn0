@@ -10,7 +10,7 @@ interface AdminStats {
   isLoading: boolean;
 }
 
-export const useOptimizedAdminStatistics = (): AdminStats => {
+export const useOptimizedAdminStatistics = (adminRole?: string, currentAdminId?: string): AdminStats => {
   const [stats, setStats] = useState<AdminStats>({
     totalUsers: 0,
     userGrowth: "+0%",
