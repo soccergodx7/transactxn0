@@ -539,7 +539,7 @@ export const AdminSettingsPage = ({ adminRole }: AdminSettingsPageProps) => {
                       className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                     >
                       <option value="admin">Full Admin — Full system access</option>
-                      <option value="virtual_admin">Virtual Admin — Limited access (cannot see existing users, admin accounts, or website settings)</option>
+                      <option value="virtual_admin">Virtual Admin — Limited access</option>
                     </select>
                   </div>
                   <div>
