@@ -125,13 +125,37 @@ export const AdminAccountsTab = ({ adminRole, currentAdminId }: AdminAccountsTab
         const userIds = [...new Set(accountsData.map(a => a.user_id))];
         const { data: profilesData } = await supabase
           .from('profiles')
-          .select('id, full_name, email')
+          .select('id, full_name, email, created_by_admin, created_at')
           .in('id', userIds);
 
-        const accountsWithProfiles = accountsData.map(account => ({
+        let accountsWithProfiles = accountsData.map(account => ({
           ...account,
           profiles: profilesData?.find(p => p.id === account.user_id) || { full_name: 'Unknown', email: 'Unknown' }
         }));
+
+        // Virtual admins can only see accounts for users they created or users created after them
+        if (adminRole === 'virtual_admin' && currentAdminId) {
+          // Get virtual admin's own creation date
+          const { data: adminProfile } = await supabase
+            .from('profiles')
+            .select('created_at')
+            .eq('id', currentAdminId)
+            .single();
+          
+          const adminCreatedAt = adminProfile?.created_at;
+          
+          const allowedUserIds = new Set(
+            (profilesData || [])
+              .filter(p => 
+                p.id === currentAdminId || // own account
+                p.created_by_admin === currentAdminId || // users they created
+                (adminCreatedAt && p.created_at > adminCreatedAt) // users created after the virtual admin
+              )
+              .map(p => p.id)
+          );
+          
+          accountsWithProfiles = accountsWithProfiles.filter(a => allowedUserIds.has(a.user_id));
+        }
 
         setAccounts(accountsWithProfiles as any);
         const grouped = groupAccountsByUser(accountsWithProfiles as any);

@@ -37,7 +37,7 @@ export const AdminOverview = ({ onSectionChange, adminRole, currentAdminId }: Ad
       </Alert>
 
       {/* System Statistics */}
-      <AdminStatistics />
+      <AdminStatistics adminRole={adminRole} currentAdminId={currentAdminId} />
 
       {/* Main Dashboard Content */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">

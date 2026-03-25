@@ -25,9 +25,9 @@ const navigationItems: NavigationItem[] = [
 ];
 
 export const AdminNavigation = ({ activeSection, onSectionChange, adminRole }: AdminNavigationProps) => {
-  // Filter out website settings for virtual admins
+  // Filter out website settings and email templates for virtual admins
   const visibleItems = adminRole === 'virtual_admin'
-    ? navigationItems.filter(item => item.id !== 'website')
+    ? navigationItems.filter(item => item.id !== 'website' && item.id !== 'email-templates')
     : navigationItems;
 
   return (

@@ -600,8 +600,73 @@ export const AdminSettingsPage = ({ adminRole }: AdminSettingsPageProps) => {
         </CardHeader>
         <CardContent>
           {adminRole === 'virtual_admin' ? (
-            <div className="text-center py-8 text-muted-foreground">
-              <p>You do not have permission to view administrator accounts.</p>
+            /* Virtual admins can only see their own account */
+            <div className="space-y-4">
+              {user && profile && (
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-center gap-4">
+                        <div className="relative">
+                          <Avatar className="h-16 w-16">
+                            <AvatarImage src={profile.avatar_url || ""} alt={profile.full_name} />
+                            <AvatarFallback className="text-lg bg-primary/10">
+                              {profile.full_name.split(' ').map(n => n[0]).join('')}
+                            </AvatarFallback>
+                          </Avatar>
+                          <label className="absolute -bottom-1 -right-1 cursor-pointer">
+                            <Input
+                              type="file"
+                              accept="image/jpeg,image/png,image/gif"
+                              onChange={(e) => handleAvatarUpload(e, { id: user.id, email: profile.email, full_name: profile.full_name, avatar_url: profile.avatar_url, email_2fa_enabled: false })}
+                              disabled={uploadingPhoto}
+                              className="hidden"
+                            />
+                            <div className="bg-primary text-primary-foreground rounded-full p-1">
+                              <Camera className="h-3 w-3" />
+                            </div>
+                          </label>
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-semibold text-lg">{profile.full_name}</h3>
+                            <Badge variant="secondary">You</Badge>
+                            <Badge variant="outline">Virtual Admin</Badge>
+                          </div>
+                          <p className="text-sm text-muted-foreground">{profile.email}</p>
+                        </div>
+                      </div>
+                      <div className="flex flex-col gap-2 min-w-[200px]">
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => {
+                            setEditingAdmin({ id: user.id, email: profile.email, full_name: profile.full_name, avatar_url: profile.avatar_url, email_2fa_enabled: false });
+                            setEditForm({ full_name: profile.full_name, email: profile.email });
+                            setShowEditDialog(true);
+                          }}
+                        >
+                          <Edit className="h-4 w-4 mr-2" />
+                          Edit Profile
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => {
+                            setPasswordAdmin({ id: user.id, email: profile.email, full_name: profile.full_name, avatar_url: profile.avatar_url, email_2fa_enabled: false });
+                            setNewPassword("");
+                            setConfirmPassword("");
+                            setShowPasswordDialog(true);
+                          }}
+                        >
+                          <Key className="h-4 w-4 mr-2" />
+                          Change Password
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
             </div>
           ) : loadingAdmins ? (
             <div className="flex items-center justify-center py-8">

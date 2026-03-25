@@ -149,7 +149,7 @@ const AdminDashboard = () => {
         return <AdminReports />;
       case "website":
         // Double-check: virtual_admin should never reach here
-        if (adminRole === 'virtual_admin') return <AdminOverview onSectionChange={setActiveSection} />;
+        if (adminRole === 'virtual_admin') return <AdminOverview onSectionChange={setActiveSection} adminRole={adminRole} currentAdminId={user?.id} />;
         return <WebsiteSettings />;
       case "email-templates":
         return <EmailTemplateManager />;

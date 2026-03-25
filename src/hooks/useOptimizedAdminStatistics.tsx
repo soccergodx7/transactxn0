@@ -86,7 +86,7 @@ export const useOptimizedAdminStatistics = (adminRole?: string, currentAdminId?:
     const interval = setInterval(fetchStatistics, 5 * 60 * 1000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [adminRole, currentAdminId]);
 
   return stats;
 };
