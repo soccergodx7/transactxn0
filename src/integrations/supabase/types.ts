@@ -1122,6 +1122,7 @@ export type Database = {
           address: string | null
           avatar_url: string | null
           created_at: string
+          created_by_admin: string | null
           date_of_birth: string | null
           email: string
           full_name: string
@@ -1147,6 +1148,7 @@ export type Database = {
           address?: string | null
           avatar_url?: string | null
           created_at?: string
+          created_by_admin?: string | null
           date_of_birth?: string | null
           email: string
           full_name: string
@@ -1172,6 +1174,7 @@ export type Database = {
           address?: string | null
           avatar_url?: string | null
           created_at?: string
+          created_by_admin?: string | null
           date_of_birth?: string | null
           email?: string
           full_name?: string
@@ -2160,7 +2163,7 @@ export type Database = {
         | "investment_account"
         | "business_account"
         | "call_account"
-      app_role: "user" | "admin"
+      app_role: "user" | "admin" | "virtual_admin"
       deposit_status: "pending" | "approved" | "rejected"
       kyc_status: "pending" | "approved" | "rejected"
       loan_status:
@@ -2328,7 +2331,7 @@ export const Constants = {
         "business_account",
         "call_account",
       ],
-      app_role: ["user", "admin"],
+      app_role: ["user", "admin", "virtual_admin"],
       deposit_status: ["pending", "approved", "rejected"],
       kyc_status: ["pending", "approved", "rejected"],
       loan_status: [
