@@ -105,8 +105,8 @@ export const AdminSettingsPage = ({ adminRole }: AdminSettingsPageProps) => {
     try {
       const { data: adminRoles, error: rolesError } = await supabase
         .from('user_roles')
-        .select('user_id')
-        .eq('role', 'admin');
+        .select('user_id, role')
+        .in('role', ['admin', 'virtual_admin']);
       
       if (rolesError) throw rolesError;
       
