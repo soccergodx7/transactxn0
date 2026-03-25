@@ -112,9 +112,9 @@ const AdminDashboard = () => {
     }
   }, [user, loading, navigate]);
 
-  // Block virtual_admin from accessing website settings
+  // Block virtual_admin from accessing website settings and email templates
   useEffect(() => {
-    if (adminRole === 'virtual_admin' && activeSection === 'website') {
+    if (adminRole === 'virtual_admin' && (activeSection === 'website' || activeSection === 'email-templates')) {
       setActiveSection('overview');
     }
   }, [activeSection, adminRole]);
