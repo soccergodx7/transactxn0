@@ -47,7 +47,12 @@ interface GroupedAccount {
   expanded: boolean;
 }
 
-export const AdminAccountsTab = () => {
+interface AdminAccountsTabProps {
+  adminRole?: string;
+  currentAdminId?: string;
+}
+
+export const AdminAccountsTab = ({ adminRole, currentAdminId }: AdminAccountsTabProps) => {
   const { toast } = useToast();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [groupedAccounts, setGroupedAccounts] = useState<GroupedAccount[]>([]);
