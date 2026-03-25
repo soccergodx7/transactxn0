@@ -170,7 +170,7 @@ const AdminDashboard = () => {
           />
         );
       default:
-        return <AdminOverview onSectionChange={setActiveSection} />;
+        return <AdminOverview onSectionChange={setActiveSection} adminRole={adminRole} currentAdminId={user?.id} />;
     }
   };
 
