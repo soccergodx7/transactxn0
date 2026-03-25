@@ -10,7 +10,7 @@ interface AdminStats {
   isLoading: boolean;
 }
 
-export const useOptimizedAdminStatistics = (): AdminStats => {
+export const useOptimizedAdminStatistics = (adminRole?: string, currentAdminId?: string): AdminStats => {
   const [stats, setStats] = useState<AdminStats>({
     totalUsers: 0,
     userGrowth: "+0%",
@@ -28,16 +28,17 @@ export const useOptimizedAdminStatistics = (): AdminStats => {
         const yesterday = new Date(today);
         yesterday.setDate(yesterday.getDate() - 1);
 
-        // Fetch total users
-        const { count: totalUsersCount } = await supabase
-          .from('profiles')
-          .select('*', { count: 'exact', head: true });
-
-        // Fetch new users today
-        const { count: newUsersToday } = await supabase
-          .from('profiles')
-          .select('*', { count: 'exact', head: true })
-          .gte('created_at', today.toISOString());
+        // Fetch total users - virtual admins only see users they created
+        let usersQuery = supabase.from('profiles').select('*', { count: 'exact', head: true });
+        let newUsersQuery = supabase.from('profiles').select('*', { count: 'exact', head: true }).gte('created_at', today.toISOString());
+        
+        if (adminRole === 'virtual_admin' && currentAdminId) {
+          usersQuery = usersQuery.eq('created_by_admin', currentAdminId);
+          newUsersQuery = newUsersQuery.eq('created_by_admin', currentAdminId);
+        }
+        
+        const { count: totalUsersCount } = await usersQuery;
+        const { count: newUsersToday } = await newUsersQuery;
 
         // Fetch transactions today
         const { count: transactionsTodayCount } = await supabase
@@ -85,7 +86,7 @@ export const useOptimizedAdminStatistics = (): AdminStats => {
     const interval = setInterval(fetchStatistics, 5 * 60 * 1000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [adminRole, currentAdminId]);
 
   return stats;
 };

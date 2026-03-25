@@ -76,7 +76,7 @@ export const RefactoredAdminUserManagement = ({ adminRole, currentAdminId }: Ref
         </TabsContent>
 
         <TabsContent value="accounts">
-          <AdminAccountsTab />
+          <AdminAccountsTab adminRole={adminRole} currentAdminId={currentAdminId} />
         </TabsContent>
 
         <TabsContent value="loans">

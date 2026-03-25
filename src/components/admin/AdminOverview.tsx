@@ -18,9 +18,11 @@ import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
 
 interface AdminOverviewProps {
   onSectionChange: (section: string) => void;
+  adminRole?: string;
+  currentAdminId?: string;
 }
 
-export const AdminOverview = ({ onSectionChange }: AdminOverviewProps) => {
+export const AdminOverview = ({ onSectionChange, adminRole, currentAdminId }: AdminOverviewProps) => {
   const { activities, isLoading: activitiesLoading } = useAdminActivities();
   const { settings } = useWebsiteSettings();
 
@@ -35,7 +37,7 @@ export const AdminOverview = ({ onSectionChange }: AdminOverviewProps) => {
       </Alert>
 
       {/* System Statistics */}
-      <AdminStatistics />
+      <AdminStatistics adminRole={adminRole} currentAdminId={currentAdminId} />
 
       {/* Main Dashboard Content */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">

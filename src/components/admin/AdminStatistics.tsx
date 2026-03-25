@@ -3,8 +3,13 @@ import { Users, Activity, DollarSign, AlertTriangle } from "lucide-react";
 import { useOptimizedAdminStatistics } from "@/hooks/useOptimizedAdminStatistics";
 import { formatAmount } from "@/lib/utils";
 
-export const AdminStatistics = () => {
-  const { totalUsers, userGrowth, transactionsToday, totalBalance, openTickets, isLoading } = useOptimizedAdminStatistics();
+interface AdminStatisticsProps {
+  adminRole?: string;
+  currentAdminId?: string;
+}
+
+export const AdminStatistics = ({ adminRole, currentAdminId }: AdminStatisticsProps) => {
+  const { totalUsers, userGrowth, transactionsToday, totalBalance, openTickets, isLoading } = useOptimizedAdminStatistics(adminRole, currentAdminId);
 
   if (isLoading) {
     return (

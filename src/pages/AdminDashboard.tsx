@@ -112,9 +112,9 @@ const AdminDashboard = () => {
     }
   }, [user, loading, navigate]);
 
-  // Block virtual_admin from accessing website settings
+  // Block virtual_admin from accessing website settings and email templates
   useEffect(() => {
-    if (adminRole === 'virtual_admin' && activeSection === 'website') {
+    if (adminRole === 'virtual_admin' && (activeSection === 'website' || activeSection === 'email-templates')) {
       setActiveSection('overview');
     }
   }, [activeSection, adminRole]);
@@ -149,7 +149,7 @@ const AdminDashboard = () => {
         return <AdminReports />;
       case "website":
         // Double-check: virtual_admin should never reach here
-        if (adminRole === 'virtual_admin') return <AdminOverview onSectionChange={setActiveSection} />;
+        if (adminRole === 'virtual_admin') return <AdminOverview onSectionChange={setActiveSection} adminRole={adminRole} currentAdminId={user?.id} />;
         return <WebsiteSettings />;
       case "email-templates":
         return <EmailTemplateManager />;
@@ -170,7 +170,7 @@ const AdminDashboard = () => {
           />
         );
       default:
-        return <AdminOverview onSectionChange={setActiveSection} />;
+        return <AdminOverview onSectionChange={setActiveSection} adminRole={adminRole} currentAdminId={user?.id} />;
     }
   };
 
