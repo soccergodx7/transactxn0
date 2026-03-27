@@ -57,13 +57,12 @@ serve(async (req) => {
       );
     }
 
-    // Check if user has admin role
-    const { data: hasAdminRole, error: roleError } = await supabaseClient.rpc('has_role', {
-      _user_id: user.id,
-      _role: 'admin'
+    // Check if user has admin or virtual_admin role
+    const { data: userRole, error: roleError } = await supabaseClient.rpc('get_user_role', {
+      _user_id: user.id
     });
 
-    if (roleError || !hasAdminRole) {
+    if (roleError || (userRole !== 'admin' && userRole !== 'virtual_admin')) {
       console.error('Role check error:', roleError);
       return new Response(
         JSON.stringify({ error: 'Unauthorized: Admin access required' }),
