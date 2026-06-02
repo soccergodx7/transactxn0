@@ -22,21 +22,16 @@ const Footer = () => {
                 {!isLoading && settings && (
                   <>
                     <div className="flex items-center space-x-2 mb-3">
-              {settings.footerLogoUrl ? (
-                <img 
-                  src={settings.footerLogoUrl} 
-                  alt={`${settings.bankName} logo`}
-                  className="h-12 lg:h-16 w-auto object-contain max-w-[240px] lg:max-w-[300px]"
-                />
-              ) : (
-                        <>
-                          <div className="w-6 h-6 bg-gold rounded-lg flex items-center justify-center">
-                            <Vault className="h-4 w-4 text-primary" />
-                          </div>
-                          <span className="text-base lg:text-lg font-bold text-white">
-                            {settings.bankName}
-                          </span>
-                        </>
+                      {settings.footerLogoUrl ? (
+                        <img 
+                          src={settings.footerLogoUrl} 
+                          alt={`${settings.bankName} logo`}
+                          className="h-12 lg:h-16 w-auto object-contain max-w-[240px] lg:max-w-[300px]"
+                        />
+                      ) : (
+                        <span className="text-base lg:text-lg font-bold text-white">
+                          {settings.bankName}
+                        </span>
                       )}
                     </div>
                     <p className="text-primary-foreground/80 text-xs lg:text-sm max-w-xs mb-2">
@@ -117,23 +112,18 @@ const Footer = () => {
               {!isLoading && settings && (
                 <>
                   <div className="flex items-center space-x-2 mb-4">
-            {settings.footerLogoUrl ? (
-              <img 
-                src={settings.footerLogoUrl} 
-                alt={`${settings.bankName} logo`}
-                className="h-12 lg:h-16 w-auto object-contain max-w-[240px] lg:max-w-[300px]"
-              />
-            ) : (
-                      <>
-                        <div className="w-8 h-8 bg-gold rounded-lg flex items-center justify-center">
-                          <Vault className="h-5 w-5 text-primary" />
-                        </div>
-                        <div>
-                          <span className="text-lg lg:text-xl font-bold text-white">
-                            {settings.bankName}
-                          </span>
-                        </div>
-                      </>
+                    {settings.footerLogoUrl ? (
+                      <img 
+                        src={settings.footerLogoUrl} 
+                        alt={`${settings.bankName} logo`}
+                        className="h-12 lg:h-16 w-auto object-contain max-w-[240px] lg:max-w-[300px]"
+                      />
+                    ) : (
+                      <div>
+                        <span className="text-lg lg:text-xl font-bold text-white">
+                          {settings.bankName}
+                        </span>
+                      </div>
                     )}
                   </div>
                   <p className="text-primary-foreground/80 mb-4 max-w-md text-sm lg:text-base">

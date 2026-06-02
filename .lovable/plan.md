@@ -1,47 +1,36 @@
-## 1. Add "United States" to International Transfer country list
+# Remove logo placeholders during page load
 
-`src/lib/countries.ts` is missing `"United States"` (it has UK but not US). Add it to the `ALLOWED_COUNTRIES` array — the list is sorted automatically so it will appear in the right place. This is the source for the Recipient Country dropdown in `InternationalTransfer.tsx`.
+## Problem
 
-## 2. Enlarge profile picture in the user console
+While `useWebsiteSettings` is fetching from the database, the user console header briefly renders a fallback ("StarBank" text + a generic Vault icon) before swapping to the real logo. The user wants no placeholder ever — only the real configured logo should appear, and nothing should be shown in the logo area while it loads or if no logo is set.
 
-The profile photo on `src/pages/user/Profile.tsx` (Profile & Bio Details page) currently uses `w-24 h-24` (96px). Double it to `w-48 h-48` (192px) and bump the fallback text (`text-lg` → `text-3xl`) so initials remain proportional. The surrounding flex layout already accommodates a larger avatar without breaking the card.
+## Changes
 
-The small header avatar on the Dashboard (`h-8 w-8 sm:h-10 sm:w-10`) is intentionally compact for the header bar and will be left unchanged.
+### 1. `src/pages/Dashboard.tsx` (user console header, ~lines 749-772)
+Replace the logo block so that:
+- While `isLoading` or `settings` is undefined → render an invisible spacer with the same height as the logo (to prevent header layout shift) and no text/icon.
+- Once loaded, if `settings.logoUrl` is set → render only the `<img>`.
+- If `settings.logoUrl` is null → render only `settings.bankName` text (no Vault icon, no "StarBank" string).
 
-## 3. Test "Same Bank Transfer"
+Remove the literal `|| 'StarBank'` fallback entirely.
 
-Use the browser tool against the preview to execute one real same-bank transfer end-to-end as the currently logged-in user:
+### 2. `src/components/Header.tsx` (public marketing header, ~lines 47-65 and 232)
+Same treatment: gate the logo/name on `!isLoading`, render only the real `logoUrl` image when available, otherwise only `settings.bankName`. No Vault icon placeholder during load.
 
-- Navigate to Transfers → Domestic Transfer → Same Bank Transfer.
-- Look up a recipient account (use an existing test recipient if one is visible to the user; otherwise stop and ask the user for a recipient account number).
-- Submit a tiny amount (e.g. $1.00), confirm the review modal, and watch the progress modal complete.
-- Verify in the UI: confirmation screen renders, transaction appears in Transfer History, source account balance decreased, recipient credit shown in their transactions (queried via `read_query`).
-- Verify backend: `read_query` on `transfers`, `transactions` (DEB/CRE pair), and check `edge_function_logs` for `send-transaction-email` to confirm debit/credit emails were dispatched.
-- Verify receipt: open the generated PDF receipt from Transfer History.
+### 3. `src/components/admin/AdminHeader.tsx` (~lines 20-44)
+Already gates on `!isLoading && settings`, but currently still shows a Vault icon when `logoUrl` is missing. Change to: while loading → invisible spacer; when loaded → real logo image if set, otherwise just bank name text. No Vault placeholder.
 
-If anything fails, file a follow-up fix rather than patching mid-test.
+### 4. `src/components/Footer.tsx` (~lines 24-40, 119-140)
+Same pattern for the two footer logo blocks: render the real logo only after load, no Vault fallback during loading.
 
-⚠️ Because this is a live destructive action on the user's own account, I will confirm the recipient and amount with the user before executing.
+### 5. Remove the `'StarBank'` string from `src/pages/Dashboard.tsx`
+This is the only runtime reference in `src/`. Historical SQL migrations under `supabase/migrations/` that still contain the literal default `'StarBank'` will not be rewritten (migrations are immutable history) — they have no effect on what users see because the `website_settings` row is already populated with the real bank name from settings.
 
-## 4. Test "International Transfer"
+## Out of scope
 
-Same approach as #3, against Transfers → International Transfer:
+- Other `|| 'Capital Investment Bank'` fallbacks (Auth page copy, About page, AdminFooter text, etc.) — the user only asked about logo placeholders and the "StarBank" placeholder. Those textual fallbacks are not in logo areas and are left untouched.
+- PDF generators that hard-code "Capital Investment Bank" (Statements, Reports, receipt) — not the logo area; out of scope.
 
-- Fill a minimal valid international wire (e.g. $1.00 to a test beneficiary, country = newly added United States, currency USD).
-- Submit, complete any required security-code prompt, and confirm the progress modal reaches success.
-- Verify UI: confirmation page renders, entry appears in Transfer History as pending, source account debited immediately.
-- Verify backend via `read_query`: row in `foreign_remittances` (status `pending`), matching `transactions` debit, account balance change.
-- Verify `edge_function_logs` for `send-transfer-notification` to confirm the "international_transfer_submitted" email fired.
-- Verify the PDF receipt opens and shows Destination country = United States and Transfer Currency = USD.
+## Technical notes
 
-Admin-approval email path is already covered by existing memory; I will not log in as admin to approve unless the user asks.
-
-⚠️ Same caveat as #3 — I will confirm beneficiary details and amount before submitting.
-
-## Files
-
-| File | Change |
-|------|--------|
-| `src/lib/countries.ts` | Add `"United States"` to `ALLOWED_COUNTRIES` |
-| `src/pages/user/Profile.tsx` | Avatar `w-24 h-24` → `w-48 h-48`, fallback `text-lg` → `text-3xl` |
-| (no code) | Browser + DB/log verification for items 3 and 4 |
+The invisible spacer keeps the header height stable so the page doesn't jump when the logo finally renders. Implementation: a div with the same `h-8 sm:h-10 lg:h-12` classes and `aria-hidden`, no children.
