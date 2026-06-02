@@ -17,7 +17,7 @@ export const AdminHeader = ({ onLogout, isLoggingOut }: AdminHeaderProps) => {
         <div className="flex items-center justify-between">
           {/* Logo */}
           <div className="flex items-center space-x-1 sm:space-x-2 min-w-0">
-            {!isLoading && settings && (
+            {!isLoading && settings ? (
               <>
                 {settings.logoUrl ? (
                   <img 
@@ -25,11 +25,7 @@ export const AdminHeader = ({ onLogout, isLoggingOut }: AdminHeaderProps) => {
                     alt={`${settings.bankName} logo`}
                     className="h-8 w-8 sm:h-10 sm:w-10 object-contain rounded-lg flex-shrink-0"
                   />
-                ) : (
-                  <div className="w-8 h-8 sm:w-10 sm:h-10 gradient-primary rounded-lg flex items-center justify-center flex-shrink-0">
-                    <Vault className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
-                  </div>
-                )}
+                ) : null}
                 <div className="min-w-0">
                   <div className="flex items-center space-x-1">
                     <span className="text-lg sm:text-xl lg:text-2xl font-bold text-primary">
@@ -39,6 +35,8 @@ export const AdminHeader = ({ onLogout, isLoggingOut }: AdminHeaderProps) => {
                   <span className="text-xs sm:text-sm text-muted-foreground">Admin Console</span>
                 </div>
               </>
+            ) : (
+              <div aria-hidden className="h-8 sm:h-10" />
             )}
           </div>
 

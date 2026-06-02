@@ -42,27 +42,22 @@ const Header = () => {
         <div className="flex items-center justify-between">
           {/* Logo */}
           <Link to="/" className="flex items-center space-x-2 lg:space-x-3 group">
-            {!isLoading && logoLoaded && (
-              <>
-                {settings?.logoUrl ? (
-                  <img 
-                    src={settings.logoUrl} 
-                    alt={`${settings.bankName} logo`}
-                    className="h-14 lg:h-20 w-auto object-contain max-w-[200px] lg:max-w-[350px]"
-                  />
-                ) : (
-                  <>
-                    <div className="w-8 h-8 lg:w-12 lg:h-12 gradient-primary rounded-lg lg:rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-primary/25 transition-all duration-300 group-hover:scale-105">
-                      <Vault className="h-4 w-4 lg:h-7 lg:w-7 text-white" />
-                    </div>
-                    <div className="hidden sm:block">
-                      <span className="text-lg lg:text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">
-                        {settings?.bankName}
-                      </span>
-                    </div>
-                  </>
-                )}
-              </>
+            {!isLoading && logoLoaded && settings ? (
+              settings.logoUrl ? (
+                <img 
+                  src={settings.logoUrl} 
+                  alt={`${settings.bankName} logo`}
+                  className="h-14 lg:h-20 w-auto object-contain max-w-[200px] lg:max-w-[350px]"
+                />
+              ) : (
+                <div className="hidden sm:block">
+                  <span className="text-lg lg:text-3xl font-bold bg-gradient-to-r from-primary to-primary-light bg-clip-text text-transparent">
+                    {settings.bankName}
+                  </span>
+                </div>
+              )
+            ) : (
+              <div aria-hidden className="h-14 lg:h-20" />
             )}
           </Link>
 
@@ -225,12 +220,17 @@ const Header = () => {
                   {/* Mobile Logo */}
                   {!isLoading && settings && (
                     <div className="flex items-center space-x-2 pb-4 border-b">
-                      <div className="w-8 h-8 gradient-primary rounded-lg flex items-center justify-center">
-                        <Vault className="h-5 w-5 text-white" />
-                      </div>
-                      <span className="text-xl font-bold text-primary">
-                        {settings.bankName}
-                      </span>
+                      {settings.logoUrl ? (
+                        <img
+                          src={settings.logoUrl}
+                          alt={`${settings.bankName} logo`}
+                          className="h-8 w-auto object-contain max-w-[200px]"
+                        />
+                      ) : (
+                        <span className="text-xl font-bold text-primary">
+                          {settings.bankName}
+                        </span>
+                      )}
                     </div>
                   )}
 
