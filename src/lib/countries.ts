@@ -182,6 +182,7 @@ export const ALLOWED_COUNTRIES = [
   "Ukraine",
   "United Arab Emirates",
   "United Kingdom",
+  "United States",
   "Uruguay",
   "Uzbekistan",
   "Vanuatu",
