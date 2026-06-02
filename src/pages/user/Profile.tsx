@@ -129,9 +129,9 @@ export const Profile = () => {
             </CardHeader>
             <CardContent>
               <div className="flex items-center gap-6">
-                <Avatar className="w-24 h-24">
+                <Avatar className="w-48 h-48">
                   <AvatarImage src={profile?.avatar_url} />
-                  <AvatarFallback className="text-lg">
+                  <AvatarFallback className="text-3xl">
                     {profile?.full_name ? getInitials(profile.full_name) : 'U'}
                   </AvatarFallback>
                 </Avatar>
