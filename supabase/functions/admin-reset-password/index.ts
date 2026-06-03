@@ -105,6 +105,7 @@ serve(async (req) => {
     }
 
     // Update user password using admin API
+    console.log('Updating auth password for user:', user_id);
     const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(
       user_id,
       { password: new_password }
@@ -116,6 +117,38 @@ serve(async (req) => {
         JSON.stringify({ error: 'Failed to reset password' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+    console.log('Auth password updated successfully');
+
+    // Clear lockout state and mandatory-reset flag so the user can log in
+    // immediately with the new admin-set password.
+    const { error: securityResetError } = await supabaseAdmin
+      .from('user_security')
+      .update({
+        must_change_password: false,
+        login_attempts: 0,
+        account_locked_until: null,
+        failed_verification_attempts: 0,
+        last_failed_attempt: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('user_id', user_id);
+
+    if (securityResetError) {
+      console.error('Error clearing user_security state:', securityResetError);
+    } else {
+      console.log('user_security state cleared for user:', user_id);
+    }
+
+    const { error: profileUnlockError } = await supabaseAdmin
+      .from('profiles')
+      .update({ account_locked: false, updated_at: new Date().toISOString() })
+      .eq('id', user_id);
+
+    if (profileUnlockError) {
+      console.error('Error unlocking profile:', profileUnlockError);
+    } else {
+      console.log('Profile unlocked for user:', user_id);
     }
 
     // Log the admin activity
