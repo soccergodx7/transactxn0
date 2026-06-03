@@ -5,9 +5,19 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Search, Eye, Calendar, Mail, Phone, User, FileText } from "lucide-react";
+import { Search, Eye, Calendar, Mail, Phone, User, FileText, Trash2, Loader2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ApplicationDetailsDialog } from "./ApplicationDetailsDialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import type { AdminRole } from "@/pages/AdminDashboard";
 
 interface Application {
@@ -76,6 +86,8 @@ export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => 
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedApplication, setSelectedApplication] = useState<Application | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Application | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const { toast } = useToast();
 
   // Fetch the virtual admin's creation date for filtering
@@ -183,6 +195,50 @@ export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => 
   const handleViewDetails = (application: Application) => {
     setSelectedApplication(application);
     setDetailsOpen(true);
+  };
+
+  const handleDeleteRequest = async (application: Application) => {
+    // For approved apps, block deletion if a profile already exists for that email
+    if (application.status === 'approved') {
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('email', application.email)
+        .maybeSingle();
+
+      if (error) {
+        toast({ title: "Error", description: "Failed to verify profile status.", variant: "destructive" });
+        return;
+      }
+      if (profile) {
+        toast({
+          title: "Cannot delete",
+          description: "An active user profile exists for this approved application. Delete the user first.",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+    setDeleteTarget(application);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const { error } = await supabase
+        .from('account_applications')
+        .delete()
+        .eq('id', deleteTarget.id);
+      if (error) throw error;
+      toast({ title: "Deleted", description: `Application ${deleteTarget.reference_number} deleted.` });
+      setDeleteTarget(null);
+      fetchApplications();
+    } catch (e: any) {
+      toast({ title: "Error", description: e.message || "Failed to delete application.", variant: "destructive" });
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const statusCounts = {
@@ -309,6 +365,15 @@ export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => 
                           <Eye className="h-4 w-4 mr-2" />
                           View Details
                         </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => handleDeleteRequest(application)}
+                          className="flex-1 sm:flex-none"
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Delete
+                        </Button>
                       </div>
                     </div>
                   </CardContent>
@@ -318,6 +383,31 @@ export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => 
           </div>
         </CardContent>
       </Card>
+
+      {/* Delete Confirmation */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete application?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete application{" "}
+              <strong>{deleteTarget?.reference_number}</strong> for{" "}
+              <strong>{deleteTarget?.first_name} {deleteTarget?.last_name}</strong>. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); confirmDelete(); }}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Deleting...</> : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
 
       {/* Details Dialog */}
       {selectedApplication && (
