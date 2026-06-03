@@ -88,6 +88,7 @@ export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => 
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Application | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [profileEmails, setProfileEmails] = useState<Set<string>>(new Set());
   const { toast } = useToast();
 
   // Fetch the virtual admin's creation date for filtering
@@ -138,7 +139,22 @@ export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => 
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setApplications(data || []);
+      const apps = data || [];
+      setApplications(apps);
+
+      // Determine which approved applications have an active profile
+      const approvedEmails = [...new Set(
+        apps.filter(a => a.status === 'approved').map(a => a.email)
+      )];
+      if (approvedEmails.length > 0) {
+        const { data: profilesData } = await supabase
+          .from('profiles')
+          .select('email')
+          .in('email', approvedEmails);
+        setProfileEmails(new Set((profilesData || []).map(p => p.email)));
+      } else {
+        setProfileEmails(new Set());
+      }
     } catch (error) {
       console.error('Error fetching applications:', error);
       toast({
@@ -365,15 +381,17 @@ export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => 
                           <Eye className="h-4 w-4 mr-2" />
                           View Details
                         </Button>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => handleDeleteRequest(application)}
-                          className="flex-1 sm:flex-none"
-                        >
-                          <Trash2 className="h-4 w-4 mr-2" />
-                          Delete
-                        </Button>
+                        {!(application.status === 'approved' && profileEmails.has(application.email)) && (
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => handleDeleteRequest(application)}
+                            className="flex-1 sm:flex-none"
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Delete
+                          </Button>
+                        )}
                       </div>
                     </div>
                   </CardContent>
