@@ -93,6 +93,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     email_2fa_enabled: boolean;
     account_locked_until: string | null;
     failed_verification_attempts: number;
+    login_attempts: number;
     last_failed_attempt: string | null;
   } | null>(null);
   const [loadingSecuritySettings, setLoadingSecuritySettings] = useState(false);
