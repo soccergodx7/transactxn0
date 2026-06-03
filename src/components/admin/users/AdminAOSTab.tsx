@@ -197,6 +197,50 @@ export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => 
     setDetailsOpen(true);
   };
 
+  const handleDeleteRequest = async (application: Application) => {
+    // For approved apps, block deletion if a profile already exists for that email
+    if (application.status === 'approved') {
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('email', application.email)
+        .maybeSingle();
+
+      if (error) {
+        toast({ title: "Error", description: "Failed to verify profile status.", variant: "destructive" });
+        return;
+      }
+      if (profile) {
+        toast({
+          title: "Cannot delete",
+          description: "An active user profile exists for this approved application. Delete the user first.",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+    setDeleteTarget(application);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const { error } = await supabase
+        .from('account_applications')
+        .delete()
+        .eq('id', deleteTarget.id);
+      if (error) throw error;
+      toast({ title: "Deleted", description: `Application ${deleteTarget.reference_number} deleted.` });
+      setDeleteTarget(null);
+      fetchApplications();
+    } catch (e: any) {
+      toast({ title: "Error", description: e.message || "Failed to delete application.", variant: "destructive" });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const statusCounts = {
     all: applications.length,
     pending: applications.filter(a => a.status === 'pending').length,
