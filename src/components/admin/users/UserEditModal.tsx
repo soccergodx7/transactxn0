@@ -93,6 +93,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
     email_2fa_enabled: boolean;
     account_locked_until: string | null;
     failed_verification_attempts: number;
+    login_attempts: number;
     last_failed_attempt: string | null;
   } | null>(null);
   const [loadingSecuritySettings, setLoadingSecuritySettings] = useState(false);
@@ -208,7 +209,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
       const { data, error } = await supabase
         .from("user_security")
         .select(
-          "security_code_enabled, email_2fa_enabled, account_locked_until, failed_verification_attempts, last_failed_attempt",
+          "security_code_enabled, email_2fa_enabled, account_locked_until, failed_verification_attempts, login_attempts, last_failed_attempt",
         )
         .eq("user_id", userId)
         .maybeSingle();
@@ -223,6 +224,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
           email_2fa_enabled: data.email_2fa_enabled ?? false,
           account_locked_until: data.account_locked_until,
           failed_verification_attempts: data.failed_verification_attempts ?? 0,
+          login_attempts: data.login_attempts ?? 0,
           last_failed_attempt: data.last_failed_attempt,
         });
       } else {
@@ -1032,7 +1034,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                               <Label className="text-muted-foreground">Failed Attempts</Label>
                               <div className="flex items-center gap-2 mt-1">
                                 <AlertCircle className="h-4 w-4 text-muted-foreground" />
-                                <span className="text-sm">{securitySettings.failed_verification_attempts || 0}</span>
+                                <span className="text-sm">{securitySettings.login_attempts || 0}</span>
                               </div>
                             </div>
                           </div>
