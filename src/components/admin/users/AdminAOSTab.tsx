@@ -139,7 +139,22 @@ export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => 
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setApplications(data || []);
+      const apps = data || [];
+      setApplications(apps);
+
+      // Determine which approved applications have an active profile
+      const approvedEmails = [...new Set(
+        apps.filter(a => a.status === 'approved').map(a => a.email)
+      )];
+      if (approvedEmails.length > 0) {
+        const { data: profilesData } = await supabase
+          .from('profiles')
+          .select('email')
+          .in('email', approvedEmails);
+        setProfileEmails(new Set((profilesData || []).map(p => p.email)));
+      } else {
+        setProfileEmails(new Set());
+      }
     } catch (error) {
       console.error('Error fetching applications:', error);
       toast({
