@@ -86,6 +86,8 @@ export const AdminAOSTab = ({ adminRole, currentAdminId }: AdminAOSTabProps) => 
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedApplication, setSelectedApplication] = useState<Application | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Application | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const { toast } = useToast();
 
   // Fetch the virtual admin's creation date for filtering
