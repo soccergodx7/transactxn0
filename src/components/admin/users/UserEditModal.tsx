@@ -1034,7 +1034,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
                               <Label className="text-muted-foreground">Failed Attempts</Label>
                               <div className="flex items-center gap-2 mt-1">
                                 <AlertCircle className="h-4 w-4 text-muted-foreground" />
-                                <span className="text-sm">{securitySettings.failed_verification_attempts || 0}</span>
+                                <span className="text-sm">{securitySettings.login_attempts || 0}</span>
                               </div>
                             </div>
                           </div>
