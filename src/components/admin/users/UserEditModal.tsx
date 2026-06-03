@@ -209,7 +209,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
       const { data, error } = await supabase
         .from("user_security")
         .select(
-          "security_code_enabled, email_2fa_enabled, account_locked_until, failed_verification_attempts, last_failed_attempt",
+          "security_code_enabled, email_2fa_enabled, account_locked_until, failed_verification_attempts, login_attempts, last_failed_attempt",
         )
         .eq("user_id", userId)
         .maybeSingle();
@@ -224,6 +224,7 @@ export const UserEditModal = ({ user, open, onOpenChange, onUserUpdated }: UserE
           email_2fa_enabled: data.email_2fa_enabled ?? false,
           account_locked_until: data.account_locked_until,
           failed_verification_attempts: data.failed_verification_attempts ?? 0,
+          login_attempts: data.login_attempts ?? 0,
           last_failed_attempt: data.last_failed_attempt,
         });
       } else {
