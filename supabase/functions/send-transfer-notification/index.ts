@@ -200,13 +200,30 @@ const handler = async (req: Request): Promise<Response> => {
           .replace(/\s{2,}/g, " ")
           .trim();
 
-        await client.send({
+        const emailPayload: {
+          from: string;
+          to: string[];
+          subject: string;
+          content: string;
+          html: string;
+          attachments?: { filename: string; content: string; encoding: string }[];
+        } = {
           from: `${smtpFromName} <${smtpFromEmail}>`,
           to: [userData.email],
           subject: processedSubject,
           content: "Please view this email in an HTML-capable client.",
           html: minifiedHtml,
-        });
+        };
+
+        if (attachments && attachments.length > 0) {
+          emailPayload.attachments = attachments.map((att) => ({
+            filename: att.filename,
+            content: att.content_base64,
+            encoding: "base64",
+          }));
+        }
+
+        await client.send(emailPayload);
 
         await client.close();
         emailResult = { success: true, method: "smtp" };
