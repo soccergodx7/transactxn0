@@ -134,8 +134,9 @@ const calculateLogoDimensions = (
 
 export const generateTransferReceipt = async (
   data: TransferReceiptData,
-  bankSettings: BankSettings
-): Promise<void> => {
+  bankSettings: BankSettings,
+  options?: { returnBase64?: boolean }
+): Promise<void | { base64: string; filename: string }> => {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
