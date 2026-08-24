@@ -252,12 +252,27 @@ const handler = async (req: Request): Promise<Response> => {
       }
 
       const resend = new Resend(resendApiKey);
-      const emailResponse = await resend.emails.send({
+      const resendPayload: {
+        from: string;
+        to: string[];
+        subject: string;
+        html: string;
+        attachments?: { filename: string; content: string }[];
+      } = {
         from: `${bankName} <onboarding@resend.dev>`,
         to: [userData.email],
         subject: processedSubject,
         html: processedHtml,
-      });
+      };
+
+      if (attachments && attachments.length > 0) {
+        resendPayload.attachments = attachments.map((att) => ({
+          filename: att.filename,
+          content: att.content_base64,
+        }));
+      }
+
+      const emailResponse = await resend.emails.send(resendPayload);
 
       emailResult = { success: true, method: "resend", email_id: emailResponse.data?.id };
       console.log("Transfer notification email sent successfully via Resend:", emailResponse);
