@@ -56,6 +56,7 @@ interface InternationalTransfer {
 export const InternationalTransfer = () => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { settings } = useWebsiteSettings();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [transfers, setTransfers] = useState<InternationalTransfer[]>([]);
   const [loading, setLoading] = useState(false);
