@@ -8,6 +8,11 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+interface EmailAttachment {
+  filename: string;
+  content_base64: string;
+}
+
 interface TransferNotificationRequest {
   user_id: string;
   transfer_type: "domestic" | "international";
@@ -20,6 +25,7 @@ interface TransferNotificationRequest {
   recipient_bank: string;
   swift_code?: string;
   routing_code?: string;
+  attachments?: EmailAttachment[];
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -43,6 +49,7 @@ const handler = async (req: Request): Promise<Response> => {
       recipient_bank,
       swift_code,
       routing_code,
+      attachments,
     } = requestData;
 
     console.log("Processing transfer notification:", {
@@ -193,13 +200,30 @@ const handler = async (req: Request): Promise<Response> => {
           .replace(/\s{2,}/g, " ")
           .trim();
 
-        await client.send({
+        const emailPayload: {
+          from: string;
+          to: string[];
+          subject: string;
+          content: string;
+          html: string;
+          attachments?: { filename: string; content: string; encoding: string }[];
+        } = {
           from: `${smtpFromName} <${smtpFromEmail}>`,
           to: [userData.email],
           subject: processedSubject,
           content: "Please view this email in an HTML-capable client.",
           html: minifiedHtml,
-        });
+        };
+
+        if (attachments && attachments.length > 0) {
+          emailPayload.attachments = attachments.map((att) => ({
+            filename: att.filename,
+            content: att.content_base64,
+            encoding: "base64",
+          }));
+        }
+
+        await client.send(emailPayload);
 
         await client.close();
         emailResult = { success: true, method: "smtp" };
@@ -228,12 +252,27 @@ const handler = async (req: Request): Promise<Response> => {
       }
 
       const resend = new Resend(resendApiKey);
-      const emailResponse = await resend.emails.send({
+      const resendPayload: {
+        from: string;
+        to: string[];
+        subject: string;
+        html: string;
+        attachments?: { filename: string; content: string }[];
+      } = {
         from: `${bankName} <onboarding@resend.dev>`,
         to: [userData.email],
         subject: processedSubject,
         html: processedHtml,
-      });
+      };
+
+      if (attachments && attachments.length > 0) {
+        resendPayload.attachments = attachments.map((att) => ({
+          filename: att.filename,
+          content: att.content_base64,
+        }));
+      }
+
+      const emailResponse = await resend.emails.send(resendPayload);
 
       emailResult = { success: true, method: "resend", email_id: emailResponse.data?.id };
       console.log("Transfer notification email sent successfully via Resend:", emailResponse);

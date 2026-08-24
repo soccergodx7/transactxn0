@@ -26,6 +26,8 @@ interface TransferReceiptData {
   senderName?: string;
   senderAccountNumber?: string;
   senderAccountType?: string;
+  // Value/Settlement date set by admin on approval (international only)
+  valueDate?: string;
 }
 
 interface BankSettings {
@@ -132,8 +134,9 @@ const calculateLogoDimensions = (
 
 export const generateTransferReceipt = async (
   data: TransferReceiptData,
-  bankSettings: BankSettings
-): Promise<void> => {
+  bankSettings: BankSettings,
+  options?: { returnBase64?: boolean }
+): Promise<void | { base64: string; filename: string }> => {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -328,6 +331,9 @@ export const generateTransferReceipt = async (
     }
     renderField('Status', getStatusLabel(data.status));
     renderField('Processing time', getProcessingTime(data.transactionType, data.priority));
+    if (data.valueDate) {
+      renderField('Value Date / Settlement Date', data.valueDate, true);
+    }
     yPosition += 2;
 
     // ===== SECTION: Other Details =====
@@ -607,8 +613,18 @@ export const generateTransferReceipt = async (
     doc.text(footerDisclaimer, pageWidth / 2, footerY + 22, { align: 'center' });
   }
 
-  // Save the PDF
-  const fileName = `Transfer_Receipt_${displayReference}_${new Date().toISOString().split('T')[0]}.pdf`;
+  // Save the PDF or return as base64
+  const displayReferenceFinal = referencePrefix && !data.referenceNumber.startsWith(referencePrefix)
+    ? `${referencePrefix}-${data.referenceNumber}`
+    : data.referenceNumber;
+  const fileName = `Transfer_Receipt_${displayReferenceFinal}_${new Date().toISOString().split('T')[0]}.pdf`;
+
+  if (options?.returnBase64) {
+    const pdfOutput = doc.output('datauristring');
+    const base64 = pdfOutput.split(',')[1] || '';
+    return { base64, filename: fileName };
+  }
+
   doc.save(fileName);
 };
 
