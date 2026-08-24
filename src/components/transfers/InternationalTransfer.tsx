@@ -19,6 +19,8 @@ import { TransferLimitExceededModal } from "./TransferLimitExceededModal";
 import { AccountBlockedModal } from "./AccountBlockedModal";
 import { TransferSecurityCodeModal } from "./TransferSecurityCodeModal";
 import { ALLOWED_COUNTRIES, TRANSFER_CURRENCIES } from "@/lib/countries";
+import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
+import { generateTransferReceipt } from "@/lib/transferReceiptGenerator";
 
 interface Account {
   id: string;
