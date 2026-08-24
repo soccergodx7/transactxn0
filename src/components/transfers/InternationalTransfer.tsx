@@ -386,8 +386,62 @@ export const InternationalTransfer = () => {
         senderAccountType: capitalizeAccountType(fromAccount.account_type),
       });
 
-      // Send email notification for transfer submission
+      // Send email notification for transfer submission (with attached PDF receipt)
       try {
+        let receiptAttachment: { filename: string; content_base64: string } | undefined;
+        if (settings) {
+          try {
+            const receiptResult = await generateTransferReceipt(
+              {
+                referenceNumber: responseData.reference_number,
+                amount: parseFloat(currentFormData.amount),
+                fromAccount: fromAccountDisplay,
+                recipientName: currentFormData.recipientName,
+                recipientAccount: currentFormData.recipientAccountNumber,
+                bankName: currentFormData.bankName,
+                bankAddress: currentFormData.bankAddress || undefined,
+                correspondentBank: currentFormData.correspondentBank || undefined,
+                routingCode: undefined,
+                swiftCode: currentFormData.swiftCode || undefined,
+                iban: currentFormData.iban || undefined,
+                recipientCountry: currentFormData.recipientCountry,
+                recipientAddress: currentFormData.recipientAddress || undefined,
+                timestamp: new Date().toLocaleString(),
+                status: 'submitted',
+                priority: currentFormData.priority,
+                description: currentFormData.purposeOfTransfer || undefined,
+                transactionType: 'international',
+                currency: currentFormData.transferCurrency,
+                senderName: senderName,
+                senderAccountNumber: fromAccount.account_number,
+                senderAccountType: capitalizeAccountType(fromAccount.account_type),
+              },
+              {
+                bankName: settings.bankName,
+                bankAddress: settings.bankAddress,
+                bankPhone: settings.bankPhone,
+                contactEmail: settings.contactEmail,
+                logoUrl: settings.logoUrl,
+                receiptHeaderColor: settings.receiptHeaderColor,
+                receiptAccentColor: settings.receiptAccentColor,
+                receiptTitle: settings.receiptTitle,
+                receiptShowLogo: settings.receiptShowLogo,
+                receiptShowWatermark: settings.receiptShowWatermark,
+                receiptWatermarkText: settings.receiptWatermarkText,
+                receiptFooterDisclaimer: settings.receiptFooterDisclaimer,
+                receiptCustomMessage: settings.receiptCustomMessage,
+                receiptReferencePrefix: settings.receiptReferencePrefix,
+              },
+              { returnBase64: true }
+            );
+            if (receiptResult && 'base64' in receiptResult) {
+              receiptAttachment = { filename: receiptResult.filename, content_base64: receiptResult.base64 };
+            }
+          } catch (receiptError) {
+            console.error('Failed to generate PDF receipt for email:', receiptError);
+          }
+        }
+
         await supabase.functions.invoke('send-transfer-notification', {
           body: {
             user_id: user?.id,
@@ -399,7 +453,8 @@ export const InternationalTransfer = () => {
             recipient_name: currentFormData.recipientName,
             recipient_account: currentFormData.recipientAccountNumber,
             recipient_bank: currentFormData.bankName,
-            swift_code: currentFormData.swiftCode || undefined
+            swift_code: currentFormData.swiftCode || undefined,
+            attachments: receiptAttachment ? [receiptAttachment] : undefined,
           }
         });
         console.log('International transfer submission notification email sent');
