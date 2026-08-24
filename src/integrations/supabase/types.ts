@@ -613,6 +613,7 @@ export type Database = {
           status: Database["public"]["Enums"]["remittance_status"]
           swift_code: string | null
           user_id: string
+          value_date: string | null
         }
         Insert: {
           account_id: string
@@ -639,6 +640,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["remittance_status"]
           swift_code?: string | null
           user_id: string
+          value_date?: string | null
         }
         Update: {
           account_id?: string
@@ -665,6 +667,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["remittance_status"]
           swift_code?: string | null
           user_id?: string
+          value_date?: string | null
         }
         Relationships: [
           {
@@ -1833,10 +1836,20 @@ export type Database = {
         }
         Returns: Json
       }
-      approve_foreign_remittance: {
-        Args: { approve: boolean; notes?: string; remittance_id: string }
-        Returns: Json
-      }
+      approve_foreign_remittance:
+        | {
+            Args: { approve: boolean; notes?: string; remittance_id: string }
+            Returns: Json
+          }
+        | {
+            Args: {
+              approve: boolean
+              notes?: string
+              p_value_date?: string
+              remittance_id: string
+            }
+            Returns: Json
+          }
       check_transfer_limit: {
         Args: { p_account_id: string; p_amount: number }
         Returns: Json
