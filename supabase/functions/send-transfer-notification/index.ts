@@ -8,6 +8,11 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+interface EmailAttachment {
+  filename: string;
+  content_base64: string;
+}
+
 interface TransferNotificationRequest {
   user_id: string;
   transfer_type: "domestic" | "international";
@@ -20,6 +25,7 @@ interface TransferNotificationRequest {
   recipient_bank: string;
   swift_code?: string;
   routing_code?: string;
+  attachments?: EmailAttachment[];
 }
 
 const handler = async (req: Request): Promise<Response> => {
