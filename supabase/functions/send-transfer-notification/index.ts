@@ -49,6 +49,7 @@ const handler = async (req: Request): Promise<Response> => {
       recipient_bank,
       swift_code,
       routing_code,
+      attachments,
     } = requestData;
 
     console.log("Processing transfer notification:", {
