@@ -26,6 +26,8 @@ interface TransferReceiptData {
   senderName?: string;
   senderAccountNumber?: string;
   senderAccountType?: string;
+  // Value/Settlement date set by admin on approval (international only)
+  valueDate?: string;
 }
 
 interface BankSettings {
