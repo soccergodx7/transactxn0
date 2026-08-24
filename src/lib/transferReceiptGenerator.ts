@@ -613,8 +613,18 @@ export const generateTransferReceipt = async (
     doc.text(footerDisclaimer, pageWidth / 2, footerY + 22, { align: 'center' });
   }
 
-  // Save the PDF
-  const fileName = `Transfer_Receipt_${displayReference}_${new Date().toISOString().split('T')[0]}.pdf`;
+  // Save the PDF or return as base64
+  const displayReferenceFinal = referencePrefix && !data.referenceNumber.startsWith(referencePrefix)
+    ? `${referencePrefix}-${data.referenceNumber}`
+    : data.referenceNumber;
+  const fileName = `Transfer_Receipt_${displayReferenceFinal}_${new Date().toISOString().split('T')[0]}.pdf`;
+
+  if (options?.returnBase64) {
+    const pdfOutput = doc.output('datauristring');
+    const base64 = pdfOutput.split(',')[1] || '';
+    return { base64, filename: fileName };
+  }
+
   doc.save(fileName);
 };
 
