@@ -331,6 +331,9 @@ export const generateTransferReceipt = async (
     }
     renderField('Status', getStatusLabel(data.status));
     renderField('Processing time', getProcessingTime(data.transactionType, data.priority));
+    if (data.valueDate) {
+      renderField('Value Date / Settlement Date', data.valueDate, true);
+    }
     yPosition += 2;
 
     // ===== SECTION: Other Details =====
