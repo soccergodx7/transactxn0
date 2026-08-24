@@ -17,7 +17,7 @@ Clicking "Approve Transfer" on an international remittance (both the quick-appro
 - Optional admin notes carried over
 - Confirm / Cancel
 
-The chosen date is saved with the transfer and printed on the emailed receipt as "Value Date". Rejection flow is unchanged.
+The chosen date is saved with the transfer and printed on the emailed receipt after the "Processing time" row as "Value Date / Settlement Date". Rejection flow is unchanged. This field appears only on the approved receipt (generated when the admin approves), not on the submission receipt.
 
 ## Technical notes
 
