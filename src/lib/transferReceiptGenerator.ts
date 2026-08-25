@@ -323,6 +323,10 @@ export const generateTransferReceipt = async (
       ? `${data.senderAccountType} (${data.senderAccountNumber})`
       : (data.fromAccount && data.fromAccount !== 'N/A' ? data.fromAccount : 'Not Available');
     renderField('From account', fromAccountDisplay);
+    if (data.senderName && data.senderName !== 'N/A') {
+      renderField('Account name', data.senderName);
+    }
+
     
     renderField('Transfer currency', data.currency || 'USD');
     renderField('Transfer amount', `$${formatAmount(data.amount)}`, true);
