@@ -379,7 +379,7 @@ export const AdminForeignRemittances = () => {
                   size="sm" 
                   onClick={() => {
                     setAdminNotes("");
-                    handleApproval(remittance.id, 'approved', false, remittance);
+                    openValueDateDialog(remittance, false);
                   }}
                   disabled={loading}
                 >
