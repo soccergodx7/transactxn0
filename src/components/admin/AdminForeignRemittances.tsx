@@ -56,6 +56,16 @@ export const AdminForeignRemittances = () => {
   const [loading, setLoading] = useState(false);
   const [adminNotes, setAdminNotes] = useState("");
   const [detailsDialogRemittance, setDetailsDialogRemittance] = useState<ForeignRemittance | null>(null);
+  const { settings } = useWebsiteSettings();
+  const [valueDateDialogRemittance, setValueDateDialogRemittance] = useState<ForeignRemittance | null>(null);
+  const [valueDate, setValueDate] = useState<string>("");
+  const [closeDetailsAfterApprove, setCloseDetailsAfterApprove] = useState(false);
+
+  const openValueDateDialog = (remittance: ForeignRemittance, closeDetails: boolean) => {
+    setValueDate(new Date().toISOString().split('T')[0]);
+    setCloseDetailsAfterApprove(closeDetails);
+    setValueDateDialogRemittance(remittance);
+  };
   useEffect(() => {
     fetchRemittances();
   }, []);
