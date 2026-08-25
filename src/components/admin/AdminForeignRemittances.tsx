@@ -579,5 +579,65 @@ export const AdminForeignRemittances = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Value Date / Settlement Date Dialog */}
+      <Dialog
+        open={!!valueDateDialogRemittance}
+        onOpenChange={(open) => {
+          if (!open) setValueDateDialogRemittance(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Approve International Transfer</DialogTitle>
+            <DialogDescription>
+              Set the value / settlement date that will appear on the receipt emailed to the account holder.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="valueDate">Value Date / Settlement Date</Label>
+              <Input
+                id="valueDate"
+                type="date"
+                value={valueDate}
+                onChange={(e) => setValueDate(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="valueDateAdminNotes">Admin Notes (optional)</Label>
+              <Textarea
+                id="valueDateAdminNotes"
+                placeholder="Add notes for this approval..."
+                value={adminNotes}
+                onChange={(e) => setAdminNotes(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setValueDateDialogRemittance(null)}
+              disabled={loading}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={async () => {
+                const target = valueDateDialogRemittance;
+                if (!target) return;
+                setValueDateDialogRemittance(null);
+                await handleApproval(target.id, 'approved', closeDetailsAfterApprove, target, valueDate || undefined);
+              }}
+              disabled={loading || !valueDate}
+            >
+              <Check className="w-4 h-4 mr-1" />
+              Confirm Approval
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>;
 };
