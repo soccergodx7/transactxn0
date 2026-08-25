@@ -21,6 +21,7 @@ interface ForeignRemittance {
   reference_number?: string;
   value_date?: string | null;
   recipient_name: string;
+  recipient_account: string;
   bank_name: string;
   bank_address?: string;
   recipient_country: string;
