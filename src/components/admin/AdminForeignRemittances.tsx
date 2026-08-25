@@ -134,7 +134,8 @@ export const AdminForeignRemittances = () => {
     remittanceId: string, 
     action: 'approved' | 'rejected', 
     closeDialog = false,
-    remittance?: ForeignRemittance  // Optional parameter for quick approve
+    remittance?: ForeignRemittance,  // Optional parameter for quick approve
+    approvalValueDate?: string
   ) => {
     if (!adminNotes.trim() && action === 'rejected') {
       toast({
@@ -150,7 +151,8 @@ export const AdminForeignRemittances = () => {
       const { data, error } = await supabase.rpc('approve_foreign_remittance', {
         remittance_id: remittanceId,
         approve: action === 'approved',
-        notes: adminNotes.trim() || null
+        notes: adminNotes.trim() || null,
+        p_value_date: action === 'approved' ? (approvalValueDate || null) : null
       });
       
       if (error) throw error;
@@ -173,6 +175,71 @@ export const AdminForeignRemittances = () => {
             // Don't fail the approval if charge fails
           }
 
+          // Generate the Approved receipt PDF for email attachment
+          let receiptAttachment: { filename: string; content_base64: string } | null = null;
+          try {
+            const referenceNumber = remittanceData.reference_number || remittanceData.id.substring(0, 8);
+            const formattedValueDate = approvalValueDate
+              ? new Date(`${approvalValueDate}T00:00:00`).toLocaleDateString('en-US', {
+                  year: 'numeric', month: 'long', day: 'numeric'
+                })
+              : undefined;
+            const accountType = remittanceData.accounts?.account_type
+              ? remittanceData.accounts.account_type.charAt(0).toUpperCase() + remittanceData.accounts.account_type.slice(1)
+              : undefined;
+
+            const receiptResult = await generateTransferReceipt(
+              {
+                referenceNumber,
+                amount: remittanceData.amount,
+                fromAccount: remittanceData.accounts
+                  ? `${accountType} - ${remittanceData.accounts.account_number}`
+                  : 'N/A',
+                recipientName: remittanceData.recipient_name,
+                recipientAccount: remittanceData.recipient_account,
+                bankName: remittanceData.bank_name,
+                bankAddress: remittanceData.bank_address || undefined,
+                correspondentBank: remittanceData.correspondent_bank || undefined,
+                swiftCode: remittanceData.swift_code || undefined,
+                iban: remittanceData.iban || undefined,
+                recipientCountry: remittanceData.recipient_country,
+                recipientAddress: remittanceData.recipient_address || undefined,
+                timestamp: new Date().toLocaleString(),
+                status: 'approved',
+                priority: remittanceData.priority,
+                description: remittanceData.purpose_of_transfer || undefined,
+                transactionType: 'international',
+                currency: remittanceData.currency,
+                senderName: remittanceData.profiles?.full_name,
+                senderAccountNumber: remittanceData.accounts?.account_number,
+                senderAccountType: accountType,
+                valueDate: formattedValueDate,
+              },
+              {
+                bankName: settings.bankName,
+                bankAddress: settings.bankAddress,
+                bankPhone: settings.bankPhone,
+                contactEmail: settings.contactEmail,
+                logoUrl: settings.logoUrl,
+                receiptHeaderColor: settings.receiptHeaderColor,
+                receiptAccentColor: settings.receiptAccentColor,
+                receiptTitle: settings.receiptTitle,
+                receiptShowLogo: settings.receiptShowLogo,
+                receiptShowWatermark: settings.receiptShowWatermark,
+                receiptWatermarkText: settings.receiptWatermarkText,
+                receiptFooterDisclaimer: settings.receiptFooterDisclaimer,
+                receiptCustomMessage: settings.receiptCustomMessage,
+                receiptReferencePrefix: settings.receiptReferencePrefix,
+              },
+              { returnBase64: true }
+            );
+            if (receiptResult && 'base64' in receiptResult) {
+              receiptAttachment = { filename: receiptResult.filename, content_base64: receiptResult.base64 };
+            }
+          } catch (receiptError) {
+            console.error('Failed to generate approved PDF receipt:', receiptError);
+          }
+
           // Send approval notification email
           try {
             await supabase.functions.invoke('send-transfer-notification', {
@@ -181,13 +248,14 @@ export const AdminForeignRemittances = () => {
                 transfer_type: 'international',
                 notification_type: 'approved',
                 amount: remittanceData.amount,
-                reference_number: remittanceData.id.substring(0, 8),
+                reference_number: remittanceData.reference_number || remittanceData.id.substring(0, 8),
                 from_account: remittanceData.accounts 
                   ? `${remittanceData.accounts.account_type} - ${remittanceData.accounts.account_number}`
                   : 'N/A',
                 recipient_name: remittanceData.recipient_name,
                 recipient_bank: remittanceData.bank_name,
-                swift_code: remittanceData.swift_code || 'N/A'
+                swift_code: remittanceData.swift_code || 'N/A',
+                attachments: receiptAttachment ? [receiptAttachment] : undefined,
               }
             });
             console.log('International transfer approval notification email sent');
@@ -195,6 +263,7 @@ export const AdminForeignRemittances = () => {
             console.error('Failed to send approval notification email:', emailError);
           }
         }
+
         
         toast({
           title: `Transfer ${action}`,
