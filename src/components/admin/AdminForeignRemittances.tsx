@@ -553,7 +553,7 @@ export const AdminForeignRemittances = () => {
                   <div className="flex gap-2">
                     <Button 
                       onClick={() => {
-                        handleApproval(detailsDialogRemittance.id, 'approved', true);
+                        openValueDateDialog(detailsDialogRemittance, true);
                       }} 
                       disabled={loading} 
                       className="flex-1"
