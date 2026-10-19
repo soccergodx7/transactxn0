@@ -265,7 +265,9 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
     }
   };
 
-  // Memoize to prevent animation restart on re-render
+  // The progress modal keeps the latest callback in a ref, so it is safe to
+  // re-create this when form data changes — the deps ensure we never call
+  // processTransfer with a stale (empty) formData closure.
   const handleProgressComplete = useCallback(async () => {
     // Prevent double processing - only process if not already processed
     if (hasProcessed) return;
@@ -273,7 +275,7 @@ export const ExternalTransferForm = ({ accounts, onTransferComplete }: ExternalT
 
     // Now actually process the transfer when progress animation completes
     await processTransfer();
-  }, [hasProcessed]);
+  }, [hasProcessed, formData, accounts, user]);
 
   const handleProgressCancel = () => {
     // Reset to form without processing
