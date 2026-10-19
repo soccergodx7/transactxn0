@@ -530,7 +530,9 @@ export const InternationalTransfer = () => {
     if (success) {
       setTransferStep('confirmation');
     }
-  }, [hasProcessed]);
+    // The progress modal keeps the latest callback in a ref, so including
+    // form data in deps is safe and prevents a stale empty-form closure.
+  }, [hasProcessed, formData, accounts, user]);
 
   const handleProgressCancel = () => {
     // Reset to form without processing
