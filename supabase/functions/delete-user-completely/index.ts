@@ -46,19 +46,26 @@ serve(async (req) => {
       .eq('user_id', user.user.id)
       .single()
 
-    if (userRole?.role !== 'admin') {
-      return new Response(
-        JSON.stringify({ error: 'Admin access required' }),
-        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
-
     const { userId } = await req.json()
 
     if (!userId) {
       return new Response(
         JSON.stringify({ error: 'User ID is required' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    let allowed = userRole?.role === 'admin'
+    if (!allowed && userRole?.role === 'virtual_admin') {
+      const { data: target } = await supabaseAdmin
+        .from('profiles').select('created_by_admin').eq('id', userId).maybeSingle()
+      allowed = target?.created_by_admin === user.user.id
+    }
+
+    if (!allowed) {
+      return new Response(
+        JSON.stringify({ error: 'You are not allowed to delete this user' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
