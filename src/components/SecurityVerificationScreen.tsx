@@ -27,8 +27,8 @@ export const SecurityVerificationScreen = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (securityCode.length !== 10) {
-      setErrors(["Please enter a 10-digit security code."]);
+    if (securityCode.length !== 6) {
+      setErrors(["Please enter a 6-digit security code."]);
       return;
     }
 
@@ -70,7 +70,7 @@ export const SecurityVerificationScreen = ({
           </div>
           <CardTitle className="text-2xl text-primary animate-slide-in-up [animation-delay:100ms] opacity-0 [animation-fill-mode:forwards]">Security Verification</CardTitle>
           <CardDescription className="animate-slide-in-up [animation-delay:200ms] opacity-0 [animation-fill-mode:forwards]">
-            Please enter your 10-digit security code to access your dashboard
+            Please enter your 6-digit security code to access your dashboard
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -92,13 +92,13 @@ export const SecurityVerificationScreen = ({
             <div className="space-y-2 animate-slide-in-up [animation-delay:300ms] opacity-0 [animation-fill-mode:forwards]">
               <div className="flex justify-center">
                 <InputOTP
-                  maxLength={10}
+                  maxLength={6}
                   value={securityCode}
                   onChange={(value) => setSecurityCode(value)}
                   className="transition-all duration-300 hover:scale-105"
                 >
                   <InputOTPGroup>
-                    {Array.from({ length: 10 }).map((_, index) => (
+                    {Array.from({ length: 6 }).map((_, index) => (
                       <InputOTPSlot key={index} index={index} className="transition-all duration-200 hover:border-primary focus:ring-2 focus:ring-primary/20" />
                     ))}
                   </InputOTPGroup>
@@ -114,7 +114,7 @@ export const SecurityVerificationScreen = ({
                 type="submit" 
                 variant="banking" 
                 className="w-full transition-all duration-300 hover:scale-105 active:scale-95" 
-                disabled={isLoading || securityCode.length !== 10}
+                disabled={isLoading || securityCode.length !== 6}
               >
                 {isLoading ? (
                   <div className="flex items-center space-x-2">

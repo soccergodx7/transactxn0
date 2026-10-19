@@ -355,8 +355,8 @@ const Auth = () => {
   };
   const handleSecurityCodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tempUserId || securityCode.length !== 10 || !validatedCredentials) {
-      setErrors(["Please enter a 10-digit security code."]);
+    if (!tempUserId || securityCode.length !== 6 || !validatedCredentials) {
+      setErrors(["Please enter a 6-digit security code."]);
       return;
     }
     setIsLoading(true);
@@ -1006,17 +1006,17 @@ const Auth = () => {
                           </div>
                           <h3 className="text-lg font-medium animate-slide-in-up [animation-delay:100ms] opacity-0 [animation-fill-mode:forwards]">Enter Security Code</h3>
                           <p className="text-sm text-muted-foreground animate-slide-in-up [animation-delay:200ms] opacity-0 [animation-fill-mode:forwards]">
-                            Please enter your 10-digit security code to complete sign in
+                            Please enter your 6-digit security code to complete sign in
                           </p>
                         </div>
 
                         <div className="space-y-2 animate-slide-in-up [animation-delay:300ms] opacity-0 [animation-fill-mode:forwards]">
                           <Label htmlFor="securityCode">Security Code</Label>
                           <div className="flex justify-center">
-                            <InputOTP maxLength={10} value={securityCode} onChange={value => setSecurityCode(value)} className="transition-all duration-300 hover:scale-105">
+                            <InputOTP maxLength={6} value={securityCode} onChange={value => setSecurityCode(value)} className="transition-all duration-300 hover:scale-105">
                               <InputOTPGroup>
                                 {Array.from({
-                              length: 10
+                              length: 6
                             }).map((_, index) => <InputOTPSlot key={index} index={index} className="transition-all duration-200 hover:border-primary focus:ring-2 focus:ring-primary/20" />)}
                               </InputOTPGroup>
                             </InputOTP>
@@ -1027,7 +1027,7 @@ const Auth = () => {
                         </div>
 
                         <div className="space-y-3 animate-slide-in-up [animation-delay:400ms] opacity-0 [animation-fill-mode:forwards]">
-                          <Button type="submit" variant="banking" className="w-full transition-all duration-300 hover:scale-105 active:scale-95" disabled={isLoading || securityCode.length !== 10}>
+                          <Button type="submit" variant="banking" className="w-full transition-all duration-300 hover:scale-105 active:scale-95" disabled={isLoading || securityCode.length !== 6}>
                             {isLoading ? <div className="flex items-center space-x-2">
                                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                                 <span>Verifying...</span>

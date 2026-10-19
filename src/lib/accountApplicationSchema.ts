@@ -131,10 +131,10 @@ export const securitySchema = z.object({
     .max(50, 'Username must be less than 50 characters')
     .regex(/^[a-zA-Z0-9_]+$/, 'Username can only contain letters, numbers, and underscores'),
   securityCode: z.string()
-    .length(10, 'Security code must be exactly 10 digits')
+    .length(6, 'Security code must be exactly 6 digits')
     .regex(/^\d+$/, 'Security code must contain only numbers'),
   confirmSecurityCode: z.string()
-    .length(10, 'Security code must be exactly 10 digits')
+    .length(6, 'Security code must be exactly 6 digits')
     .regex(/^\d+$/, 'Security code must contain only numbers'),
   nextOfKinName: z.string().min(1, 'Next of kin name is required').max(200),
   nextOfKinRelationship: z.string().min(1, 'Relationship is required'),

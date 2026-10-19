@@ -353,7 +353,7 @@ export const Security = () => {
       return;
     }
 
-    if (securityCodeForm.newCode.length !== 10) {
+    if (securityCodeForm.newCode.length !== 6) {
       toast({
         title: "Error",
         description: "Security code must be exactly 10 characters.",
@@ -602,7 +602,7 @@ export const Security = () => {
                 Security Code Settings
               </CardTitle>
               <CardDescription>
-                Set up a 10-digit security code for additional account protection
+                Set up a 6-digit security code for additional account protection
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -610,7 +610,7 @@ export const Security = () => {
                 <div className="space-y-1">
                   <h3 className="font-medium">Security Code Authentication</h3>
                   <p className="text-sm text-muted-foreground">
-                    Require a 10-digit security code when logging in
+                    Require a 6-digit security code when logging in
                   </p>
                   {securityCodeSettings.lastUpdated && (
                     <p className="text-xs text-muted-foreground">
@@ -691,7 +691,7 @@ export const Security = () => {
               <CardDescription>
                 {securityCodeSettings.enabled 
                   ? 'Update your existing security code' 
-                  : 'Create a new 10-digit alphanumeric security code'
+                  : 'Create a new 6-digit alphanumeric security code'
                 }
               </CardDescription>
             </CardHeader>
@@ -701,12 +701,12 @@ export const Security = () => {
                   <div className="space-y-2">
                     <Label htmlFor="oldSecurityCode">Current Security Code</Label>
                     <InputOTP
-                      maxLength={10}
+                      maxLength={6}
                       value={securityCodeForm.oldCode}
                       onChange={(value) => setSecurityCodeForm({...securityCodeForm, oldCode: value})}
                     >
                       <InputOTPGroup>
-                        {Array.from({ length: 10 }).map((_, index) => (
+                        {Array.from({ length: 6 }).map((_, index) => (
                           <InputOTPSlot key={index} index={index} />
                         ))}
                       </InputOTPGroup>
@@ -717,30 +717,30 @@ export const Security = () => {
                 <div className="space-y-2">
                   <Label htmlFor="newSecurityCode">New Security Code</Label>
                   <InputOTP
-                    maxLength={10}
+                    maxLength={6}
                     value={securityCodeForm.newCode}
                     onChange={(value) => setSecurityCodeForm({...securityCodeForm, newCode: value})}
                   >
                     <InputOTPGroup>
-                      {Array.from({ length: 10 }).map((_, index) => (
+                      {Array.from({ length: 6 }).map((_, index) => (
                         <InputOTPSlot key={index} index={index} />
                       ))}
                     </InputOTPGroup>
                   </InputOTP>
                   <p className="text-sm text-muted-foreground">
-                    Enter a 10-digit alphanumeric code (letters and numbers).
+                    Enter a 6-digit alphanumeric code (letters and numbers).
                   </p>
                 </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="confirmSecurityCode">Confirm Security Code</Label>
                   <InputOTP
-                    maxLength={10}
+                    maxLength={6}
                     value={securityCodeForm.confirmCode}
                     onChange={(value) => setSecurityCodeForm({...securityCodeForm, confirmCode: value})}
                   >
                     <InputOTPGroup>
-                      {Array.from({ length: 10 }).map((_, index) => (
+                      {Array.from({ length: 6 }).map((_, index) => (
                         <InputOTPSlot key={index} index={index} />
                       ))}
                     </InputOTPGroup>

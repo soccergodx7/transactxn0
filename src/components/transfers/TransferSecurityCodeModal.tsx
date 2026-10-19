@@ -35,8 +35,8 @@ export const TransferSecurityCodeModal = ({
   const { verifySecurityCode } = useSecurityCode();
 
   const handleVerify = async () => {
-    if (securityCode.length !== 10) {
-      setError("Please enter your complete 10-digit security code");
+    if (securityCode.length !== 6) {
+      setError("Please enter your complete 6-digit security code");
       return;
     }
 
@@ -82,20 +82,20 @@ export const TransferSecurityCodeModal = ({
             Security Verification Required
           </DialogTitle>
           <DialogDescription>
-            Enter your 10-digit security code to authorize this {transferType} transfer.
+            Enter your 6-digit security code to authorize this {transferType} transfer.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
           <div className="flex justify-center">
             <InputOTP
-              maxLength={10}
+              maxLength={6}
               value={securityCode}
               onChange={setSecurityCode}
               disabled={isVerifying || attempts > 3}
             >
               <InputOTPGroup>
-                {Array.from({ length: 10 }).map((_, index) => (
+                {Array.from({ length: 6 }).map((_, index) => (
                   <InputOTPSlot key={index} index={index} />
                 ))}
               </InputOTPGroup>
@@ -122,7 +122,7 @@ export const TransferSecurityCodeModal = ({
           </Button>
           <Button 
             onClick={handleVerify} 
-            disabled={isVerifying || securityCode.length !== 10 || attempts > 3}
+            disabled={isVerifying || securityCode.length !== 6 || attempts > 3}
           >
             {isVerifying ? (
               <>
