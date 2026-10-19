@@ -1,6 +1,7 @@
 # Fix: Disable Security Code and Delete User in the admin console
 
 ## Findings
+- **Password change:** the password reset service already accepts Virtual Admins, but it also has no logs, so the same problem (requests rejected before the service runs) applies. It gets the same fix as Delete user.
 - **donslydee@proton.me is a Virtual Admin.** The "disable security code" action on the server only lets full admins through, so it fails for Virtual Admins.
 - **Delete user:** the delete service has no logs at all, so requests are being rejected before they run. The likely cause is that the service is missing from the backend settings that skip the built-in sign-in check (it checks sign-in itself, like the other admin services already set up this way). It also only accepts full admins, not Virtual Admins.
 
