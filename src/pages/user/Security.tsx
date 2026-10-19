@@ -356,7 +356,7 @@ export const Security = () => {
     if (securityCodeForm.newCode.length !== 6) {
       toast({
         title: "Error",
-        description: "Security code must be exactly 10 characters.",
+        description: "Security code must be exactly 6 characters.",
         variant: "destructive",
       });
       return;
