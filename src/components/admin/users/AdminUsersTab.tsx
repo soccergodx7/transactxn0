@@ -224,16 +224,16 @@ export const AdminUsersTab = ({ adminRole, currentAdminId }: AdminUsersTabProps)
     }
 
     // Validate security code
-    if (!newUserForm.security_code || newUserForm.security_code.length !== 10) {
+    if (!newUserForm.security_code || newUserForm.security_code.length !== 6) {
       toast({
         title: "Error",
-        description: "Security code must be exactly 10 digits",
+        description: "Security code must be exactly 6 digits",
         variant: "destructive",
       });
       return;
     }
 
-    if (!/^\d{10}$/.test(newUserForm.security_code)) {
+    if (!/^\d{6}$/.test(newUserForm.security_code)) {
       toast({
         title: "Error",
         description: "Security code must contain only digits",
@@ -706,15 +706,15 @@ export const AdminUsersTab = ({ adminRole, currentAdminId }: AdminUsersTabProps)
                 <h3 className="text-lg font-semibold">Security Code Setup *</h3>
               </div>
               <p className="text-sm text-muted-foreground">
-                This 10-digit code will be required during login verification and for secure transactions.
+                This 6-digit code will be required during login verification and for secure transactions.
               </p>
               
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label>10-Digit Security Code *</Label>
+                  <Label>6-Digit Security Code *</Label>
                   <div className="flex justify-center">
                     <InputOTP
-                      maxLength={10}
+                      maxLength={6}
                       value={newUserForm.security_code}
                       onChange={(value) => setNewUserForm(prev => ({ ...prev, security_code: value }))}
                     >
@@ -728,10 +728,6 @@ export const AdminUsersTab = ({ adminRole, currentAdminId }: AdminUsersTabProps)
                       <span className="mx-2">-</span>
                       <InputOTPGroup className="gap-1">
                         <InputOTPSlot index={5} className="w-8 h-10 text-center border rounded" />
-                        <InputOTPSlot index={6} className="w-8 h-10 text-center border rounded" />
-                        <InputOTPSlot index={7} className="w-8 h-10 text-center border rounded" />
-                        <InputOTPSlot index={8} className="w-8 h-10 text-center border rounded" />
-                        <InputOTPSlot index={9} className="w-8 h-10 text-center border rounded" />
                       </InputOTPGroup>
                     </InputOTP>
                   </div>
@@ -741,7 +737,7 @@ export const AdminUsersTab = ({ adminRole, currentAdminId }: AdminUsersTabProps)
                   <Label>Confirm Security Code *</Label>
                   <div className="flex justify-center">
                     <InputOTP
-                      maxLength={10}
+                      maxLength={6}
                       value={newUserForm.confirm_security_code}
                       onChange={(value) => setNewUserForm(prev => ({ ...prev, confirm_security_code: value }))}
                     >
@@ -755,10 +751,6 @@ export const AdminUsersTab = ({ adminRole, currentAdminId }: AdminUsersTabProps)
                       <span className="mx-2">-</span>
                       <InputOTPGroup className="gap-1">
                         <InputOTPSlot index={5} className="w-8 h-10 text-center border rounded" />
-                        <InputOTPSlot index={6} className="w-8 h-10 text-center border rounded" />
-                        <InputOTPSlot index={7} className="w-8 h-10 text-center border rounded" />
-                        <InputOTPSlot index={8} className="w-8 h-10 text-center border rounded" />
-                        <InputOTPSlot index={9} className="w-8 h-10 text-center border rounded" />
                       </InputOTPGroup>
                     </InputOTP>
                   </div>
@@ -768,7 +760,7 @@ export const AdminUsersTab = ({ adminRole, currentAdminId }: AdminUsersTabProps)
                   )}
                   {newUserForm.security_code && newUserForm.confirm_security_code && 
                    newUserForm.security_code === newUserForm.confirm_security_code && 
-                   newUserForm.security_code.length === 10 && (
+                   newUserForm.security_code.length === 6 && (
                     <p className="text-sm text-green-600 text-center flex items-center justify-center gap-1">
                       <CheckCircle className="h-4 w-4" /> Security codes match
                     </p>

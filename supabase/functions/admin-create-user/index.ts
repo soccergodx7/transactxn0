@@ -92,10 +92,10 @@ Deno.serve(async (req) => {
       )
     }
 
-    // Validate security code is required and exactly 10 digits
-    if (!security_code || !/^\d{10}$/.test(security_code)) {
+    // Validate security code is required and exactly 6 digits
+    if (!security_code || !/^\d{6}$/.test(security_code)) {
       return new Response(
-        JSON.stringify({ error: 'Security code is required and must be exactly 10 digits' }),
+        JSON.stringify({ error: 'Security code is required and must be exactly 6 digits' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }

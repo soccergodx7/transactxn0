@@ -63,10 +63,10 @@ export const SecurityStep = ({ form }: SecurityStepProps) => {
             name="securityCode"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>10-Digit Security Code *</FormLabel>
+                <FormLabel>6-Digit Security Code *</FormLabel>
                 <FormControl>
                   <InputOTP
-                    maxLength={10}
+                    maxLength={6}
                     value={field.value || ''}
                     onChange={field.onChange}
                     containerClassName="justify-start"
@@ -80,15 +80,11 @@ export const SecurityStep = ({ form }: SecurityStepProps) => {
                     </InputOTPGroup>
                     <InputOTPGroup>
                       <InputOTPSlot index={5} />
-                      <InputOTPSlot index={6} />
-                      <InputOTPSlot index={7} />
-                      <InputOTPSlot index={8} />
-                      <InputOTPSlot index={9} />
                     </InputOTPGroup>
                   </InputOTP>
                 </FormControl>
                 <FormDescription>
-                  Create a 10-digit numeric code for additional account security. This code will be required during login and for sensitive transactions.
+                  Create a 6-digit numeric code for additional account security. This code will be required during login and for sensitive transactions.
                 </FormDescription>
                 <FormMessage />
               </FormItem>
@@ -103,7 +99,7 @@ export const SecurityStep = ({ form }: SecurityStepProps) => {
                 <FormLabel>Confirm Security Code *</FormLabel>
                 <FormControl>
                   <InputOTP
-                    maxLength={10}
+                    maxLength={6}
                     value={field.value || ''}
                     onChange={field.onChange}
                     containerClassName="justify-start"
@@ -117,10 +113,6 @@ export const SecurityStep = ({ form }: SecurityStepProps) => {
                     </InputOTPGroup>
                     <InputOTPGroup>
                       <InputOTPSlot index={5} />
-                      <InputOTPSlot index={6} />
-                      <InputOTPSlot index={7} />
-                      <InputOTPSlot index={8} />
-                      <InputOTPSlot index={9} />
                     </InputOTPGroup>
                   </InputOTP>
                 </FormControl>
