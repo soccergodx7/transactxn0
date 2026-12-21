@@ -69,6 +69,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_name: string
           account_ownership: string
@@ -192,6 +193,7 @@ export type Database = {
           total_debits: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           closing_balance?: number
@@ -235,6 +237,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_number: string
           account_type?: Database["public"]["Enums"]["account_type"]
@@ -286,6 +289,7 @@ export type Database = {
           id: string
           ip_address: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           admin_id: string
@@ -314,6 +318,7 @@ export type Database = {
           title: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -347,6 +352,7 @@ export type Database = {
           status: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           amount: number
@@ -403,6 +409,7 @@ export type Database = {
           status: Database["public"]["Enums"]["deposit_status"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           admin_notes?: string | null
@@ -451,6 +458,7 @@ export type Database = {
           updated_at: string
           wallet_address: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           crypto_type: string
@@ -486,6 +494,7 @@ export type Database = {
           user_id: string
           wallet_address: string | null
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           admin_notes?: string | null
@@ -535,6 +544,7 @@ export type Database = {
           template_variables: Json | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           html_template: string
@@ -567,6 +577,7 @@ export type Database = {
           verification_code: string
           verified: boolean | null
         }
+        ComputedFields: never
         Insert: {
           attempts?: number | null
           created_at?: string | null
@@ -615,6 +626,7 @@ export type Database = {
           user_id: string
           value_date: string | null
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           admin_notes?: string | null
@@ -699,6 +711,7 @@ export type Database = {
           user_id: string
           verification_status: Database["public"]["Enums"]["kyc_status"]
         }
+        ComputedFields: never
         Insert: {
           admin_notes?: string | null
           document_type: string
@@ -742,6 +755,7 @@ export type Database = {
           status: Database["public"]["Enums"]["loan_status"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           admin_notes?: string | null
           created_at?: string
@@ -794,6 +808,7 @@ export type Database = {
           updated_at: string | null
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -826,6 +841,7 @@ export type Database = {
           payment_date: string | null
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_due: number
           amount_paid?: number | null
@@ -877,6 +893,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           application_id?: string | null
           created_at?: string
@@ -941,6 +958,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           email?: string | null
@@ -974,6 +992,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1007,6 +1026,7 @@ export type Database = {
           success: boolean | null
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string | null
@@ -1039,6 +1059,7 @@ export type Database = {
           identifier_type: string
           last_attempt_at: string | null
         }
+        ComputedFields: never
         Insert: {
           attempt_count?: number | null
           blocked_until?: string | null
@@ -1069,6 +1090,7 @@ export type Database = {
           reset_code: string
           used: boolean | null
         }
+        ComputedFields: never
         Insert: {
           attempts?: number | null
           created_at?: string | null
@@ -1099,6 +1121,7 @@ export type Database = {
           payee_type: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_number: string
           bank_name?: string | null
@@ -1146,6 +1169,7 @@ export type Database = {
           updated_at: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           account_locked?: boolean | null
           address?: string | null
@@ -1218,6 +1242,7 @@ export type Database = {
           user_agent: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           attempt_time?: string
           created_at?: string
@@ -1247,6 +1272,7 @@ export type Database = {
           sender_id: string
           ticket_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -1286,6 +1312,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_to?: string | null
           created_at?: string
@@ -1340,6 +1367,7 @@ export type Database = {
           status: Database["public"]["Enums"]["transaction_status"]
           transaction_type: Database["public"]["Enums"]["transaction_type"]
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           amount: number
@@ -1396,6 +1424,7 @@ export type Database = {
           updated_at: string | null
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           domestic_charge?: number
           id?: string
@@ -1423,6 +1452,7 @@ export type Database = {
           status: Database["public"]["Enums"]["transaction_status"]
           to_account_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -1452,6 +1482,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1494,6 +1525,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_locked?: boolean | null
           account_locked_until?: string | null
@@ -1590,6 +1622,7 @@ export type Database = {
           updated_at: string
           website_visibility: boolean | null
         }
+        ComputedFields: never
         Insert: {
           auth_emails_enabled?: boolean | null
           bank_address?: string | null
@@ -1689,6 +1722,7 @@ export type Database = {
           status: Database["public"]["Enums"]["deposit_status"] | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "check_deposits_account_id_fkey"
@@ -1716,6 +1750,7 @@ export type Database = {
           user_id: string | null
           wallet_address: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "crypto_deposits_account_id_fkey"
@@ -1854,7 +1889,10 @@ export type Database = {
         Args: { p_account_id: string; p_amount: number }
         Returns: Json
       }
-      cleanup_expired_password_resets: { Args: never; Returns: undefined }
+      cleanup_expired_password_resets: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       create_kyc_from_application: {
         Args: { p_application_id: string; p_user_id: string }
         Returns: Json
@@ -1864,9 +1902,12 @@ export type Database = {
         Returns: Json
       }
       generate_account_number:
-        | { Args: never; Returns: string }
+        | { Args: Record<PropertyKey, never>; Returns: string }
         | { Args: { account_type: string }; Returns: string }
-      generate_application_reference: { Args: never; Returns: string }
+      generate_application_reference: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       generate_backup_codes: { Args: { p_user_id: string }; Returns: Json }
       generate_custom_statement: {
         Args: { p_account_id: string; p_end_date: string; p_start_date: string }
@@ -1876,7 +1917,10 @@ export type Database = {
         Args: { p_account_id: string }
         Returns: Json
       }
-      generate_reference_number: { Args: never; Returns: string }
+      generate_reference_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       get_account_transfer_limit: {
         Args: { account_id: string }
         Returns: Json
@@ -1892,15 +1936,21 @@ export type Database = {
           template_variables: Json
         }[]
       }
-      get_admin_notification_counts: { Args: never; Returns: Json }
+      get_admin_notification_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_admin_users_paginated: {
         Args: { page_number?: number; page_size?: number; search_term?: string }
         Returns: Json
       }
-      get_current_user_role: { Args: never; Returns: string }
-      get_email_templates: { Args: never; Returns: Json }
+      get_current_user_role: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_email_templates: { Args: Record<PropertyKey, never>; Returns: Json }
       get_public_website_settings: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           bank_address: string
           bank_email: string
@@ -1932,7 +1982,7 @@ export type Database = {
         Returns: Database["public"]["Enums"]["app_role"]
       }
       get_website_settings: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           auth_emails_enabled: boolean
           bank_address: string
