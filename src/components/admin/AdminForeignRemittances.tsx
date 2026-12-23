@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Globe, Check, X, Eye } from "lucide-react";
+import { Globe, Check, X, Eye, Pause } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useWebsiteSettings } from "@/hooks/useWebsiteSettings";
@@ -291,12 +291,44 @@ export const AdminForeignRemittances = () => {
       setLoading(false);
     }
   };
+  const handleOnHold = async (remittance: ForeignRemittance, closeDialog = false, notes = adminNotes) => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('admin_put_transfer_on_hold', {
+        p_transfer_id: remittance.id,
+        p_transfer_type: 'international',
+        p_admin_notes: notes.trim() || null
+      });
+      if (error) throw error;
+      const result = data as { success: boolean; message?: string; error?: string };
+      if (!result.success) throw new Error(result.error || 'Unknown error occurred');
+
+      toast({
+        title: "Transfer On Hold",
+        description: result.message || "International transfer has been placed on hold."
+      });
+      setAdminNotes("");
+      if (closeDialog) setDetailsDialogRemittance(null);
+      fetchRemittances();
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: `Failed to place transfer on hold: ${error.message}`,
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'approved':
         return 'bg-green-100 text-green-800';
       case 'pending':
         return 'bg-yellow-100 text-yellow-800';
+      case 'on_hold':
+        return 'bg-orange-100 text-orange-800';
       case 'rejected':
         return 'bg-red-100 text-red-800';
       case 'completed':
@@ -322,7 +354,7 @@ export const AdminForeignRemittances = () => {
               <Globe className="w-4 h-4 text-primary" />
               <span className="font-semibold">Transfer ID: {remittance.id.substring(0, 8)}</span>
               <Badge className={getStatusColor(remittance.status)}>
-                {remittance.status}
+                {remittance.status === 'on_hold' ? 'On Hold' : remittance.status}
               </Badge>
               <span className="text-sm text-muted-foreground">{remittance.currency}</span>
             </div>
@@ -373,8 +405,19 @@ export const AdminForeignRemittances = () => {
               View Details
             </Button>
 
-            {remittance.status === 'pending' && (
+            {(remittance.status === 'pending' || remittance.status === 'on_hold') && (
               <>
+                {remittance.status === 'pending' && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    title="Put On Hold"
+                    onClick={() => handleOnHold(remittance, false, "")}
+                    disabled={loading}
+                  >
+                    <Pause className="w-4 h-4" />
+                  </Button>
+                )}
                 <Button 
                   size="sm" 
                   onClick={() => {
@@ -422,9 +465,12 @@ export const AdminForeignRemittances = () => {
             </div>
 
             <Tabs defaultValue="pending" className="space-y-6">
-              <TabsList className="grid w-full grid-cols-4">
+              <TabsList className="grid w-full grid-cols-5">
                 <TabsTrigger value="pending">
                   Pending ({filterRemittances('pending').length})
+                </TabsTrigger>
+                <TabsTrigger value="on_hold">
+                  On Hold ({filterRemittances('on_hold').length})
                 </TabsTrigger>
                 <TabsTrigger value="approved">
                   Approved ({filterRemittances('approved').length})
@@ -437,15 +483,16 @@ export const AdminForeignRemittances = () => {
                 </TabsTrigger>
               </TabsList>
 
-              {(['pending', 'approved', 'rejected', 'all'] as const).map(status => <TabsContent key={status} value={status}>
+              {(['pending', 'on_hold', 'approved', 'rejected', 'all'] as const).map(status => <TabsContent key={status} value={status}>
                   <Card>
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
                         <Globe className="h-5 w-5" />
-                        {status === 'all' ? 'All' : status.charAt(0).toUpperCase() + status.slice(1)} Remittances
+                        {status === 'all' ? 'All' : status === 'on_hold' ? 'On Hold' : status.charAt(0).toUpperCase() + status.slice(1)} Remittances
                       </CardTitle>
                       <CardDescription>
                         {status === 'pending' && 'Transfers awaiting admin approval'}
+                        {status === 'on_hold' && 'Transfers temporarily paused for further review'}
                         {status === 'approved' && 'Approved transfers ready for processing'}
                         {status === 'rejected' && 'Rejected transfer requests'}
                         {status === 'all' && 'Complete list of all foreign remittance requests'}
@@ -454,7 +501,7 @@ export const AdminForeignRemittances = () => {
                     <CardContent>
                       <div className="space-y-4">
                         {filterRemittances(status).length === 0 ? <div className="text-center py-8 text-muted-foreground">
-                            No {status === 'all' ? '' : status} foreign remittances found
+                            No {status === 'all' ? '' : status === 'on_hold' ? 'on hold' : status} foreign remittances found
                           </div> : filterRemittances(status).map(remittance => <RemittanceCard key={remittance.id} remittance={remittance} />)}
                       </div>
                     </CardContent>
@@ -538,19 +585,30 @@ export const AdminForeignRemittances = () => {
                 </div>
               </div>
 
-              {detailsDialogRemittance.status === 'pending' && (
+              {(detailsDialogRemittance.status === 'pending' || detailsDialogRemittance.status === 'on_hold') && (
                 <div className="mt-6 space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="dialogAdminNotes">Admin Notes</Label>
                     <Textarea 
                       id="dialogAdminNotes" 
-                      placeholder="Add notes for approval/rejection..." 
+                      placeholder="Add notes for approval, rejection, or hold..."
                       value={adminNotes} 
                       onChange={(e) => setAdminNotes(e.target.value)} 
                     />
                   </div>
                   
                   <div className="flex gap-2">
+                    {detailsDialogRemittance.status === 'pending' && (
+                      <Button
+                        variant="outline"
+                        onClick={() => handleOnHold(detailsDialogRemittance, true)}
+                        disabled={loading}
+                        className="flex-1"
+                      >
+                        <Pause className="w-4 h-4 mr-1" />
+                        Put On Hold
+                      </Button>
+                    )}
                     <Button 
                       onClick={() => {
                         openValueDateDialog(detailsDialogRemittance, true);

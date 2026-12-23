@@ -1821,6 +1821,14 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: Json
       }
+      admin_put_transfer_on_hold: {
+        Args: {
+          p_admin_notes?: string
+          p_transfer_id: string
+          p_transfer_type: string
+        }
+        Returns: Json
+      }
       admin_toggle_account_transfer_block: {
         Args: { p_account_id: string; p_blocked: boolean; p_message?: string }
         Returns: Json
@@ -2236,9 +2244,19 @@ export type Database = {
         | "active"
         | "completed"
         | "defaulted"
-      remittance_status: "pending" | "approved" | "rejected" | "completed"
+      remittance_status:
+        | "pending"
+        | "approved"
+        | "rejected"
+        | "completed"
+        | "on_hold"
       ticket_status: "open" | "in_progress" | "resolved" | "closed"
-      transaction_status: "pending" | "completed" | "failed" | "cancelled"
+      transaction_status:
+        | "pending"
+        | "completed"
+        | "failed"
+        | "cancelled"
+        | "on_hold"
       transaction_type:
         | "deposit"
         | "withdrawal"
@@ -2405,9 +2423,21 @@ export const Constants = {
         "completed",
         "defaulted",
       ],
-      remittance_status: ["pending", "approved", "rejected", "completed"],
+      remittance_status: [
+        "pending",
+        "approved",
+        "rejected",
+        "completed",
+        "on_hold",
+      ],
       ticket_status: ["open", "in_progress", "resolved", "closed"],
-      transaction_status: ["pending", "completed", "failed", "cancelled"],
+      transaction_status: [
+        "pending",
+        "completed",
+        "failed",
+        "cancelled",
+        "on_hold",
+      ],
       transaction_type: [
         "deposit",
         "withdrawal",

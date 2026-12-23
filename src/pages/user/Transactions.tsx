@@ -192,6 +192,8 @@ export const Transactions = () => {
         return 'bg-green-100 text-green-800';
       case 'pending': 
         return 'bg-yellow-100 text-yellow-800';
+      case 'on_hold':
+        return 'bg-orange-100 text-orange-800';
       case 'rejected':
       case 'cancelled':
       case 'failed': 
@@ -206,6 +208,7 @@ export const Transactions = () => {
       case 'approved': return 'Completed';
       case 'completed': return 'Completed';
       case 'pending': return 'Pending';
+      case 'on_hold': return 'On Hold';
       case 'rejected': return 'Rejected';
       case 'cancelled': return 'Cancelled';
       case 'failed': return 'Failed';
@@ -387,6 +390,7 @@ export const Transactions = () => {
                 <SelectItem value="all">All Status</SelectItem>
                 <SelectItem value="completed">Completed</SelectItem>
                 <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="on_hold">On Hold</SelectItem>
                 <SelectItem value="failed">Failed</SelectItem>
               </SelectContent>
             </Select>

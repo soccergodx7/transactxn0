@@ -572,17 +572,19 @@ const Dashboard = () => {
                               <Badge 
                                 variant={
                                   transaction.status === 'completed' || transaction.status === 'approved' ? 'default' : 
-                                  transaction.status === 'pending' ? 'secondary' : 
+                                  transaction.status === 'pending' || transaction.status === 'on_hold' ? 'secondary' :
                                   'destructive'
                                 }
                                 className={
                                   transaction.status === 'completed' || transaction.status === 'approved' ? 'bg-green-100 text-green-800 hover:bg-green-100' : 
                                   transaction.status === 'pending' ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-100' : 
+                                  transaction.status === 'on_hold' ? 'bg-orange-100 text-orange-800 hover:bg-orange-100' :
                                   transaction.status === 'rejected' ? 'bg-red-100 text-red-800 hover:bg-red-100' : 
                                   ''
                                 }
                               >
                                 {transaction.status === 'pending' ? 'Pending' : 
+                                 transaction.status === 'on_hold' ? 'On Hold' :
                                  transaction.status === 'completed' || transaction.status === 'approved' ? 'Completed' : 
                                  transaction.status === 'rejected' ? 'Rejected' :
                                  transaction.status === 'cancelled' ? 'Cancelled' :

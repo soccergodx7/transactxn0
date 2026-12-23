@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Check, X, Eye, ArrowRight } from "lucide-react";
+import { Check, X, Eye, ArrowRight, Pause } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { formatAmount } from "@/lib/utils";
@@ -54,7 +54,7 @@ export const AdminPendingExternalTransfers = () => {
             profiles!fk_accounts_user_id(full_name, email)
           )
         `)
-        .eq('status', 'pending')
+        .in('status', ['pending', 'on_hold'])
         .eq('transaction_type', 'transfer')
         .not('created_by', 'is', null) // User-created transfers only
         .order('created_at', { ascending: false });
@@ -177,22 +177,53 @@ export const AdminPendingExternalTransfers = () => {
     }
   };
 
+  const handleOnHold = async (transfer: PendingTransfer, notes = adminNotes) => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('admin_put_transfer_on_hold', {
+        p_transfer_id: transfer.id,
+        p_transfer_type: 'domestic',
+        p_admin_notes: notes.trim() || null
+      });
+      if (error) throw error;
+      const result = data as { success: boolean; message?: string; error?: string };
+      if (!result.success) throw new Error(result.error || 'Unknown error occurred');
+
+      toast({
+        title: "Transfer On Hold",
+        description: result.message || "Domestic transfer has been placed on hold."
+      });
+      setAdminNotes("");
+      setSelectedTransfer(null);
+      setDetailsOpen(false);
+      fetchPendingTransfers();
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: `Failed to place transfer on hold: ${error.message}`,
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <ArrowRight className="h-5 w-5" />
-          Pending External Transfers
+          External Transfers
         </CardTitle>
         <CardDescription>
-          External domestic transfers awaiting admin approval
+          Pending and on-hold domestic transfers awaiting admin review
         </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
           {transfers.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              No pending external transfers found
+              No pending or on-hold external transfers found
             </div>
           ) : (
             transfers.map(transfer => (
@@ -201,8 +232,8 @@ export const AdminPendingExternalTransfers = () => {
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-2">
                       <span className="font-semibold">{transfer.reference_number}</span>
-                      <Badge className="bg-yellow-100 text-yellow-800">
-                        PENDING
+                      <Badge className={transfer.status === 'on_hold' ? 'bg-orange-100 text-orange-800' : 'bg-yellow-100 text-yellow-800'}>
+                        {transfer.status === 'on_hold' ? 'ON HOLD' : 'PENDING'}
                       </Badge>
                     </div>
                     
@@ -256,6 +287,17 @@ export const AdminPendingExternalTransfers = () => {
                       Review
                     </Button>
                     
+                    {transfer.status === 'pending' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        title="Put On Hold"
+                        onClick={() => handleOnHold(transfer, "")}
+                        disabled={loading}
+                      >
+                        <Pause className="w-4 h-4" />
+                      </Button>
+                    )}
                     <Button 
                       size="sm" 
                       onClick={() => {
@@ -332,13 +374,24 @@ export const AdminPendingExternalTransfers = () => {
                   <Label htmlFor="adminNotes">Admin Notes</Label>
                   <Textarea 
                     id="adminNotes" 
-                    placeholder="Add notes for approval/rejection..." 
+                    placeholder="Add notes for approval, rejection, or hold..."
                     value={adminNotes} 
                     onChange={(e) => setAdminNotes(e.target.value)} 
                   />
                 </div>
                 
                 <div className="flex gap-2">
+                  {selectedTransfer.status === 'pending' && (
+                    <Button
+                      variant="outline"
+                      onClick={() => handleOnHold(selectedTransfer)}
+                      disabled={loading}
+                      className="flex-1"
+                    >
+                      <Pause className="w-4 h-4 mr-1" />
+                      Put On Hold
+                    </Button>
+                  )}
                   <Button 
                     onClick={() => handleApproval(selectedTransfer.id, true)} 
                     disabled={loading} 
